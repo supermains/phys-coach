@@ -191,15 +191,6 @@
   }
 
   /** 成长曲线：早熟 / 标准 / 晚成 */
-  // 早培生训练效率：2、7、8 月与正常学生相同，其余月份 +50%（不对外显示）
-  function earlyTrainMul(s) {
-    if (!s || !s.earlyTrained) return 1;
-    const g = gradeLabel(s);
-    if (g !== '初二' && g !== '初三') return 1;
-    const m = monthNumber(state.week);
-    return (m === 2 || m === 7 || m === 8) ? 1 : 1.5;
-  }
-
   function academicMul(s) {
     return (s && s.academicMul && s.academicWeeks > 0) ? s.academicMul : 1;
   }
@@ -470,9 +461,6 @@
       joinWeek: 1,
       genius: stuGenius,
       contestLog: [],
-      gradeStart: ((state && state.week) || 1) + ((state && EARLY_TIERS[state.earlyLevel || 0]) ? EARLY_TIERS[state.earlyLevel || 0].offset : 0),
-      entryGrade: (state && EARLY_TIERS[state.earlyLevel || 0]) ? EARLY_TIERS[state.earlyLevel || 0].entry : '高一',
-      earlyTrained: !!(state && state.earlyLevel > 0),
       mockCount: 0,
       sickCount: 0,
       groupId: 'g1'
@@ -641,7 +629,6 @@
       lastAcademic: null,
       contestHistory: [],
       weekPlan: [],
-      earlyLevel: 0,
       presets: [{ name: 'A', actions: [] }, { name: 'B', actions: [] }, { name: 'C', actions: [] }],
       degraded: {},
       ended: null,
@@ -649,7 +636,6 @@
       heat: {},
       ui: { tab: 'coach', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
-    st.students.forEach(x => { x.gradeStart = (x.joinWeek || 1); x.entryGrade = '高一'; x.earlyTrained = false; });
     return withStaminaAlias(st);
   }
 
@@ -687,15 +673,8 @@
     return st.students.reduce((sum, s) => sum + studentPoints(s), 0);
   }
 
-  function isEarlyStudent(s) {
-    if (!s || !s.earlyTrained) return false;
-    const g = gradeLabel(s);
-    return g === '初二' || g === '初三';
-  }
-
   function weeklyIncome(st) {
-    const pts = st.students.reduce((n, s) => n + studentPoints(s) * (isEarlyStudent(s) ? EARLY_INCOME_MULT : 1), 0);
-    const base = BASE_INCOME + INCOME_PER_POINT * pts;
+    const base = BASE_INCOME + INCOME_PER_POINT * totalPoints(st);
     const cut = (state.incomeCut && state.incomeCut.pct) || 0;
     return Math.max(0, Math.round(base * (1 - cut)));
   }
@@ -732,8 +711,7 @@
   }
 
   function weeklyCost() {
-    const perStudent = state.students.reduce((n, s) => n + WEEKLY_COST_PER_STUDENT * (isEarlyStudent(s) ? EARLY_COST_MULT : 1), 0);
-    return Math.round(perStudent)
+    return WEEKLY_COST_PER_STUDENT * state.students.length
       + (ASSIST_SALARIES[state.groups.length - 1] || 0)
       + coachSalary()
       + facilityMaintenance();
@@ -782,7 +760,7 @@
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
       }
-      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(stu) * earlyTrainMul(stu));
+      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(stu));
     });
     if (stu.stress >= STRESS_HIGH) total = Math.round(total * 0.8);
     return total;
@@ -1144,7 +1122,7 @@
       if (stu.contestLog.length > 12) stu.contestLog = stu.contestLog.slice(-12);
     });
 
-    reward = Math.round(reward * 2);
+    reward = Math.round(reward * 1.25);
     state.money += reward;
     rec.reward = reward;
     state.contests[key] = rec;
@@ -1513,7 +1491,7 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(s) * earlyTrainMul(s))), a.spread);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(s))), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -1583,7 +1561,7 @@
           const tMul = talentStudyMul(s);
           let total = 0;
           passiveMods.forEach(pm => {
-            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * learnMul() * academicMul(s) * earlyTrainMul(s), 0.3);
+            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * learnMul() * academicMul(s), 0.3);
             const before = clampXP(s.xp[pm]);
             s.xp[pm] = clampXP(before + gain);
             total += s.xp[pm] - before;
@@ -1603,19 +1581,6 @@
     setMsg(`已安排${label}。本周剩余体力 ${state.stamina} 点。` + (passive.length ? ` 其余 ${passive.length} 人顺带自习了「${passiveScope}」。` : ''), 'ok');
     save();
     render();
-    return true;
-  }
-
-  function upgradeEarly() {
-    const next = (state.earlyLevel || 0) + 1;
-    const t = EARLY_TIERS[next];
-    if (!t) return false;
-    if (state.money < t.money || state.reputation < t.rep) return false;
-    state.money -= t.money;
-    state.reputation -= t.rep;
-    state.earlyLevel = next;
-    pushLog(`<b>早培制度</b>：新一届入校提前到「${t.name}」。`);
-    save();
     return true;
   }
 
@@ -2063,7 +2028,6 @@
       if (!obj.lastAcademic || typeof obj.lastAcademic !== 'object') obj.lastAcademic = null;
       if (!Array.isArray(obj.contestHistory)) obj.contestHistory = [];
       if (!Array.isArray(obj.weekPlan)) obj.weekPlan = [];
-      if (typeof obj.earlyLevel !== 'number') obj.earlyLevel = 0;
       if (!Array.isArray(obj.presets) || obj.presets.length !== 3) {
         obj.presets = [{ name: 'A', actions: [] }, { name: 'B', actions: [] }, { name: 'C', actions: [] }];
       }
@@ -2131,9 +2095,6 @@
         if (!Array.isArray(s.academicLog)) s.academicLog = [];
         if (typeof s.academicMul !== 'number') s.academicMul = 1;
         if (typeof s.academicWeeks !== 'number') s.academicWeeks = 0;
-        if (typeof s.gradeStart !== 'number') s.gradeStart = (s.joinWeek || 1) + 4;
-        if (!s.entryGrade) s.entryGrade = '初三';
-        if (typeof s.earlyTrained !== 'boolean') s.earlyTrained = false;
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
         s.sick = !!s.sick;
         s.weekActs = typeof s.weekActs === 'number' ? s.weekActs : 0;

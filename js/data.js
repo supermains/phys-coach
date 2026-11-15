@@ -31,7 +31,7 @@ const MAX_PLAN_ACTIONS = 24;
 const ACADEMIC = {
   base: 600, span: 90, noise: 0.05,
   weights: { apt: 0.55, dili: 0.25, disp: 0.12, stress: 0.08 },
-  skipMonths: [9, 10],        // 竞赛季不考
+  skipMonths: [7, 9, 10],        // 竞赛季不考
   finalistSkipMonth: 11,      // 进全国决赛的 11 月免考
   minorGap: 30, majorGap: 60,
   minorMul: 0.95, majorMul: 0.90,
@@ -39,18 +39,9 @@ const ACADEMIC = {
   minorDisp: 0.02, majorDisp: 0.04,
   goodGap: 30, goodStress: -3, goodDisp: -0.01
 };
-const GLOBAL_LEARN_MUL = 2.0;    // 方案 B：整体成长加速
+const GLOBAL_LEARN_MUL = 2.0;    // 整体成长加速
 const UPGRADE_COST_MUL = 0.7;    // 方案 B：升级费用折扣
-const EARLY_COST_MULT = 0.3;    // 早培生维护费 30%
-const EARLY_INCOME_MULT = 1.3;  // 早培生学费 130%
 
-// 早培制度：提前新一届入校（offset = 从入校到「高一」开始的周数）
-const DEFAULT_ENTRY_OFFSET = 4;   // 普通入校：入校后 2 个月进高一
-const EARLY_TIERS = [
-  { name: '新高一 7 月上半月', entry: '高一', offset: 0,  money: 0,      rep: 0 },
-  { name: '新初三 7 月上半月', entry: '初三', offset: 24, money: 21000,  rep: 70 },
-  { name: '新初二 7 月上半月', entry: '初二', offset: 48, money: 70000, rep: 175 }
-];   // 每周最多记录/保存的安排数（6 组 × 3 体力 = 18，留余量）               // 1 个自己 + 最多 5 个助理（前 3 组刚需，之后是奢侈）
 const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_BONUS = ASSIST_COSTS[1];
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
