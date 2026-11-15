@@ -612,6 +612,8 @@
       fameLog: [],
       lastContest: null,
       contestHistory: [],
+      weekPlan: [],
+      presets: [{ name: 'A', actions: [] }, { name: 'B', actions: [] }, { name: 'C', actions: [] }],
       degraded: {},
       ended: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
@@ -1406,6 +1408,13 @@
     }
     state.stamina -= a.stamina;
     state.money -= cost;
+    state.weekPlan = state.weekPlan || [];
+    if (state.weekPlan.length < 12) {
+      state.weekPlan.push({
+        act: a.id, mod, sid: a.target === 'one' ? sid : null,
+        diff: state.ui.diff, campDiff: state.ui.campDiff
+      });
+    }
 
     if (a.kind === 'exam') {
       doExam(a, mod);
@@ -1558,7 +1567,48 @@
     return true;
   }
 
+  function savePreset(idx) {
+    const slot = state.presets[idx];
+    if (!slot) return false;
+    if (!state.weekPlan || !state.weekPlan.length) return false;
+    slot.actions = state.weekPlan.slice(0, 8);
+    pushLog(`<b>安排方案</b>：把本周的 ${slot.actions.length} 个安排保存到方案 ${slot.name}。`);
+    save();
+    return true;
+  }
+
+  function clearPreset(idx) {
+    const slot = state.presets[idx];
+    if (!slot) return false;
+    slot.actions = [];
+    save();
+    return true;
+  }
+
+  function runPreset(idx) {
+    const slot = state.presets[idx];
+    if (!slot || !slot.actions.length) return false;
+    let done = 0;
+    for (const a of slot.actions) {
+      if (a.diff) state.ui.diff = a.diff;
+      if (a.campDiff) state.ui.campDiff = a.campDiff;
+      if (a.sid) state.ui.sid = a.sid;
+      const ok = applyAction(a.act, a.mod, a.sid);
+      if (!ok) break;
+      done++;
+    }
+    if (done === slot.actions.length) {
+      pushLog(`<b>安排方案</b>：方案 ${slot.name} 全部执行完成（${done} 项）。`);
+    } else {
+      pushLog(`<b>安排方案</b>：方案 ${slot.name} 执行到第 ${done + 1} 项中断（体力或经费不足）。`);
+    }
+    save();
+    render();
+    return done > 0;
+  }
+
   function advanceWeek() {
+    state.weekPlan = [];
     if (state.ended) return;
     if (state.recruitPending) autoRecruit();
     // 考试价格冷却：每周回落一层
@@ -1871,6 +1921,10 @@
       if (!Array.isArray(obj.fameLog)) obj.fameLog = [];
       if (!obj.lastContest || typeof obj.lastContest !== 'object') obj.lastContest = null;
       if (!Array.isArray(obj.contestHistory)) obj.contestHistory = [];
+      if (!Array.isArray(obj.weekPlan)) obj.weekPlan = [];
+      if (!Array.isArray(obj.presets) || obj.presets.length !== 3) {
+        obj.presets = [{ name: 'A', actions: [] }, { name: 'B', actions: [] }, { name: 'C', actions: [] }];
+      }
       if (!obj.degraded || typeof obj.degraded !== 'object') obj.degraded = {};
       if (!obj.facilities) obj.facilities = { coach: { 1: 0, 2: 0, 3: 0 }, bank: 0, room: 0, dorm: 0 };
       // 旧存档：facilities.coach（按届/年级）→ 教练实体，按顺序分配到组

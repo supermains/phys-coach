@@ -1082,6 +1082,38 @@
       </div>`;
   }
 
+  function renderPresetCard() {
+    const slots = state.presets || [];
+    const planLen = (state.weekPlan || []).length;
+    const rows = slots.map((slot, i) => {
+      const chips = slot.actions.map(a => {
+        const act = ACTS[a.act];
+        const name = act ? act.name : a.act;
+        const mod = a.mod === CAMP_ALL_MODULE ? '全模块' : (a.mod || '');
+        const who = a.sid ? ((state.students.find(s => s.id === a.sid) || {}).name || '已离队') : '全队';
+        return `<span class="plan-chip">${esc(name)}${mod ? '·' + esc(mod) : ''}→${esc(who)}</span>`;
+      }).join('');
+      return `
+        <div class="plan-row">
+          <div class="plan-head"><b>${slot.name}</b><span class="plan-count">${slot.actions.length} 项</span></div>
+          <div class="plan-chips">${chips || '<span class="plan-empty">空</span>'}</div>
+          <div class="plan-actions">
+            <button class="btn-mini" data-preset-run="${i}" type="button" ${slot.actions.length ? '' : 'disabled'}>套用</button>
+            <button class="btn-mini" data-preset-save="${i}" type="button" ${planLen ? '' : 'disabled'}>保存本周</button>
+            <button class="btn-mini" data-preset-clear="${i}" type="button" ${slot.actions.length ? '' : 'disabled'}>清空</button>
+          </div>
+        </div>`;
+    }).join('');
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">安排方案</span>
+          <span class="card-note">本周已记录 ${planLen} 项安排</span>
+        </div>
+        <div class="plan-list">${rows}</div>
+      </div>`;
+  }
+
   function renderArchive() {
     const sid = state.ui.archiveSid;
     if (!sid) return '';
@@ -1186,6 +1218,7 @@
         </div>
         <div class="col">
           ${renderActionCard()}
+          ${renderPresetCard()}
           ${renderWeekCard()}
         </div>
       </div>`}
@@ -1224,7 +1257,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
       : null;
 
     if (el) {
@@ -1242,6 +1275,9 @@
         render();
         return;
       }
+      if (el.dataset.presetRun !== undefined) { runPreset(Number(el.dataset.presetRun)); return; }
+      if (el.dataset.presetSave !== undefined) { savePreset(Number(el.dataset.presetSave)); render(); return; }
+      if (el.dataset.presetClear !== undefined) { clearPreset(Number(el.dataset.presetClear)); render(); return; }
       if (el.dataset.archive) {
         state.ui.archiveSid = el.dataset.archive;
         state.ui.archiveOpen = null;
