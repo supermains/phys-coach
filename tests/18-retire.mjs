@@ -1,0 +1,59 @@
+// 退役机制：第二学年落榜 3 周后判定，前两周可谈话/家访
+import fs from 'node:fs';
+import vm from 'node:vm';
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
+const els = new Map();
+const document = { getElementById(id){ if(!els.has(id)) els.set(id,{innerHTML:'',textContent:'',style:{}}); return els.get(id); }, addEventListener(){} };
+const store = new Map();
+const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}, confirm:()=>true, console };
+sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
+const G = sb.window.PhysCoach;
+const MODS = G.constants.MODULES;
+const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
+const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = false; });
+
+/* 第一学年：落榜不进入退役 */
+{
+  G.reset({ neutral: true });
+  const n0 = G.getState().students.length;
+  G.getState().students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, 0])); s.disposition = 1; });
+  for (let i = 0; i < 6; i++) { calm(); G.advance(); }   // 第 5 回合市预赛已结算
+  check(G.getState().contests['1:city'].done, '第一学年市预赛没举行');
+  check(!G.getState().retire, '高一学生不该进入退役判定');
+  check(G.getState().students.length === n0, '高一学生不该退役');
+}
+
+/* 第二学年：落榜后第 3 周判定，中间有两次机会 */
+{
+  G.reset({ neutral: true });
+  G.getState().students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, 0])); s.disposition = 1; });
+  G.getState().week = 28;
+  calm();
+  G.advance();            // 第 29 回合：第二学年市预赛
+  calm();
+  G.advance();            // 结算 57 周
+  const st = G.getState();
+  check(st.contests['2:city'] && st.contests['2:city'].done, '第二学年市预赛没举行');
+  const list = st.retire;
+  check(list && list.list.length > 0, '第二学年落榜没有进入退役判定');
+  check(list.list.every(x => x.due === 32), `判定周不是落榜后第 3 周：` + list.list.map(x => x.due).join(','));
+
+  const item = list.list[0];
+  const before = item.chance;
+  G.getState().stamina = 3;
+  G.act('talk', '力学', item.sid);
+  const after = G.getState().retire.list.find(x => x.sid === item.sid).chance;
+  check(after < before, `谈话没有降低概率：${before} -> ${after}`);
+
+  // 推进到判定周，强制全部退役
+  const pendingIds = G.getState().retire.list.filter(x => x.due === 32).map(x => x.sid);
+  G.getState().retire.list.forEach(x => { if (x.due === 32) x.chance = 1; });
+  for (let i = 0; i < 4; i++) { calm(); G.advance(); }
+  const st2 = G.getState();
+  const left = pendingIds.filter(id => st2.students.some(s => s.id === id));
+  check(left.length === 0, '判定周没有执行退役，仍在队：' + left.join(','));
+}
+
+if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
+console.log('PASS: 退役（高一不判定 / 高二落榜 3 周后判定 / 谈话有效）');

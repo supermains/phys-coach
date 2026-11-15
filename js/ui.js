@@ -1,0 +1,1319 @@
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  function avgStress() {
+    return Math.round(state.students.reduce((sum, s) => sum + s.stress, 0) / state.students.length);
+  }
+
+  function renderGroupBar() {
+    const tabs = state.groups.map(g => {
+      const on = g.id === state.ui.groupId;
+      const pips = Array.from({ length: MAX_STAMINA }, (_, i) =>
+        `<i class="gpip${i < g.stamina ? ' on' : ''}"></i>`).join('');
+      return `
+        <button class="gtab${on ? ' sel' : ''}" type="button" data-group="${g.id}" aria-pressed="${on}">
+          <span class="gname">${esc(g.name)}${(() => { const c = coachOfGroup(g.id); return c ? `<span class="gcoach">Lv${c.level}</span>` : ""; })()}</span>
+          <span class="gpips">${pips}</span>
+          <span class="gcount">${groupMembers(g).length} / ${state.capacity} 人</span>
+        </button>`;
+    }).join('');
+
+    const canRecruit = state.groups.length < MAX_GROUPS;
+    const nextCost = ASSIST_COSTS[state.groups.length] || ASSIST_COSTS[ASSIST_COSTS.length - 1];
+    const nextSalary = ASSIST_SALARIES[state.groups.length] || ASSIST_SALARIES[ASSIST_SALARIES.length - 1];
+    const luxury = state.groups.length >= 3;
+    const recruit = canRecruit
+      ? `<button class="btn-recruit" type="button" data-recruit="1" ${state.money < nextCost ? 'disabled' : ''}>
+           ＋ 招募助理教练 <b>¥${nextCost}</b><small>周薪 ¥${nextSalary} · 多开一个组${luxury ? '（奢侈）' : ''}</small>
+         </button>`
+      : '<span class="recruit-max">已满员（最多 ' + MAX_GROUPS + ' 组）</span>';
+
+    return `<div class="groupbar">${tabs}${recruit}</div>`;
+  }
+
+  function switchGroup(id) {
+    if (!state.groups.some(g => g.id === id)) return;
+    state.ui.groupId = id;
+    const members = groupMembers();
+    if (!members.some(s => s.id === state.ui.sid) && members[0]) state.ui.sid = members[0].id;
+    save();
+    render();
+  }
+
+  function classroomCost() {
+    const expansions = Math.max(0, Math.round((state.capacity - GROUP_CAP_BASE) / GROUP_CAP_STEP));
+    return CLASSROOM_COST_PER_HEAD * state.students.length * Math.pow(2, expansions);
+  }
+
+  function upgradeClassroom() {
+    if (state.capacity >= GROUP_CAP_MAX) {
+      setMsg(`每组已经到上限（${GROUP_CAP_MAX} 人），不能再扩建了。`, 'bad');
+      render();
+      return;
+    }
+    const cost = classroomCost();
+    const repCost = REP_FACILITY.classroom;
+    if (state.money < cost) {
+      setMsg(`经费不足：扩建需要 ¥${cost}。`, 'bad');
+      render();
+      return;
+    }
+    if (state.reputation < repCost) {
+      setMsg(`关系点不足：扩建需要 ${repCost} 点关系点（当前 ${state.reputation}）。`, 'bad');
+      render();
+      return;
+    }
+    state.money -= cost;
+    state.reputation -= repCost;
+    state.capacity = Math.min(GROUP_CAP_MAX, state.capacity + GROUP_CAP_STEP);
+    pushLog(`行政楼：申请到更大的教室，每组容量提高到 <b>${state.capacity} 人</b>（花费 ¥${cost}）。`);
+    setMsg('', '');
+    save();
+    render();
+  }
+
+  function recruitCoach() {
+    if (state.groups.length >= MAX_GROUPS) return;
+    const hireCost = ASSIST_COSTS[state.groups.length] || ASSIST_COSTS[ASSIST_COSTS.length - 1];
+    if (state.money < hireCost) {
+      setMsg(`经费不足：招募助理教练需要 ¥${hireCost}。`, 'bad');
+      render();
+      return;
+    }
+    state.money -= hireCost;
+    state.coaches = (state.coaches || 0) + 1;
+    const n = state.groups.length + 1;
+    state.groups.push({ id: 'g' + n, name: n + ' 组', stamina: MAX_STAMINA });
+    const salary = ASSIST_SALARIES[state.groups.length - 1] || ASSIST_SALARIES[ASSIST_SALARIES.length - 1];
+    pushLog(`招募助理教练：一次性奖金 <span class="down">-¥${hireCost}</span>，新增「${n} 组」，此后每周薪资 ¥${salary}。`);
+    save();
+    render();
+  }
+
+  function moveStudent(sid, gid) {
+    const stu = state.students.find(s => s.id === sid);
+    if (!stu || !state.groups.some(g => g.id === gid)) return;
+    if (stu.groupId === gid) return;
+    if ((stu.weekActs || 0) > 0) {
+      setMsg(`${stu.name} 本周已经参与过 ${stu.weekActs} 次（含顺带自习），下周才能换组。`, 'bad');
+      render();
+      return;
+    }
+    const targetCount = state.students.filter(s2 => s2.groupId === gid).length;
+    if (targetCount >= state.capacity) {
+      const gname = (state.groups.find(g => g.id === gid) || {}).name || '该组';
+      setMsg(`${gname} 已经坐满（${state.capacity} 人），去行政楼「申请更大的教室」才能再进人。`, 'bad');
+      render();
+      return;
+    }
+    stu.groupId = gid;
+    const members = groupMembers();
+    if (!members.some(s => s.id === state.ui.sid) && members[0]) state.ui.sid = members[0].id;
+    save();
+    render();
+  }
+
+  function renderStats() {
+    const pips = Array.from({ length: MAX_STAMINA }, (_, i) =>
+      `<span class="pip${i < state.stamina ? ' on' : ''}"></span>`
+    ).join('');
+    const avg = avgStress();
+    const sickN = state.students.filter(s => s.sick).length;
+    const highN = state.students.filter(s => !s.sick && s.stress >= STRESS_HIGH).length;
+
+    return `
+      <div class="card stat">
+        <div>
+          <div class="stat-label">本组体力 · ${esc(currentGroup().name)}</div>
+          <div class="stat-value tabnum">${state.stamina} <span class="stat-unit">/ ${MAX_STAMINA}</span></div>
+          <div class="stat-sub">教练时间，全队共用</div>
+        </div>
+        <div class="pips">${pips}</div>
+      </div>
+      <div class="card stat">
+        <div>
+          <div class="stat-label">经费</div>
+          <div class="stat-value tabnum">¥${state.money.toLocaleString('zh-CN')}</div>
+          <div class="stat-sub">学费 +¥${weeklyIncome(state)} · 支出 ¥${weeklyCost()} · 关系点 ${state.reputation}</div>
+        </div>
+      </div>
+      <div class="card stat">
+        <div>
+          <div class="stat-label">团队总评</div>
+          <div class="stat-value tabnum">${totalPoints(state)} <span class="stat-unit">分</span></div>
+          <div class="stat-sub">${state.students.length} 人 · 名声 ${state.fame}（${fameTitle(state.fame).name}）</div>
+        </div>
+      </div>
+      <div class="card stat">
+        <div>
+          <div class="stat-label">全队状态</div>
+          <div class="stat-value tabnum">${avg} <span class="stat-unit">/ 100</span></div>
+          <div class="stat-sub">平均压力 · 病假 ${sickN} 人 · 高压 ${highN} 人</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderStress(s) {
+    if (s.sick) {
+      return `<span class="stress"><span class="sick-badge">病假中</span></span>`;
+    }
+    const v = Math.round(s.stress);
+    const lvl = v > STRESS_MAX ? 3 : v >= 80 ? 2 : v >= 50 ? 1 : 0;
+    return `
+      <span class="stress st-${lvl}" title="压力 ${v} / ${STRESS_MAX}，超过 ${STRESS_MAX} 会在周末病倒">
+        <span class="sv">${v}</span>
+        <span class="sbar"><i style="width:${Math.min(100, v)}%"></i></span>
+      </span>
+    `;
+  }
+
+  function renderModCell(s, mod) {
+    const xp = clampXP(s.xp[mod]);
+    const ti = tierIndex(xp);
+    const pct = Math.round(tierProgress(xp) * 100);
+    const next = ti >= TIERS.length - 1 ? '已满级' : `距 ${TIERS[ti + 1]} 还差 ${TIER_XP[ti + 1] - xp} XP`;
+    return `
+      <div class="mod t-${ti}" title="${esc(mod)}：${xp} XP（${TIERS[ti]}） · ${next}">
+        <span class="mlabel">${mod}</span>
+        <span class="chip t-${ti}">${TIERS[ti]}</span>
+        <span class="bar"><i style="width:${pct}%"></i></span>
+      </div>
+    `;
+  }
+
+  function renderRetireRisk(s) {
+    const item = state.retire && state.retire.list.find(x => x.sid === s.id);
+    if (!item) return '';
+    const pct = item.chance >= 1 ? '必定退役' : (item.chance <= 0 ? '确定留队' : `退役 ${Math.round(item.chance * 100)}%`);
+    return `<span class="risk${item.chance <= 0 ? ' stay' : ''}" title="下周结算时判定">${pct}</span>`;
+  }
+
+  const GRADE_LABELS = ['初三', '高一', '高二', '高三'];
+  function gradeLabel(stu) {
+    const w = state.week - ((stu && stu.joinWeek) || 1);
+    if (w < 4) return '初三';
+    if (w < 28) return '高一';
+    if (w < 52) return '高二';
+    return '高三';
+  }
+
+  function randomNameUnique(used) {
+    for (let i = 0; i < 500; i++) {
+      const n = SURNAMES[Math.floor(Math.random() * SURNAMES.length)] +
+                GIVEN[Math.floor(Math.random() * GIVEN.length)];
+      if (!used.has(n)) { used.add(n); return n; }
+    }
+    const fallback = '学生' + (used.size + 1);
+    used.add(fallback);
+    return fallback;
+  }
+
+  function groupSpace(gid) {
+    return state.capacity - state.students.filter(x => x.groupId === gid).length;
+  }
+
+  function smallestGroupId() {
+    let best = null;
+    state.groups.forEach(g => {
+      if (groupSpace(g.id) <= 0) return;
+      if (!best || groupSpace(g.id) > groupSpace(best.id)) best = g;
+    });
+    return best ? best.id : null;
+  }
+
+  function recruitBatch(plan) {
+    // plan: [县, 市, 省, 全国] 的人数
+    const added = [];
+    const created = [];
+    const log = [];
+    for (let i = 0; i < SOURCE_TIERS.length; i++) {
+      let want = Math.max(0, Math.min(plan[i] || 0, scoutQuota(i)));
+      while (want > 0) {
+        const gid = smallestGroupId();
+        if (!gid) { log.push('教室坐满'); want = 0; break; }
+        const t = SOURCE_TIERS[i];
+        if (state.money < t.recruitCost) { log.push(`${t.name}级经费不足`); want = 0; break; }
+        if (state.reputation < t.recruitRep) { log.push(`${t.name}级关系点不足`); want = 0; break; }
+        state.money -= t.recruitCost;
+        state.reputation -= t.recruitRep;
+        const id = 's' + (state.nextSid || 6);
+        state.nextSid = (state.nextSid || 6) + 1;
+        const name = randomNameUnique(new Set(state.students.map(x => x.name)));
+        const stu = newStudent(id, name, startXPForTier(t), 10 + Math.floor(Math.random() * 20), false, t);
+        stu.joinWeek = state.week;
+        stu.groupId = gid;
+        stu.sourceName = t.name;
+        state.students.push(stu);
+        added.push(`${name}（${t.name}）`);
+        created.push(stu);
+        want -= 1;
+      }
+    }
+    // 每年招生保底：至少一名新生获得 A 上限 + 该科高学习能力
+    if (created.length) {
+      const star = created[Math.floor(Math.random() * created.length)];
+      const mod = MODULES[Math.floor(Math.random() * MODULES.length)];
+      if (star.ceil[mod] !== 'S') star.ceil[mod] = 'A';
+      star.apt[mod] = Math.max(star.apt[mod], 1.25);
+    }
+
+    state.recruitPending = false;
+    pushLog(`<b>招生</b>：${added.join('、') || '没有招到学生'}${added.length ? `，共 ${added.length} 人` : ''}${log.length ? `；${log.join('，')}` : ''}。`);
+    save();
+    render();
+  }
+
+  function autoRecruit() {
+    // 优先填更高级生源（质量更好），再往下补
+    const plan = SOURCE_TIERS.map(() => 0);
+    let space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+    if (space <= 0) {
+      state.recruitPending = false;
+      pushLog('<b>招生</b>：教室坐满，今年没能招到学生。');
+      save();
+      render();
+      return;
+    }
+    for (let i = SOURCE_TIERS.length - 1; i >= 0 && space > 0; i--) {
+      if (!scoutUnlocked(i)) continue;
+      const q = Math.min(scoutQuota(i), space);
+      plan[i] = q;
+      space -= q;
+    }
+    recruitBatch(plan);
+  }
+
+  function skipRecruit() {
+    state.recruitPending = false;
+    pushLog('招生季：今年没有招生。');
+    save();
+    render();
+  }
+
+  function renderSourceCard() {
+    const rows = SOURCE_TIERS.map((t, i) => {
+      const step = scoutStep(i);
+      const unlocked = scoutUnlocked(i);
+      const quota = scoutQuota(i);
+      const extra = Math.max(0, step - SCOUT_MAX);
+      const pay = calcScoutPayment(t);
+      const canBuy = pay.ok && (!t.fameReq || state.fame >= t.fameReq);
+      const maxRepOffset = Math.floor(t.stepCost * OFFSET_MAX_RATIO / REP_TO_MONEY);
+      const maxMoneyOffset = Math.floor(t.stepRep * OFFSET_MAX_RATIO);
+      const pips = Array.from({ length: Math.max(SCOUT_MAX, Math.min(step, 12)) }, (_, k) =>
+        `<span class="scout-pip ${k < step ? 'on' : ''} ${k >= 4 ? 'hi' : ''}"></span>`).join('');
+      const quotaText = quota === Infinity ? '不限' : quota + ' 人';
+      return `
+        <div class="scout-row ${unlocked ? '' : 'locked'}">
+          <div class="scout-main">
+            <div class="scout-name">${t.name}级生源 <span class="fac-lv">${step} 档</span>
+              ${extra > 0 ? `<span class="coach-tag">+${extra}</span>` : ''}
+              ${unlocked ? '' : `<span class="coach-tag bad">需${SOURCE_TIERS[i - 1].name}级 4 档</span>`}
+            </div>
+            <div class="scout-sub">每年 ${quotaText} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}${t.fameReq ? ` · 名声 ≥${t.fameReq}` : ''}</div>
+            <div class="scout-pips">${pips}</div>
+          </div>
+          <div class="scout-action">
+            ${unlocked
+              ? `<button class="btn-primary" data-scout="${i}" type="button" ${canBuy ? '' : 'disabled'}>提升额度 · ¥${t.stepCost}${t.stepRep ? ` · 关系点 ${t.stepRep}` : ''}</button>`
+              : '<span class="fac-max">未解锁</span>'}
+            ${unlocked ? `<div class="fac-maint">可用关系点抵扣，最多 ${maxRepOffset} 点（¥${maxRepOffset * REP_TO_MONEY}）${maxMoneyOffset ? ` · 反之可用 ¥${maxMoneyOffset * MONEY_TO_REP} 抵 ${maxMoneyOffset} 点` : ''}</div>` : ''}
+            <div class="fac-maint">第 4 档起可提高下一级额度</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">招生生源</span>
+          <span class="card-note">名声 ${state.fame} · 关系点 ${state.reputation}</span>
+        </div>
+        <div class="scout-list">${rows}</div>
+      </div>`;
+  }
+
+  function renderRecruitPanel() {
+    if (!state.recruitPending) return '';
+    const sel = state.ui.recruitSel || (state.ui.recruitSel = {});
+    const rows = SOURCE_TIERS.map((t, i) => {
+      if (!scoutUnlocked(i)) return '';
+      const quota = scoutQuota(i);
+      const q = quota === Infinity ? '∞' : quota;
+      const n = sel[i] || 0;
+      return `
+        <div class="recruit-row">
+          <div class="recruit-main">
+            <div class="scout-name">${t.name}级</div>
+            <div class="scout-sub">名额 ${n} / ${q} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}</div>
+          </div>
+          <div class="recruit-btns">
+            <button class="btn-ghost btn-coach" data-recdec="${i}" data-delta="-1" type="button">−</button>
+            <button class="btn-ghost btn-coach" data-recdec="${i}" data-delta="1" type="button">＋</button>
+          </div>
+        </div>`;
+    }).join('');
+    const total = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) : 0), 0);
+    const money = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) * t.recruitCost : 0), 0);
+    const rep = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) * t.recruitRep : 0), 0);
+    const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+    return `
+      <div class="card recruit-panel">
+        <div class="card-head">
+          <span class="card-title">招生季 · 第 ${Math.ceil(state.week / SEASON_WEEKS)} 年 7 月</span>
+          <span class="card-note">教室空位 ${space}</span>
+        </div>
+        <div class="recruit-list">${rows}</div>
+        <div class="recruit-foot">
+          <span>已选 ${total} 人 · ¥${money}${rep ? ` · 关系点 ${rep}` : ''}</span>
+          <span class="recruit-actions">
+            <button class="btn-ghost" data-recauto="1" type="button">自动招满</button>
+            <button class="btn-ghost" data-recskip="1" type="button">今年不招</button>
+            <button class="btn-primary" data-recconfirm="1" type="button" ${total > space || state.money < money || state.reputation < rep ? 'disabled' : ''}>确认招生</button>
+          </span>
+        </div>
+        <div class="fac-note">名额按招生额度计算；总人数不能超过教室容量。完成招生后才能进入 8 月。</div>
+      </div>`;
+  }
+
+  function renderMethodCard() {
+    const rep = state.reputation;
+    const learnPts = state.method.learn || 0;
+    const selectPts = state.method.select || 0;
+    const learnCapPts = Math.ceil(METHOD.learn.cap / METHOD.learn.perPoint);
+    const selectCapPts = Math.ceil(METHOD.select.cap / METHOD.select.perPoint);
+    const learnBonus = (learnMul() - 1) * 100;
+    const q = selectionQuantile();
+    const row = (kind, title, pts, capPts, effect, hint) => {
+      const left = Math.max(0, capPts - pts);
+      const maxInvest = Math.min(rep, left);
+      const pct = Math.min(100, pts / capPts * 100).toFixed(0);
+      return `
+        <div class="method-row">
+          <div class="method-main">
+            <div class="scout-name">${title} <span class="fac-lv">已投入 ${pts} 点</span></div>
+            <div class="scout-sub">${effect}${hint ? ` · ${hint}` : ''}</div>
+            <div class="method-bar"><i style="width:${pct}%"></i></div>
+            ${left > 0
+              ? `<input type="range" class="method-range" data-method-range="${kind}" min="0" max="${maxInvest}" value="0" ${maxInvest ? '' : 'disabled'}>
+                 <span class="method-pick" data-method-pick="${kind}">0</span> 点`
+              : '<span class="fac-max">已满</span>'}
+          </div>
+          <div class="method-action">
+            <button class="btn-primary" data-method="${kind}" type="button" ${maxInvest ? '' : 'disabled'}>投入</button>
+          </div>
+        </div>`;
+    };
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">方法论</span>
+          <span class="card-note">关系点 ${rep} · 投入不可撤回</span>
+        </div>
+        <div class="method-list">
+          ${row('learn', '学习方法论', learnPts, learnCapPts, `全体学习 XP <b>+${learnBonus.toFixed(1)}%</b>`, `上限 +${Math.round(METHOD.learn.cap * 100)}%`)}
+          ${row('select', '选拔方法论', selectPts, selectCapPts, `新生上限保底 <b>${q.toFixed(1)} 分位</b>`, `起步 XP 下限 +${Math.round(selectionQuantile())}`)}
+        </div>
+      </div>`;
+  }
+
+  function investMethod(kind, amount) {
+    const input = document.querySelector('[data-method-range="' + kind + '"]');
+    const n = Math.max(0, Math.min(state.reputation, Math.floor(Number(amount !== undefined ? amount : (input && input.value)) || 0)));
+    if (!n) return;
+    const cap = kind === 'learn'
+      ? Math.ceil(METHOD.learn.cap / METHOD.learn.perPoint)
+      : Math.ceil(METHOD.select.cap / METHOD.select.perPoint);
+    const remaining = Math.max(0, cap - (state.method[kind] || 0));
+    const real = Math.min(n, remaining);
+    if (!real) return;
+    state.reputation -= real;
+    state.method[kind] = (state.method[kind] || 0) + real;
+    const n2 = real;
+    const name = kind === 'learn' ? '学习方法论' : '选拔方法论';
+    pushLog(`<b>方法论</b>：向${name}投入 <b>${real}</b> 点关系点（累计 ${state.method[kind]}）。`);
+    save();
+    render();
+  }
+
+  function renderCoachCard() {
+    const coaches = state.coachList || [];
+    const full = coaches.length >= state.groups.length;
+    const rows = coaches.map(c => {
+      const v = facValues(FACILITIES.coach, c.level, c.degraded);
+      const next = c.level < 3 ? COACH_TRAIN[c.level + 1] : null;
+      const status = c.training
+        ? `<span class="coach-tag">培训中 · 剩 ${c.training.left} 回合</span>`
+        : (c.degraded ? '<span class="coach-tag bad">关系点不足 · 降档中</span>' : '');
+      return `
+        <div class="coach-row">
+          <div class="coach-main">
+            <div class="coach-name">${esc(c.name)} <span class="fac-lv">Lv.${c.level}</span> ${status}</div>
+            <div class="coach-sub">+${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((CEIL_SOFT + (v.soft || 0)) * 100)}% · 薪水 ¥${COACH_SALARY[c.level]}/周</div>
+          </div>
+          <div class="coach-actions">
+            <select class="gsel" data-coachgroup="${c.id}" ${c.training ? '' : ''}>
+              <option value="">待命</option>
+              ${state.groups.map(g => `<option value="${g.id}"${g.id === c.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}
+            </select>
+            ${next && !c.training
+              ? `<button class="btn-ghost btn-coach" data-train-coach="${c.id}" type="button" ${state.money >= next.money && state.reputation >= next.rep ? '' : 'disabled'}>培训 Lv.${c.level + 1} · ¥${next.money} · 关系点 ${next.rep}</button>`
+              : ''}
+            <button class="btn-ghost btn-coach bad" data-fire-coach="${c.id}" type="button">解雇</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">外校教练</span>
+          <span class="card-note">已聘 ${coaches.length} / ${state.groups.length} · 薪水 ¥${coachSalary()}/周 · 关系点 ${state.reputation}</span>
+        </div>
+        <div class="coach-list">
+          ${rows || '<div class="roster-empty">还没有外校教练。招募后可以分配到组，只提升该组学生。</div>'}
+          <button class="btn-primary" data-hire-coach="1" type="button" ${full || state.money < COACH_HIRE_COST ? 'disabled' : ''}>招募外校教练 · ¥${COACH_HIRE_COST}</button>
+          ${full ? '<div class="fac-note">每个分组最多配 1 名教练；先开组或解雇现有的。</div>' : ''}
+        </div>
+      </div>`;
+  }
+
+  function hireCoach() {
+    const coaches = state.coachList || [];
+    if (coaches.length >= state.groups.length) {
+      setMsg('每个分组最多 1 名教练，先开新组或解雇现有的。', 'bad');
+      render();
+      return;
+    }
+    if (state.money < COACH_HIRE_COST) {
+      setMsg(`经费不足：招募需要 ¥${COACH_HIRE_COST}。`, 'bad');
+      render();
+      return;
+    }
+    state.money -= COACH_HIRE_COST;
+    const used = new Set(coaches.map(c => c.name));
+    let name = '';
+    for (let i = 0; i < 60; i++) {
+      const n = SURNAMES[Math.floor(Math.random() * SURNAMES.length)] + '老师';
+      if (!used.has(n)) { name = n; break; }
+    }
+    if (!name) name = '教练' + (coaches.length + 1);
+    const free = state.groups.find(g => !coaches.some(c => c.groupId === g.id));
+    const c = { id: 'co' + (Date.now() % 100000), name, level: 1, groupId: free ? free.id : null, training: null, degraded: false };
+    coaches.push(c);
+    state.coachList = coaches;
+    pushLog(`<b>招募</b>：外校教练 <b>${name}</b> 加入（Lv.1）${free ? `，带${free.name}` : '，暂时待命'}。`);
+    save();
+    render();
+  }
+
+  function trainCoach(id) {
+    const c = (state.coachList || []).find(x => x.id === id);
+    if (!c || c.level >= 3 || c.training) return;
+    const info = COACH_TRAIN[c.level + 1];
+    if (state.money < info.money) { setMsg(`经费不足：培训需要 ¥${info.money}。`, 'bad'); render(); return; }
+    if (state.reputation < info.rep) { setMsg(`关系点不足：培训需要 ${info.rep} 点关系点。`, 'bad'); render(); return; }
+    state.money -= info.money;
+    state.reputation -= info.rep;
+    c.training = { to: c.level + 1, left: info.turns };
+    pushLog(`<b>${c.name}</b> 开始培训（Lv.${c.level} → Lv.${c.level + 1}，${info.turns} 回合）。`);
+    setMsg('', '');
+    save();
+    render();
+  }
+
+  function assignCoach(id, gid) {
+    const c = (state.coachList || []).find(x => x.id === id);
+    if (!c) return;
+    if (gid && !state.groups.some(g => g.id === gid)) return;
+    if (gid) {
+      (state.coachList || []).forEach(x => { if (x.id !== id && x.groupId === gid) x.groupId = null; });
+    }
+    c.groupId = gid || null;
+    const g = state.groups.find(x => x.id === gid);
+    pushLog(`<b>${c.name}</b> ${g ? `转到${g.name}` : '进入待命'}。`);
+    save();
+    render();
+  }
+
+  function dismissCoach(id) {
+    const c = (state.coachList || []).find(x => x.id === id);
+    if (!c) return;
+    const ok = typeof confirm === 'function'
+      ? confirm(`确定解雇 ${c.name} 吗？需要支付 ¥${COACH_FIRE.money} 遣散费、扣 ${COACH_FIRE.rep} 点关系点。`)
+      : true;
+    if (!ok) return;
+    if (state.money < COACH_FIRE.money || state.reputation < COACH_FIRE.rep) {
+      setMsg(`解雇需要 ¥${COACH_FIRE.money} 和 ${COACH_FIRE.rep} 点关系点。`, 'bad');
+      render();
+      return;
+    }
+    state.money -= COACH_FIRE.money;
+    state.reputation -= COACH_FIRE.rep;
+    state.coachList = state.coachList.filter(x => x.id !== id);
+    pushLog(`<b>${c.name}</b> 被解雇（遣散费 ¥${COACH_FIRE.money}，关系点 −${COACH_FIRE.rep}）。`);
+    save();
+    render();
+  }
+
+  function renderAdmin() {
+    const cards = [];
+    const addCard = (key, f, title, lv) => {
+      const cur = facValues(f, lv, state.degraded && state.degraded[key]);
+      const next = f.levels[lv + 1];
+      const steps = f.levels.map((x, i) =>
+        `<span class="fac-step ${i <= lv ? 'on' : ''}">${i === 0 ? (f.empty || '未建设') : `Lv.${i} ${f.step ? f.step(x) : ''}`}</span>`
+      ).join('');
+      const maint = maintenanceOf(key, lv);
+      const repCost = repCostOf(key, lv + 1);
+      const canBuy = state.money >= (next ? next.cost : 0) && (!repCost || state.reputation >= repCost);
+      cards.push(`
+        <div class="fac">
+          <div class="fac-info">
+            <div class="fac-name">${title} <span class="fac-lv">Lv.${lv} / 3</span></div>
+            <div class="fac-desc">${f.desc}</div>
+            <div class="fac-steps">${steps}</div>
+          </div>
+          <div class="fac-action">
+            ${next
+              ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost}${repCost ? ` · 关系点 ${repCost}` : ''}</button>`
+              : '<span class="fac-max">已满级</span>'}
+            <div class="fac-now">当前：${f.effect(cur)}</div>
+            <div class="fac-maint">维护 ${maint ? '¥' + maint + '/周' : '无'}${lv >= 3 ? ' · 关系点 1 / 4 回合' : ''}</div>
+            ${lv >= 3 ? (state.degraded && state.degraded[key] ? '<div class="fac-maint bad">关系点不足 · 效果降档中</div>' : '') : ''}
+          </div>
+        </div>`);
+    };
+
+    // 教室容量（独立于设施等级）
+    {
+      const full = state.capacity >= GROUP_CAP_MAX;
+      const cost = classroomCost();
+      const repCost = REP_FACILITY.classroom;
+      const pips = Array.from({ length: Math.floor((GROUP_CAP_MAX - GROUP_CAP_BASE) / GROUP_CAP_STEP) + 1 }, (_, i) => {
+        const cap = GROUP_CAP_BASE + i * GROUP_CAP_STEP;
+        return `<span class="fac-step ${cap <= state.capacity ? 'on' : ''}">${cap} 人</span>`;
+      }).join('');
+      cards.push(`
+        <div class="fac">
+          <div class="fac-info">
+            <div class="fac-name">教室容量 <span class="fac-lv">每组 ${state.capacity} 人</span></div>
+            <div class="fac-desc">决定每个分组最多能坐多少学生。招生时如果所有组都坐满，多出来的新生无法入学。</div>
+            <div class="fac-steps">${pips}</div>
+          </div>
+          <div class="fac-action">
+            ${full
+              ? '<span class="fac-max">已到上限</span>'
+              : `<button class="btn-primary" data-classroom="1" type="button" ${state.money >= cost && state.reputation >= repCost ? '' : 'disabled'}>申请更大的教室 · ¥${cost} · 关系点 ${repCost}</button>`}
+            <div class="fac-now">当前：每组 ${state.capacity} 人（${state.groups.length} 个组）</div>
+            <div class="fac-maint">搬迁费 = ¥${CLASSROOM_COST_PER_HEAD} × ${state.students.length} 人 = ¥${cost}</div>
+          </div>
+        </div>`);
+    }
+
+    addCard('bank', FACILITIES.bank, FACILITIES.bank.name, state.facilities.bank || 0);
+    addCard('room', FACILITIES.room, FACILITIES.room.name, state.facilities.room || 0);
+    addCard('dorm', FACILITIES.dorm, FACILITIES.dorm.name, state.facilities.dorm || 0);
+
+    return `
+      <div class="stats">${renderStats()}</div>
+      <div class="grid admin2">
+        <div class="col">
+          ${renderSourceCard()}
+          ${renderMethodCard()}
+        </div>
+        <div class="col">
+          ${renderCoachCard()}
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">设施投资</span>
+              <span class="card-note">每周维护合计 ¥${facilityMaintenance()} · 关系点 ${state.reputation}</span>
+            </div>
+            <div class="fac-list">${cards.join('')}</div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <div class="card-head"><span class="card-title">说明</span></div>
+            <div class="fac-note">
+              <strong>外校教练</strong>：可以招募多名（每个分组最多 1 名），按等级提供学习收益 +10/18/25%、触顶后 40/45/60%，只影响所带的组；可以培训升级，也可以解雇（遣散费 ¥1000 + 5 关系点）。<br>
+              <strong>习题库</strong>：只提升「自习」收益（含顺带自习），上课与外培不受影响。<br>
+              <strong>教室设施</strong>：降低学习产生的压力，不作用于考试压力与放松效果。<br>
+              <strong>宿舍</strong>：每周结算时全队自动恢复压力。<br>
+              <strong>教室容量</strong>：初始每组 6 人，扩建 +2 人（上限 12），费用随学生人数上涨。<br>
+              <strong>关系点</strong>：模拟考超达标线、正式比赛获奖都会获得；Lv2/Lv3 升级需要关系点，Lv3 设施每 4 回合还要消耗 1 点维护关系点。<br>
+          教练按等级每周领薪水（¥120/240/400），Lv3 教练每 4 回合消耗 1 点关系点；题库/教室/宿舍按等级收维护费，未建设时免费。
+        </div>
+      </div>`;
+  }
+
+  function upgradeFacility(id) {
+    let f, lv, set;
+    f = FACILITIES[id];
+    if (!f) return;
+    lv = state.facilities[id] || 0;
+    set = v => { state.facilities[id] = v; };
+    const next = f.levels[lv + 1];
+    if (!next) return;
+    const repCost = repCostOf(id, lv + 1);
+    if (state.money < next.cost) {
+      setMsg(`经费不足：升级需要 ¥${next.cost}。`, 'bad');
+      render();
+      return;
+    }
+    if (repCost && state.reputation < repCost) {
+      setMsg(`关系点不足：升级到 Lv.${lv + 1} 需要 ${repCost} 点关系点（当前 ${state.reputation}）。`, 'bad');
+      render();
+      return;
+    }
+    state.money -= next.cost;
+    if (repCost) state.reputation -= repCost;
+    set(lv + 1);
+    pushLog(`行政楼：${f.name}升到 Lv.${lv + 1}。`);
+    setMsg('', '');
+    save();
+    render();
+  }
+
+  function nextContestHint() {
+    const next = CONTESTS.map(c => ({ c, w: contestWeek(c) }))
+      .filter(x => x.w >= state.week && !(state.contests[contestKey(x.c)] && state.contests[contestKey(x.c)].done))
+      .sort((a, b) => a.w - b.w)[0];
+    if (!next) return '本赛季赛事已结束';
+    const left = next.w - state.week;
+    return left === 0 ? `本周：${next.c.name}` : `下次：${next.c.name}（还有 ${left} 回合）`;
+  }
+
+  function renderTalents(s) {
+    const list = (s.talents || []).map(id => TALENTS[id]).filter(Boolean)
+      .sort((a, b) => (b.good ? 1 : 0) - (a.good ? 1 : 0));
+    if (!list.length) return '<span class="talents empty">—</span>';
+    const catName = { A: '习惯类', B: '考场类', C: '心态类' };
+    return `<span class="talents">${list.map(t =>
+      `<span class="tal ${t.good ? 'good' : 'bad'}" data-tip="${t.name}（${catName[t.cat] || ''}·${t.good ? '正面' : '负面'}）\n${t.desc}">${t.short}</span>`
+    ).join('')}</span>`;
+  }
+
+  function renderRoster() {
+    const members = groupMembers();
+    if (members.length === 0) {
+      return '<div class="roster-empty">这一组还没有学生。把上面的学生分配到这一组，或者切到别的组。</div>';
+    }
+
+    const rows = members.map(s => {
+      const sel = s.id === state.ui.sid;
+      const acts = s.weekActs || 0;
+      return `
+        <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
+             aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
+          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
+          ${renderStress(s)}
+          <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
+          ${renderTalents(s)}${renderRetireRisk(s)}
+          <select class="gsel" data-move="${s.id}" ${(s.weekActs || 0) > 0 ? 'disabled' : ''}
+                  title="${(s.weekActs || 0) > 0 ? `本周已参与 ${s.weekActs} 次，下周才能换组` : '调整分组'}"
+                  aria-label="把 ${esc(s.name)} 分到">
+            ${state.groups.map(g => `<option value="${g.id}"${g.id === s.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}
+          </select>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="roster-head">
+        <span>学生</span><span>压力</span>${MODULES.map(m => `<span>${m}</span>`).join('')}<span>天赋</span><span>组</span>
+      </div>
+      <div class="roster">${rows}</div>
+      <div class="contests">
+        <div class="contests-head">
+          <span class="t">赛季赛事</span>
+          <span class="h">${nextContestHint()}</span>
+        </div>
+        <div class="contest-grid">
+          ${CONTESTS.map(c => {
+            const r = state.contests[contestKey(c)];
+            let status = '未开始', cls = 'pending';
+            if (r && r.done) {
+              if (c.id === 'city') { status = r.empty ? '弃赛' : `晋级 ${(r.passedIds || []).length} 人`; cls = r.empty ? 'bad' : 'good'; }
+              else if (c.id === 'prov') { const n = Object.values(r.awards || {}).flat().length; status = r.empty ? '弃赛' : `获奖 ${n} 人`; cls = n ? 'good' : 'bad'; }
+              else { const n = Object.values(r.awards || {}).flat().length; status = r.empty ? '弃赛' : `奖牌 ${n} 枚`; cls = n ? 'good' : 'bad'; }
+            } else if (state.week > contestWeek(c)) { status = '已错过'; cls = 'bad'; }
+            return `<div class="contest-cell ${cls}">
+              <div class="cn">${c.name}</div>
+              <div class="cw">第 ${contestWeek(c)} 回合</div>
+              <div class="cs ${cls}">${status}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderActs() {
+    return ACT_GROUPS.filter(g => !g.onlyWhenRetire || (state.retire && state.retire.list.length)).map(g => `
+      <div class="act-group">${g.title}</div>
+      ${g.ids.map(id => {
+        const a = ACTS[id];
+        const on = state.ui.act === id;
+        const stressChip = a.kind === 'relax'
+          ? `<span class="cost stress-down">压力 ${a.stress}</span>`
+          : a.kind === 'exam'
+            ? '<span class="cost stress-up">压力 视得分</span>'
+            : a.kind === 'persuade'
+              ? '<span class="cost stress-down">降退役概率</span>'
+              : a.kind === 'expel'
+                ? '<span class="cost stress-up">全队 +10</span>'
+                : `<span class="cost stress-up">压力 +${a.stress}</span>`;
+        return `
+          <button class="act" type="button" data-act="${id}" aria-pressed="${on}">
+            <span>
+              <span class="act-name">${a.name}</span>
+              <span class="act-desc" style="display:block">${a.desc}</span>
+            </span>
+            <span class="act-cost">
+              <span class="cost">体力 ${a.stamina}</span>
+              ${actionMoney(a) > 0 ? `<span class="cost money">¥${actionMoney(a)}</span>` : ''}
+              ${stressChip}
+            </span>
+          </button>
+        `;
+      }).join('')}
+    `).join('');
+  }
+
+  function rangeText(a, base) {
+    const b = typeof base === 'number' ? base : a.gain;
+    const lo = Math.round(b * (1 - a.spread));
+    const hi = Math.round(b * (1 + a.spread));
+    return `${lo}–${hi}`;
+  }
+
+  function renderPreview() {
+    const a = ACTS[state.ui.act];
+    if (state.ui.mod === CAMP_ALL_MODULE && a.id !== 'camp' && a.id !== 'self') state.ui.mod = '力学';
+    const mod = state.ui.mod;
+    const stu = findStudent(state.ui.sid);
+    const all = a.target === 'all';
+    const healthyN = healthyStudents().length;
+    const skipped = state.students.filter(s => s.sick);
+    const lines = [];
+
+    if (a.kind === 'persuade') {
+      lines.push(`目标：<b>${esc(stu.name)}</b>`);
+      const item = state.retire && state.retire.list.find(x => x.sid === state.ui.sid);
+      if (item) {
+        const strength = a.id === 'visit' ? 0.7 : 0.35;
+        const after = Math.max(0, Math.min(1, item.chance * (1 - strength * (1 - resolveOf(stu)))));
+        lines.push(`当前退役概率：<b>${Math.round(item.chance * 100)}%</b> → 预计 <b>${Math.round(after * 100)}%</b>`);
+        if (item.visited) lines.push('<span class="warn">这名学生已经谈过了</span>');
+      } else {
+        lines.push('<span class="warn">现在没有待退役的学生</span>');
+      }
+      lines.push(`消耗：体力 ${a.stamina}${a.money ? ` · ¥${a.money}` : ' · 免费'}`);
+      return `<div class="preview">${lines.join('<br>')}</div>`;
+    }
+
+    if (a.kind === 'expel') {
+      const inRetireWeek = !!(state.retire && state.retire.list.length);
+      lines.push(`目标：<b>${esc(stu.name)}</b>（劝退后立即离队，不可撤销）`);
+      lines.push(inRetireWeek
+        ? '退役周：全队压力 <b>+5</b>，<b>不扣学费</b>（代价减半）'
+        : '代价：全队压力 <b>+10</b>，学费 <b>−20%</b> 两周');
+      lines.push('消耗：体力 1 · 免费');
+      return `<div class="preview">${lines.join('<br>')}</div>`;
+    }
+
+    if (a.kind === 'exam') {
+      const isModule = a.exam === 'module';
+      const diff = DIFFS[state.ui.diff] || DIFFS.prelim;
+      const pool = isModule ? [mod] : MODULES;
+      const takers = healthyStudents();
+      const ests = takers.map(t => {
+        const score = expectedScoreFor(t, pool, diff.id);
+        return { name: t.name, score, xp: Math.round(diff.base * fitCurve(score / EXAM_MAX) * examMul(t, isModule ? mod : null)) };
+      });
+
+      lines.push(`目标：<b>全体 ${takers.length} 人</b>${isModule ? ` · ${esc(mod)}` : '（全科）'} · ${diff.name}卷（${diff.desc}）`);
+      lines.push('预计得分：' + ests.map(e => `${esc(e.name)} ${e.score}`).join(' · '));
+      const xs = ests.map(e => e.xp);
+      lines.push(`预计提升：每人 +${Math.min(...xs)} ~ +${Math.max(...xs)} XP（合计 +${xs.reduce((n, v) => n + v, 0)}）`);
+      lines.push(`压力：约 +${diff.stress} ~ ${diff.stress - Math.round(EXAM_STRESS_PER_SCORE * EXAM_MAX)}（考得越高压力越小）`);
+      const heat = state.heat[examHeatKey(a)] || 0;
+      if (heat > 0) {
+        const factor = heatRule(state.ui.diff).curve(heat);
+        lines.push(`<span class="warn">同档连考：价格 +${Math.round((factor - 1) * 100)}%（${heatRule(state.ui.diff).hint}）</span>`);
+      }
+      if (skipped.length) lines.push(`病假缺考：${skipped.map(t => esc(t.name)).join('、')}`);
+      if (takers.some(t => t.stress >= STRESS_HIGH)) {
+        lines.push('<span class="warn">队里有学生压力 ≥70，临场发挥会打折扣</span>');
+      }
+    } else if (a.kind === 'study') {
+      const scopeLabel = mod === CAMP_ALL_MODULE ? '全模块' : esc(mod);
+      lines.push(`目标：<b>${all ? `全体 ${healthyN} 人` : esc(stu.name)}</b> · ${scopeLabel}`);
+
+      if (a.campDiff) {
+        lines.push(`标称 <b>${state.ui.campDiff}</b> 级训练，实际难度会在上下浮动一档`);
+      }
+
+      if (all) {
+        const per = state.students.filter(t => !t.sick).map(t => estimateStudyGain(a, t, mod));
+        if (a.levelGain) {
+          const tag = mod === CAMP_ALL_MODULE ? '五科合计' : '';
+          lines.push(`预期：每人 <b>${Math.min(...per)}–${Math.max(...per)}</b> XP（${tag}受等级、天赋与勤奋影响）`);
+        } else if (a.levelFactor) {
+          lines.push(`预期：每人 <b>${Math.min(...per)}–${Math.max(...per)}</b> XP（受等级与天赋影响）`);
+        } else {
+          lines.push(`预期：每人 <b>+${a.gain}</b> XP 左右（波动 ${rangeText(a)}）`);
+        }
+        if (a.levelFactor) {
+          lines.push('学生等级越高，上课收益越低（D 100% → S 72%）');
+        }
+        if (state.students.some(s => !s.sick && s.stress >= STRESS_HIGH)) {
+          lines.push('<span class="warn">其中压力 ≥70 的学生收益打八折</span>');
+        }
+        if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
+      } else {
+        const gain = estimateStudyGain(a, stu, mod);
+        if (mod === CAMP_ALL_MODULE) {
+          lines.push(`预期：五科合计 <b>+${gain}</b> XP 左右（每科约 ${Math.round(gain / MODULES.length)}）`);
+        } else {
+          const xp = clampXP(stu.xp[mod]);
+          lines.push(`预期：<b>+${gain}</b> XP 左右 · ${TIERS[tierIndex(xp)]} ${xp} → ${TIERS[tierIndex(clampXP(xp + gain))]}`);
+        }
+        if (a.campDiff) {
+          lines.push(`难度与水平越接近越有效；标称与实际差得越远，收益越低`);
+        }
+        if (stu.stress >= STRESS_HIGH) {
+          lines.push('<span class="warn">压力偏高，本次收益打八折（已计入）</span>');
+        }
+      }
+
+      lines.push(`压力：${all ? '每人 ' : ''}+${a.stress - a.stressSpread} ~ +${a.stress + a.stressSpread}（勤奋越高，压力涨得越少）`);
+    } else {
+
+      const redMin = Math.abs(a.stress) - a.stressSpread;
+      const redMax = Math.abs(a.stress) + a.stressSpread;
+      lines.push(`目标：<b>${all ? `全体 ${healthyN} 人` : esc(stu.name)}</b>`);
+      lines.push(`预期：压力 <b>-${Math.abs(a.stress)}</b> 左右（波动 -${redMin} ~ -${redMax}）`);
+      if (a.id === 'sport') lines.push('有习惯类负面天赋（熬夜/林黛玉）的学生，降压效果打折；小概率改掉这类天赋');
+      if (all) {
+        if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
+      } else {
+        lines.push(`当前压力：<b>${Math.round(stu.stress)}</b> / ${STRESS_MAX}`);
+      }
+    }
+
+    if (a.target === 'one' && healthyN > 1) {
+      const allPassive = a.kind === 'relax' || mod === CAMP_ALL_MODULE;
+      const label = allPassive ? CAMP_ALL_MODULE : esc(mod);
+      const amount = allPassive
+        ? `每科约 +${Math.round(PASSIVE_GAIN * PASSIVE_ALL_SHARE)} XP`
+        : `约 +${PASSIVE_GAIN} XP`;
+      lines.push(`其余 ${healthyN - 1} 人顺带自习「${label}」：${amount}（不额外消耗体力）`);
+    }
+
+    const needMoney = actionMoney(a);
+    const enoughStamina = state.stamina >= a.stamina;
+    const enoughMoney = state.money >= needMoney;
+    lines.push(enoughStamina
+      ? `消耗：${costText(a)} ｜ 剩余体力 <b>${state.stamina}</b> → <b>${state.stamina - a.stamina}</b>`
+      : `消耗：${costText(a)} ｜ 体力只有 <b>${state.stamina}</b> 点，需要 ${a.stamina} 点`);
+    if (!enoughMoney) lines.push(`<span class="warn">经费不够：还差 ¥${needMoney - state.money}</span>`);
+
+    return `<div class="preview">${lines.join('<br>')}</div>`;
+  }
+
+  function renderActionCard() {
+    const a = ACTS[state.ui.act];
+    const needsModule = a.kind === 'study' || a.exam === 'module';
+    const sel = findStudent(state.ui.sid);
+    const ok = state.stamina >= a.stamina && state.money >= actionMoney(a) &&
+      (a.target === 'all' ? healthyStudents().length > 0 : !!sel && !sel.sick);
+
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">本周安排 · ${esc(currentGroup().name)}</span>
+          <span class="card-note">体力 ${state.stamina} / ${MAX_STAMINA}</span>
+        </div>
+        <div class="acts">${renderActs()}</div>
+        ${needsModule ? `
+        <div class="field">
+          <div class="field-label"><span>${a.exam === 'module' ? '考试模块' : '知识模块'}</span><span>${a.target === 'all' ? '作用于全体学生' : '作用于所选学生'}</span></div>
+          <div class="picks">
+            ${MODULES.map(m => `<button class="pick" type="button" data-mod="${m}" aria-pressed="${state.ui.mod === m}">${m}</button>`).join('')}
+            ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${state.ui.mod === CAMP_ALL_MODULE}">${CAMP_ALL_MODULE}</button>` : ''}
+          </div>
+        </div>` : `
+        <div class="field">
+          <div class="field-label"><span>知识模块</span><span>${a.kind === 'exam' ? '综合考试不需要选模块' : '放松不需要选模块'}</span></div>
+        </div>`}
+        ${a.id === 'camp' ? `
+        <div class="field">
+          <div class="field-label"><span>训练难度</span><span>实际会上下浮动一档</span></div>
+          <div class="picks">
+            ${TIERS.map(t => `<button class="pick" type="button" data-campdiff="${t}" aria-pressed="${state.ui.campDiff === t}">${t}</button>`).join('')}
+          </div>
+        </div>` : ''}
+        ${a.kind === 'exam' ? `
+        <div class="field">
+          <div class="field-label"><span>试卷难度</span><span>${(DIFFS[state.ui.diff] || DIFFS.prelim).desc}</span></div>
+          <div class="picks">
+            ${DIFF_ORDER.map(id => `<button class="pick" type="button" data-diff="${id}" aria-pressed="${state.ui.diff === id}">${DIFFS[id].name}</button>`).join('')}
+          </div>
+        </div>` : ''}
+        ${renderPreview()}
+        <button class="btn-primary" type="button" data-exec="1" ${ok ? '' : 'disabled'}>执行安排</button>
+        <div class="msg ${uiMsg.tone}" aria-live="polite">${uiMsg.text}</div>
+      </div>
+    `;
+  }
+
+  function renderWeekCard() {
+    const left = state.stamina;
+    const critical = state.students.filter(s => !s.sick && s.stress > STRESS_MAX);
+    const nextMock = Math.ceil(state.week / MOCK_INTERVAL) * MOCK_INTERVAL;
+    const healthy = state.students.filter(s => !s.sick);
+    const estimate = healthy.length
+      ? Math.round(healthy.reduce((n, s) => n + expectedScoreFor(s, MODULES), 0) / healthy.length)
+      : 0;
+    const nwInfo = weekInfo(nextMock);
+    const mockWhen = nextMock === state.week
+      ? `本月结算时进行第 ${nextMock / MOCK_INTERVAL} 次模拟考`
+      : `下次模拟考：${nwInfo.label} ${nwInfo.halfName}（还有 ${nextMock - state.week} 回合）`;
+    const mLine = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
+    const mockHint = `${mockWhen} · 达标 ${mLine} · 优秀 ${mLine + 60} · 当前预估 <b class="${estimate >= mLine ? 'est-ok' : 'est-bad'}">${estimate}</b>`;
+    return `
+      <div class="card week-card">
+        <div class="week-line">
+          <span class="k">${weekInfo(state.week).label} · 第 ${weekInfo(state.week).weekInMonth} 周 · ${esc(currentGroup().name)}</span>
+          <span class="v tabnum">${left} 点</span>
+        </div>
+        <button class="btn-advance" type="button" data-advance="1">推进到下一周</button>
+        <div class="week-note">
+          ${left > 0 ? `推进后剩余 ${left} 点体力将作废。` : '本周体力已用尽。'}<br>
+          ${mockHint}
+          ${critical.length ? `<br><b style="color:#b42318">${critical.map(s => esc(s.name)).join('、')} 压力已超 100，本周结算会病倒。</b>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderContestCard() {
+    const hist = state.contestHistory || [];
+    const viewing = state.ui.contestView;
+    let e = null;
+    if (viewing != null && hist[viewing]) e = hist[viewing];
+    else if (state.lastContest && state.lastContest.week === state.week - 1) e = state.lastContest;
+    if (!e) return '';
+    const year = Math.ceil(e.week / 24);
+    const rows = (e.results || []).map(r => `
+      <tr>
+        <td class="exam-name">${esc(r.name)}</td>
+        <td class="tabnum">${r.total}</td>
+        <td class="tabnum">${r.rank ? `#${r.rank}` : '—'}${r.totalN ? ` / ${r.totalN}` : ''}</td>
+        <td>${r.award ? `<span class="award-tag">${r.award}</span>` : '—'}</td>
+      </tr>`).join('');
+    const adv = (e.qualifiedIds || []).length;
+    const passSet = new Set(e.passedIds || []);
+    const awardOf = (r) => {
+      if (e.id === 'city') return passSet.has(r.sid) ? '<span class="award-tag ok">达标</span>' : '<span class="award-tag bad">未达标</span>';
+      return r.award ? `<span class="award-tag">${r.award}</span>` : '';
+    };
+    const counts = {};
+    Object.entries(e.awards || {}).forEach(([k, list]) => { counts[k] = list.length; });
+    let summary = '';
+    if (e.id === 'city') {
+      summary = `参赛 <b>${(e.results || []).length}</b> 人 · 达标 <b>${passSet.size}</b> 人`;
+    } else if (e.id === 'prov') {
+      summary = `省一 <b>${counts['一等'] || 0}</b> · 省二 <b>${counts['二等'] || 0}</b> · 晋级全国决赛 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b> · 全省 ${e.fieldSize || '—'} 人`;
+    } else {
+      summary = `金牌 <b>${counts['金牌'] || 0}</b> · 银牌 <b>${counts['银牌'] || 0}</b> · 铜牌 <b>${counts['铜牌'] || 0}</b> · 集训队 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>`;
+    }
+    const rows2 = (e.results || []).map(r => `
+      <div class="contest-item">
+        <div class="ci-name">${esc(r.name)}</div>
+        <div class="ci-qs">${(r.qs || []).map(q => `<span class="qchip ${q.tag === 'up' ? 'q-up' : q.tag === 'down' ? 'q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`).join('')}</div>
+        <div class="ci-score"><b>${r.total}</b>${e.id === 'city' ? '' : `<span class="ci-rank">${r.rank ? `#${r.rank}` : ''}</span>`}${awardOf(r)}</div>
+      </div>`).join('');
+    return `
+      <div class="card contest-result">
+        <div class="card-head">
+          <span class="card-title">赛事成绩 · ${esc(e.name)} <span class="kind-badge official">正式比赛</span>${viewing != null ? '<span class="kind-badge manual">历史</span>' : ''}</span>
+          <span class="card-note">第 ${year} 年 · 第 ${e.week} 回合${viewing != null ? ' <button class="link-btn" data-contest-back="1" type="button">返回最近</button>' : ''}</span>
+        </div>
+        ${e.empty
+          ? '<div class="roster-empty">没有学生晋级，本届弃赛。</div>'
+          : `<div class="contest-summary">${summary}</div>
+             <div class="contest-list">${rows2}</div>`}
+      </div>`;
+  }
+
+  function renderContestHistory() {
+    const hist = state.contestHistory || [];
+    if (!hist.length) return '';
+    const rows = hist.map((h, idx) => {
+      const year = Math.ceil(h.week / 24);
+      let summary = '弃赛';
+      if (!h.empty) {
+        if (h.id === 'city') summary = `达标 ${(h.passedIds || []).length} 人`;
+        else if (h.id === 'prov') summary = `省一 ${(h.awards && h.awards['一等'] || []).length} · 晋级 ${(h.qualifiedIds || []).length} 人`;
+        else summary = `金 ${(h.awards && h.awards['金牌'] || []).length} · 银 ${(h.awards && h.awards['银牌'] || []).length} · 铜 ${(h.awards && h.awards['铜牌'] || []).length} · 集训队 ${(h.teamIds || []).length}`;
+      }
+      const on = state.ui.contestView === idx;
+      return `<button class="hist-row${on ? ' on' : ''}" data-contest-view="${idx}" type="button">
+        <span class="hist-when">第 ${year} 年 · 第 ${h.week} 回合</span>
+        <span class="hist-name">${esc(h.name)}</span>
+        <span class="hist-sum">${summary}</span>
+      </button>`;
+    }).reverse().join('');
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">赛事回顾</span>
+          <span class="card-note">最近 ${hist.length} 场</span>
+        </div>
+        <div class="hist-list">${rows}</div>
+      </div>`;
+  }
+
+  function renderLog() {
+    const items = state.log.slice(-40).reverse();
+    if (items.length === 0) {
+      return '<div class="logs"><div class="log-empty">还没有记录。</div></div>';
+    }
+    return `
+      <div class="logs">
+        ${items.map(it => `
+          <div class="log-item">
+            <span class="log-w" title="第 ${it.w} 周">${weekInfo(it.w).short}</span>
+            <span>${it.text}</span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderTabs() {
+    return `<nav class="tabs">
+      <button class="tab ${state.ui.tab === 'coach' ? 'on' : ''}" data-tab="coach" type="button">物竞教室</button>
+      <button class="tab ${state.ui.tab === 'admin' ? 'on' : ''}" data-tab="admin" type="button">行政楼</button>
+    </nav>`;
+  }
+
+  function maintenanceOf(key, lv) {
+    if (key.startsWith('coach:')) return MAINTENANCE.coach[lv] || 0;
+    if (key === 'bank') return MAINTENANCE.bank[lv] || 0;
+    if (key === 'room') return (MAINTENANCE.room[lv] || 0) * state.students.length;
+    return 0;
+  }
+
+  function render() {
+    const app = document.getElementById('app');
+    if (!app) return;
+
+    app.innerHTML = `
+      ${state.recruitPending ? renderRecruitPanel() : ''}
+      ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
+      ${renderTabs()}
+      ${state.ui.tab === 'admin' ? renderAdmin() : `
+      ${renderGroupBar()}
+      <div class="stats">${renderStats()}</div>
+      <div class="grid">
+        <div class="col">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">学生与知识模块</span>
+              <span class="card-note note-roster">点学生选对象 · 体力全队共用</span>
+            </div>
+            ${renderRoster()}
+          </div>
+          ${renderExamCard()}
+          ${renderContestCard()}
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">本周记录</span>
+              <span class="card-note">最新在上</span>
+            </div>
+            ${renderLog()}
+          </div>
+          ${renderContestHistory()}
+        </div>
+        <div class="col">
+          ${renderActionCard()}
+          ${renderWeekCard()}
+        </div>
+      </div>`}
+    `;
+
+    const badge = document.getElementById('weekBadge');
+    if (badge) { const wi = weekInfo(state.week); badge.textContent = `${wi.label} · ${wi.halfName}`; }
+  }
+
+  /* ============================== 事件 ============================== */
+
+  document.addEventListener('change', function (e) {
+    const mrange = e.target && e.target.closest ? e.target.closest('[data-method-range]') : null;
+    if (mrange) {
+      const pick = document.querySelector('[data-method-pick="' + mrange.dataset.methodRange + '"]');
+      if (pick) pick.textContent = mrange.value;
+      return;
+    }
+    const csel = e.target && e.target.closest ? e.target.closest('[data-coachgroup]') : null;
+    if (csel) { assignCoach(csel.dataset.coachgroup, csel.value); return; }
+    const sel = e.target && e.target.closest ? e.target.closest('[data-move]') : null;
+    if (sel) moveStudent(sel.dataset.move, sel.value);
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const row = e.target && e.target.closest ? e.target.closest('.row[data-sid]') : null;
+    if (!row) return;
+    e.preventDefault();
+    state.ui.sid = row.dataset.sid;
+    uiMsg = { text: '', tone: '' };
+    save();
+    render();
+  });
+
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
+    const el = e.target && e.target.closest
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
+      : null;
+
+    if (el) {
+      if (el.dataset.restart) { resetGame(); return; }
+      if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
+      if (el.dataset.facility) { upgradeFacility(el.dataset.facility); return; }
+      if (el.dataset.classroom) { upgradeClassroom(); return; }
+      if (el.dataset.contestView !== undefined) {
+        state.ui.contestView = Number(el.dataset.contestView);
+        render();
+        return;
+      }
+      if (el.dataset.contestBack) {
+        state.ui.contestView = null;
+        render();
+        return;
+      }
+      if (el.dataset.cq !== undefined) {
+        state.ui.contestOpen = state.ui.contestOpen === el.dataset.cq ? null : el.dataset.cq;
+        render();
+        return;
+      }
+      if (el.dataset.method) { investMethod(el.dataset.method); return; }
+      if (el.dataset.scout !== undefined) { upgradeScout(Number(el.dataset.scout)); return; }
+      if (el.dataset.recauto) { autoRecruit(); return; }
+      if (el.dataset.recskip) { skipRecruit(); return; }
+      if (el.dataset.recconfirm) {
+        const sel = state.ui.recruitSel || {};
+        const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+        const total = Object.values(sel).reduce((n, v) => n + v, 0);
+        if (total > space) { setMsg('教室空位不够。', 'bad'); render(); return; }
+        recruitBatch(SOURCE_TIERS.map((t, i) => sel[i] || 0));
+        state.ui.recruitSel = {};
+        return;
+      }
+      if (el.dataset.recdec !== undefined) {
+        const i = Number(el.dataset.recdec);
+        const d = Number(el.dataset.delta);
+        const sel = state.ui.recruitSel || (state.ui.recruitSel = {});
+        const q = scoutQuota(i);
+        const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+        const total = Object.values(sel).reduce((n, v) => n + v, 0);
+        const cur = sel[i] || 0;
+        let next = cur + d;
+        if (next < 0) next = 0;
+        if (next > q) next = q;
+        if (d > 0 && total >= space) next = cur;
+        sel[i] = next;
+        render();
+        return;
+      }
+      if (el.dataset.hireCoach) { hireCoach(); return; }
+      if (el.dataset.trainCoach) { trainCoach(el.dataset.trainCoach); return; }
+      if (el.dataset.fireCoach) { dismissCoach(el.dataset.fireCoach); return; }
+      if (el.dataset.group) { switchGroup(el.dataset.group); return; }
+      if (el.dataset.recruit) { recruitCoach(); return; }
+      if (el.dataset.act) {
+        state.ui.act = el.dataset.act;
+        if (!['camp', 'self'].includes(state.ui.act) && state.ui.mod === CAMP_ALL_MODULE) state.ui.mod = '力学';
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.mod) {
+        state.ui.mod = el.dataset.mod;
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.campdiff) {
+        state.ui.campDiff = el.dataset.campdiff;
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.diff) {
+        state.ui.diff = el.dataset.diff;
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.sid) {
+        state.ui.sid = el.dataset.sid;
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.exec) {
+        applyAction(state.ui.act, state.ui.mod, state.ui.sid);
+        return;
+      }
+
+      if (el.dataset.advance) {
+        if (state.recruitPending) {
+          setMsg('先完成今年的招生，才能进入 8 月。', 'bad');
+          state.ui.tab = 'admin';
+          render();
+          return;
+        }
+        advanceWeek();
+        return;
+      }
+    }
+
+    const reset = e.target && e.target.closest ? e.target.closest('#resetBtn') : null;
+    if (reset) {
+      const yes = typeof confirm === 'function'
+        ? confirm('确定要清空进度、重新开始吗？')
+        : true;
+      if (yes) resetGame();
+    }
+  });
+
+  /* ============================== 底部规则 ============================== */
+
+  function renderFoot() {
+    const el = document.getElementById('foot');
+    if (!el) return;
+    el.innerHTML =
+      `每个分组每周 3 点体力（教练时间，组内共用）。默认只有 1 组；每招募 1 名助理教练可多开 1 组（一次性 ¥${ASSIST_COSTS[1]} / ¥${ASSIST_COSTS[2]} / ¥${ASSIST_COSTS[3]}，每周 ¥${ASSIST_SALARIES[1]} / ¥${ASSIST_SALARIES[2]} / ¥${ASSIST_SALARIES[3]}）。` +
+      `名单右侧的「组」下拉可以把学生调到别的组；不同组的体力、安排互不影响。自习是<b>全队同修</b>（可选单模块或全模块），效果随等级上升后趋稳。` +
+      `统一上课前期最划算，学生等级越高收益越低（D 100% → S 72%）；外培要选难度（标称会上下浮动一档），<b>难度略高于学生水平时最有效</b>，还可以选“全模块”。` +
+      `单人行动时其余人会顺带自习（收益低、不额外耗体力）。周结算时压力 <b>超过 ${STRESS_MAX}</b> 会病倒；压力 ≥${STRESS_HIGH} 时学习收益打八折。` +
+      `考试是<b>全队同考一张卷</b>（6–8 题、满分 ${EXAM_MAX}），可选预赛 / 复赛 / 决赛；` +
+      `收益看“难度与水平的匹配度”，考得太顺或考崩了都不长进，考崩还会额外加压。<b>同一档同一模块连续买卷会涨价</b>：预赛会逐渐稳定、复赛近线性、决赛越涨越快，停手后按档位缓慢回落。` +
+      `模拟考每个月一次，按年级分卷：每届第 1~4 次预赛、第 5~12 次复赛、之后决赛，本年级平均 ≥ 当前生源达标线 奖 +${MOCK_BONUS}、≥ 达标线+60 奖 +${MOCK_BONUS_EXCELLENT}，不达标不扣钱。` +
+      `进度保存在浏览器 <code>localStorage</code>，刷新不丢。`;
+  }
+
+  /* ============================== 启动 ============================== */

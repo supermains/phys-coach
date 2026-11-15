@@ -1,0 +1,341 @@
+/* ============================== 常量与配置 ============================== */
+
+// 生源：决定新生的起点、学习能力、上限与成长曲线
+const SCOUT_MAX = 6;   // 每级初始 6 档（之后可无限加钱提升）
+const SOURCE_TIERS = [
+  { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 6, stepCost: 800,   stepRep: 0,
+    xp: [40, 130], apt: [0.75, 1.15], ceil: [['B', 0.30], ['A', 0.50], ['S', 0.20]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
+  { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 3000,  stepRep: 15,
+    xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
+  { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 8000,  stepRep: 30,
+    xp: [150, 300], apt: [1.00, 1.40], ceil: [['B', 0.00], ['A', 0.40], ['S', 0.60]], curves: { early: 0.30, normal: 0.50, late: 0.20 } },
+  { name: '全国', recruitCost: 3000, recruitRep: 5, fameReq: 120, upgradeCost: 300000, upgradeRep: 700,
+    xp: [250, 420], apt: [1.15, 1.50], ceil: [['B', 0.00], ['A', 0.10], ['S', 0.90]], curves: { early: 0.40, normal: 0.50, late: 0.10 } }
+];
+
+const SAVE_KEY = 'phys-coach-sim-v1';
+const SAVE_VERSION = 7;
+
+const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];
+const TIERS = ['D', 'C', 'B', 'A', 'S'];
+const TIER_XP = [0, 120, 300, 540, 840];
+const MAX_XP = TIER_XP[TIER_XP.length - 1];
+
+const GROUP_CAP_BASE = 6;      // 每组初始最多容纳的学生数
+const GROUP_CAP_STEP = 2;      // 每次扩建提升 2 个名额
+const GROUP_CAP_MAX = 12;      // 上限
+const CLASSROOM_COST_PER_HEAD = 250;   // 扩建费用 = 250 × 学生数 × 2^已扩建次数
+const MAX_STAMINA = 3;              // 每个分组每周的体力
+const MAX_GROUPS = 6;               // 1 个自己 + 最多 5 个助理（前 3 组刚需，之后是奢侈）
+const ASSIST_COSTS = [0, 1200, 2000, 12000, 40000, 100000];   // 前 3 组刚需，第 4 组起是奢侈
+const ASSIST_BONUS = ASSIST_COSTS[1];
+const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
+const ASSIST_SALARY = ASSIST_SALARIES[1];
+const WEEKLY_COST_PER_STUDENT = 100;   // 每周每个学生的固定成本
+const BASE_INCOME = 60;
+const INCOME_PER_POINT = 14;   // 初始 XP 上调后，单价下调以维持开局资金压力
+
+const STRESS_MAX = 100;   // 超过这个值，周末病倒
+const STRESS_HIGH = 70;   // 高于这个值，学习收益打八折
+const STRESS_CAP = 130;   // 展示上限，防止数值飞掉
+const SICK_RESET = 45;    // 病假开始时压力回落值
+const TALENTS = {
+  night_owl:    { name: '习惯性熬夜', short: '熬夜', cat: 'A', good: false, desc: '压力增幅 +25%，XP 获得 +5%' },
+  genius:       { name: '归纳领域大神', short: '大神', cat: 'A', good: true,  desc: 'XP 获得 +15%' },
+  daiyu:        { name: '林黛玉', short: '林黛玉', cat: 'A', good: false, desc: '压力增幅 +10%' },
+  adrenaline:   { name: '肾上腺素使用者', short: '肾上腺素', cat: 'B', good: true,  desc: '模拟考周成绩 ×1.05~1.15' },
+  mental_math:  { name: '心算惯犯', short: '心算', cat: 'B', good: false, desc: '每道题有 6% 概率直接判零' },
+  stage_fright: { name: '怯场者', short: '怯场', cat: 'B', good: false, desc: '考试成绩 ×0.9~0.95' },
+  depression:   { name: '抑郁倾向', short: '抑郁', cat: 'C', good: false, desc: '压力 ≥60 时 XP ×0.85~0.95' },
+  optimist:     { name: '乐天派', short: '乐天', cat: 'C', good: true,  desc: '压力 ≤60 时 XP ×1.05~1.15' },
+  tough:        { name: '抗压狂魔', short: '抗压', cat: 'C', good: true,  desc: '压力 ≥60 时压力增幅 ×0.85~0.95' }
+};
+const TALENT_IDS = Object.keys(TALENTS);
+// 拖尾分布：极个别天才不受档位限制
+const GENIUS_MINOR_CHANCE = 0.015;   // 小天才
+const GENIUS_MAJOR_CHANCE = 0.005;   // 大天才
+
+// 方法论：关系点持续投入（不可撤回）
+const METHOD = {
+  learn: { perPoint: 0.001, cap: 0.20 },   // 每点 +0.1% 学习 XP，上限 +20%
+  select: { perPoint: 0.05, cap: 50 }      // 每点 +0.05 分位，上限 50 分位
+};
+
+const TALENT_CAP = 4;          // 每人最多几条天赋
+const BLANK_CHANCE = 0.06;     // 心算惯犯：每道题直接判零的概率
+const MOCK_SWING_MIN = 16;     // 模拟考“超常/失常”的最小判定带宽
+
+const CURVE_SPLIT_WEEK = 16;        // 前 16 周算“前期”
+const CURVES = { early: 0.3, normal: 0.4, late: 0.3 };
+
+const CEIL_SOFT = 0.35;    // 触到上限后，学习收益只剩 35%
+const CEIL_WEIGHTS = [['B', 0.30], ['A', 0.45], ['S', 0.25]];
+
+const APT_MIN = 0.5;      // 学习能力下限
+const APT_MAX = 1.5;      // 学习能力上限
+const PASSIVE_GAIN = 8;   // 单人行动时，其他人顺带自习的基础收益
+const PASSIVE_STRESS = 3; // 顺带自习的压力
+const CRIT_CHANCE = 0.1;  // 状态爆发概率
+const CRIT_MULT = 1.6;
+
+/* ---- 考试 ---- */
+const EXAM_MAX = 320;        // 满分
+const TURNS_PER_MONTH = 2;   // 1 个月 = 上半月 + 下半月，各 1 回合
+const MOCK_INTERVAL = 2;     // 每月（2 个半月回合）一次模拟考
+
+const SEASON_WEEKS = 24;      // 一个赛季 = 一个学年（24 个半月回合）
+const SEASON_TOTAL = SEASON_WEEKS * 3;   // 整个游戏 144 周（高一/高二/高三各一轮）
+const CONTESTS = [
+  { id: 'city',   offset: 5, name: '市预赛',   diff: 'prelim', line: 96 },
+  { id: 'prov',   offset: 6, name: '省复赛',   diff: 'semi' },
+  { id: 'nation', offset: 9, name: '全国决赛', diff: 'final' }
+];
+// 设施：外校教练 0~3 级，提升全部学习收益
+// 外校教练：可以招募、培训、分配到组
+const COACH_HIRE_COST = 3000;
+const COACH_SALARY = [0, 120, 240, 400];                  // 每周薪水（按等级）
+const COACH_TRAIN = {
+  2: { money: 3500, rep: 5, turns: 2 },
+  3: { money: 5000, rep: 15, turns: 3 }
+};
+const COACH_FIRE = { money: 1000, rep: 5 };
+// 每周维护费：教练按年级计（每级一档）、题库按等级、教室按人数 × 等级
+// 声望：模拟考超过达标线就按超出幅度给 1~5 点；比赛按学生年级乘倍率
+const REP_MOCK_STEP = 10;        // 每高出达标线 10 分 +1 点，不封顶
+const REP_AWARD = { 省一: 12, 省二: 5, 省队: 18, 铜牌: 0, 银牌: 10, 金牌: 18, 集训队: 30 };
+const REP_GRADE_MULT = { 初三: 3, 高一: 3, 高二: 1.5, 高三: 1 };
+
+// 名声：纯展示的成就分（只增不减，不参与任何结算）
+const FAME_DIMINISH = 200;   // 边际递减：得分 × 200/(200+当前名声)
+const FAME_AWARD = { 省二: 3, 省一: 6, 省队: 10, 铜牌: 8, 银牌: 14, 金牌: 22, 集训队: 40 };
+const FAME_TITLES = [
+  { min: 200, name: '传奇教练', line: '你的名字就是一块招牌' },
+  { min: 120, name: '全国知名', line: '外省学校开始来挖你的人' },
+  { min: 60,  name: '省内知名', line: '省里开会时，你的名字会被点到' },
+  { min: 30,  name: '市级名师', line: '市里的教练开始打听你' },
+  { min: 10,  name: '小有名气', line: '校门口开始有人认得你' },
+  { min: 0,   name: '无名之辈', line: '还没人知道你的名字' }
+];
+// 行政楼声望价目：Lv1 免费，Lv2/Lv3 需要声望
+const REP_FACILITY = {
+  bank:  [0, 0, 5, 12],
+  room:  [0, 0, 4, 10],
+  dorm:  [0, 0, 4, 10],
+  classroom: 3
+};
+const REP_TO_MONEY = 250;    // 1 点关系点可抵 ¥250
+const MONEY_TO_REP = 300;    // 反向：¥300 抵 1 点关系点
+const OFFSET_MAX_RATIO = 0.5;   // 任何一次升级，另一种货币最多抵 50%
+
+const REP_LV3_UPKEEP = 1;        // 每个 Lv3 设施，每 REP_UPKEEP_EVERY 回合消耗的声望
+const REP_UPKEEP_EVERY = 4;
+
+const MAINTENANCE = {
+  coach: [0, 120, 240, 400],
+  bank:  [0, 100, 200, 340],
+  room:  [0, 4, 8, 14]
+};
+
+const FACILITIES = {
+  coach: {
+    name: '外校教练',
+    empty: '未聘请',
+    desc: '聘请外校名师定期指导，提升全部学习收益。',
+    levels: [
+      { cost: 0,    bonus: 0,    soft: 0    },
+      { cost: 2500, bonus: 0.10, soft: 0.05 },
+      { cost: 3500, bonus: 0.18, soft: 0.10 },
+      { cost: 5000, bonus: 0.25, soft: 0.25 }
+    ],
+    effect: v => `${v.bonus ? '+' : ''}${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((0.35 + (v.soft || 0)) * 100)}%`,
+    step: v => v.bonus ? `+${Math.round(v.bonus * 100)}%` : '—'
+  },
+  bank: {
+    name: '习题库',
+    desc: '成套题单与讲义，只提升「自习」的收益。',
+    levels: [
+      { cost: 0,    bonus: 0    },
+      { cost: 1800, bonus: 0.10 },
+      { cost: 2600, bonus: 0.18 },
+      { cost: 3800, bonus: 0.25 }
+    ],
+    effect: v => v.bonus ? `自习收益 +${Math.round(v.bonus * 100)}%` : '无额外收益',
+    step: v => v.bonus ? `+${Math.round(v.bonus * 100)}%` : '—'
+  },
+  room: {
+    name: '教室设施',
+    desc: '桌椅与通风更好，降低学习带来的压力。',
+    levels: [
+      { cost: 0,    bonus: 0    },
+      { cost: 1500, bonus: 0.08 },
+      { cost: 2200, bonus: 0.15 },
+      { cost: 3200, bonus: 0.22 }
+    ],
+    effect: v => v.bonus ? `学习压力 −${Math.round(v.bonus * 100)}%` : '无压力减免',
+    step: v => v.bonus ? `−${Math.round(v.bonus * 100)}%` : '—'
+  },
+  dorm: {
+    name: '宿舍',
+    desc: '更好的住宿与作息，每周结算时自动恢复压力。',
+    levels: [
+      { cost: 0,    recover: 0  },
+      { cost: 1600, recover: 5  },
+      { cost: 2400, recover: 8  },
+      { cost: 3400, recover: 12 }
+    ],
+    effect: v => v.recover ? `每周 −${v.recover} 压力` : '无自动恢复',
+    step: v => v.recover ? `−${v.recover}/周` : '—'
+  }
+};
+
+const CONTEST_REWARD = { 一等: 3600, 二等: 1700, 金牌: 10000, 银牌: 4800, 铜牌: 2200, 集训队: 20000 };
+
+const CONTEST_FIELDS = {
+  prov:   { n: 1000, mean: 68, sd: 18, elite: { n: 200, mean: 118, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.025 },
+  nation: { n: 600, mean: 87,  sd: 30, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.06 }
+};
+
+const DIFFS = {
+  prelim: { id: 'prelim', name: '预赛', tiers: ['D', 'C'],       base: 60,  stress: 14, desc: 'D–C 难度' },
+  semi:   { id: 'semi',   name: '复赛', tiers: ['C', 'B', 'A'],  base: 80,  stress: 18, desc: 'C–A 难度' },
+  final:  { id: 'final',  name: '决赛', tiers: ['B', 'A', 'S'],  base: 100, stress: 22, desc: 'B–S 难度' }
+};
+
+const DIFF_ORDER = ['prelim', 'semi', 'final'];
+
+const DIFF_PENALTY = { D: 0, C: 0.11, B: 0.22, A: 0.33, S: 0.44 };
+
+const FIT_PEAK = 0.55;
+
+const FIT_WIDTH = 0.32;
+
+const FIT_FLOOR = 0.08;
+
+const EXAM_STRESS_PER_SCORE = 0.06;
+
+const EXAM_LOW_RATIO = 0.2;        // 得分率低于 20% 视为“考崩”，额外加压
+
+const EXAM_LOW_EXTRA_STRESS = 6;
+
+const CAMP_GAP_MULT = {
+  '-4': 0.12, '-3': 0.18, '-2': 0.35, '-1': 0.55,
+  '0': 1, '1': 1.4, '2': 0.55, '3': 0.3, '4': 0.2
+};
+
+const CAMP_ALL_MODULE = '全模块';
+
+const CAMP_PER_STUDENT = 220;      // 外培每人（单模块/全模块统一价）
+
+const CAMP_ALL_SHARE = 0.2;        // 外培全模块时，每个模块拿多少比例（×5 = 总收益与单模块相同）
+
+const SELF_ALL_SHARE = 0.25;       // 自习全模块时，每个模块拿多少比例
+
+const PASSIVE_ALL_SHARE = 0.4;     // 顺带自习按全模块时的单科比例
+
+const MOCK_LINES = [85, 100, 120, 140];   // 按生源档位的模拟考达标线（县→全国）
+const MOCK_PASS = MOCK_LINES[0];              // 兼容旧代码的默认值
+
+const MOCK_EXCELLENT = 160;  // 默认优秀线（实际 = 达标线 + 60）
+
+const MOCK_BONUS = 100;      // 达标奖励
+
+const MOCK_BONUS_EXCELLENT = 250;  // 优秀奖励
+
+const TIER_MEAN = { D: 0.32, C: 0.49, B: 0.64, A: 0.76, S: 0.90 };
+
+const TIER_NOISE = 0.10;   // 单题波动（原 ±18%，现 ±10%）
+
+const SURNAMES = ['林', '周', '陈', '沈', '顾', '许', '唐', '裴', '苏', '江', '陆', '叶', '宋', '温', '谢', '程', '韩', '秦', '白', '柳'];
+
+const GIVEN = ['知远', '雨桐', '亦舟', '青禾', '行舟', '知微', '未晞', '之远', '书宁', '若川', '亦辰', '明澈', '思齐', '允言', '望舒', '星河', '云舒', '清和', '疏桐', '初霁'];
+
+const MOCK_GRACE = 4;        // 入学前 4 个回合（7、8 月）不参加模拟考
+
+const RETIRE_BASE = { cityFail: 0.60, provNoAward: 0.48, provFirst: 0.14, nation: 0.08 };
+
+const AUTO_STAY = 0.10;   // 低于此值直接认定留队
+
+const AUTO_RETIRE = 0.90; // 高于此值直接认定退役
+
+const ACTS = {
+  self: {
+    id: 'self', kind: 'study', name: '自习', stamina: 1, money: 0, target: 'all',
+    levelGain: { D: 9, C: 15, B: 22, A: 30, S: 39 },
+    spread: 0.2, stress: 9, stressSpread: 3,
+    desc: '全队同模块自习，随水平提升后趋稳'
+  },
+  class: {
+    id: 'class', kind: 'study', name: '统一上课', stamina: 1, money: 0, target: 'all',
+    gain: 48, levelFactor: { D: 1, C: 0.95, B: 0.88, A: 0.8, S: 0.72 },
+    spread: 0.22, stress: 16, stressSpread: 4,
+    desc: '全体同模块，学生越强收益越低'
+  },
+  camp: {
+    id: 'camp', kind: 'study', name: '外出培训', stamina: 2, money: 0, target: 'all',
+    levelGain: { D: 150, C: 184, B: 219, A: 247, S: 270 },
+    campDiff: true,
+    spread: 0.18, stress: 40, stressSpread: 7,
+    desc: '全组集训，按人数收费；难度与水平越匹配越有效'
+  },
+  moduleExam: {
+    id: 'moduleExam', kind: 'exam', name: '模块考试', stamina: 2, target: 'all',
+    moneyByDiff: { prelim: 100, semi: 140, final: 180 },
+    exam: 'module',
+    desc: '全队同考一张模块卷，按得分涨该模块'
+  },
+  fullExam: {
+    id: 'fullExam', kind: 'exam', name: '综合考试', stamina: 2, target: 'all',
+    moneyByDiff: { prelim: 130, semi: 180, final: 230 },
+    exam: 'full',
+    desc: '全队同考一张综合卷，五科按得分涨'
+  },
+  walk: {
+    id: 'walk', kind: 'relax', name: '散步', stamina: 1, money: 0, target: 'one',
+    stress: -126, stressSpread: 12,
+    desc: '一对一谈话，压力大降'
+  },
+  expel: {
+    id: 'expel', kind: 'expel', name: '劝退', stamina: 1, money: 0, target: 'one',
+    desc: '让这名学生离队：全队压力 +10、学费 −20% 两周；退役周只扣压力'
+  },
+  talk: {
+    id: 'talk', kind: 'persuade', name: '退役谈话', stamina: 1, money: 0, target: 'one',
+    desc: '免费谈心，降低退役概率 45%'
+  },
+  visit: {
+    id: 'visit', kind: 'persuade', name: '家访承诺', stamina: 1, money: 400, target: 'one',
+    desc: '上门做工作，退役概率 ×0.2，效果最好'
+  },
+  sport: {
+    id: 'sport', kind: 'relax', name: '体育锻炼', stamina: 1, money: 0, target: 'all',
+    stress: -36, stressSpread: 6,
+    desc: '全队一起锻炼，习惯类负面天赋会削弱效果'
+  },
+  meal: {
+    id: 'meal', kind: 'relax', name: '集体吃饭', stamina: 1, money: 180, target: 'all',
+    stress: -63, stressSpread: 10,
+    desc: '请全队吃饭，一起放松'
+  }
+};
+
+const ACT_GROUPS = [
+  { title: '学习安排', ids: ['self', 'class', 'camp'] },
+  { title: '考核安排', ids: ['moduleExam', 'fullExam'] },
+  { title: '安抚学生', ids: ['talk', 'visit'], onlyWhenRetire: true },
+  { title: '学生管理', ids: ['expel'] },
+  { title: '放松安排', ids: ['walk', 'sport', 'meal'] }
+];
+
+const HEAT_RULES = {
+  prelim: { decay: 0.65, curve: h => 1 + 0.22 * h, hint: '每周明显回落' },
+  semi:   { decay: 0.97, curve: h => 1 + 0.09 * h, hint: '线性上涨，回落较慢' },
+  final:  { decay: 0.95, curve: h => 1 + 0.035 * Math.pow(h, 1.8), hint: '越考越贵，回落很慢' }
+};
+
+const TIER_EXPECT = (function () {
+  const out = {};
+  Object.keys(TIER_MEAN).forEach(t => {
+    out[t] = Math.round(TIER_MEAN[t] * EXAM_MAX);
+  });
+  return out;
+})();
