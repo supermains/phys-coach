@@ -191,6 +191,15 @@
   }
 
   /** 成长曲线：早熟 / 标准 / 晚成 */
+  // 早培生训练效率：2、7、8 月与正常学生相同，其余月份 +50%（不对外显示）
+  function earlyTrainMul(s) {
+    if (!s || !s.earlyTrained) return 1;
+    const g = gradeLabel(s);
+    if (g !== '初二' && g !== '初三') return 1;
+    const m = monthNumber(state.week);
+    return (m === 2 || m === 7 || m === 8) ? 1 : 1.5;
+  }
+
   function academicMul(s) {
     return (s && s.academicMul && s.academicWeeks > 0) ? s.academicMul : 1;
   }
@@ -773,7 +782,7 @@
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
       }
-      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(stu));
+      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(stu) * earlyTrainMul(stu));
     });
     if (stu.stress >= STRESS_HIGH) total = Math.round(total * 0.8);
     return total;
@@ -1503,7 +1512,7 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(s))), a.spread);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(s) * earlyTrainMul(s))), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -1573,7 +1582,7 @@
           const tMul = talentStudyMul(s);
           let total = 0;
           passiveMods.forEach(pm => {
-            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * learnMul() * academicMul(s), 0.3);
+            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * learnMul() * academicMul(s) * earlyTrainMul(s), 0.3);
             const before = clampXP(s.xp[pm]);
             s.xp[pm] = clampXP(before + gain);
             total += s.xp[pm] - before;
