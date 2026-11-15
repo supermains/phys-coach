@@ -26,7 +26,8 @@ const GROUP_CAP_STEP = 2;      // 每次扩建提升 2 个名额
 const GROUP_CAP_MAX = 12;      // 上限
 const CLASSROOM_COST_PER_HEAD = 250;   // 扩建费用 = 250 × 学生数 × 2^已扩建次数
 const MAX_STAMINA = 3;              // 每个分组每周的体力
-const MAX_GROUPS = 6;               // 1 个自己 + 最多 5 个助理（前 3 组刚需，之后是奢侈）
+const MAX_GROUPS = 6;
+const MAX_PLAN_ACTIONS = 24;   // 每周最多记录/保存的安排数（6 组 × 3 体力 = 18，留余量）               // 1 个自己 + 最多 5 个助理（前 3 组刚需，之后是奢侈）
 const ASSIST_COSTS = [0, 1200, 2000, 12000, 40000, 100000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_BONUS = ASSIST_COSTS[1];
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）

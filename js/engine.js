@@ -1409,7 +1409,7 @@
     state.stamina -= a.stamina;
     state.money -= cost;
     state.weekPlan = state.weekPlan || [];
-    if (state.weekPlan.length < 12) {
+    if (state.weekPlan.length < MAX_PLAN_ACTIONS) {
       state.weekPlan.push({
         act: a.id, mod, sid: a.target === 'one' ? sid : null,
         diff: state.ui.diff, campDiff: state.ui.campDiff
@@ -1571,7 +1571,7 @@
     const slot = state.presets[idx];
     if (!slot) return false;
     if (!state.weekPlan || !state.weekPlan.length) return false;
-    slot.actions = state.weekPlan.slice(0, 8);
+    slot.actions = state.weekPlan.slice(0, MAX_PLAN_ACTIONS);
     pushLog(`<b>安排方案</b>：把本周的 ${slot.actions.length} 个安排保存到方案 ${slot.name}。`);
     save();
     return true;
