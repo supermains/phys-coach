@@ -448,6 +448,7 @@
       contestLog: [],
       gradeStart: ((state && state.week) || 1) + ((EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).offset),
       entryGrade: (EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).entry,
+      earlyTrained: ((EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).offset) > 4,
       mockCount: 0,
       sickCount: 0,
       groupId: 'g1'
@@ -661,8 +662,15 @@
     return st.students.reduce((sum, s) => sum + studentPoints(s), 0);
   }
 
+  function isEarlyStudent(s) {
+    if (!s || !s.earlyTrained) return false;
+    const g = gradeLabel(s);
+    return g === '初二' || g === '初三';
+  }
+
   function weeklyIncome(st) {
-    const base = BASE_INCOME + INCOME_PER_POINT * totalPoints(st);
+    const pts = st.students.reduce((n, s) => n + studentPoints(s) * (isEarlyStudent(s) ? EARLY_INCOME_MULT : 1), 0);
+    const base = BASE_INCOME + INCOME_PER_POINT * pts;
     const cut = (state.incomeCut && state.incomeCut.pct) || 0;
     return Math.max(0, Math.round(base * (1 - cut)));
   }
@@ -699,7 +707,8 @@
   }
 
   function weeklyCost() {
-    return WEEKLY_COST_PER_STUDENT * state.students.length
+    const perStudent = state.students.reduce((n, s) => n + WEEKLY_COST_PER_STUDENT * (isEarlyStudent(s) ? EARLY_COST_MULT : 1), 0);
+    return Math.round(perStudent)
       + (ASSIST_SALARIES[state.groups.length - 1] || 0)
       + coachSalary()
       + facilityMaintenance();
@@ -2025,6 +2034,7 @@
         if (!Array.isArray(s.contestLog)) s.contestLog = [];
         if (typeof s.gradeStart !== 'number') s.gradeStart = (s.joinWeek || 1) + 4;
         if (!s.entryGrade) s.entryGrade = '初三';
+        if (typeof s.earlyTrained !== 'boolean') s.earlyTrained = false;
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
         s.sick = !!s.sick;
         s.weekActs = typeof s.weekActs === 'number' ? s.weekActs : 0;

@@ -28,6 +28,7 @@ check(early.length === 4, '招生数量不对：' + early.length);
 early.forEach(s => {
   check(s.gradeStart === G.getState().week + C.EARLY_TIERS[1].offset, '入校年级起点不对：' + s.gradeStart);
   check(G.grade(s.id) === '初三', '提前入校应为初三：' + G.grade(s.id));
+  check(s.earlyTrained === true, '早培学生应带 earlyTrained 标记');
 });
 
 // 比赛只收高一及以上：提前入校的学生不应出现在市预赛名单里

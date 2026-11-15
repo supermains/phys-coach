@@ -1115,7 +1115,7 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">早培制度</span>
-          <span class="card-note">越早入校，练得越久；但没到高一不能参赛</span>
+          <span class="card-note">越早入校，练得越久；早培生维护 −70%、学费 +30%</span>
         </div>
         <div class="early-list">${rows}</div>
         <div class="early-foot">${footer}</div>
