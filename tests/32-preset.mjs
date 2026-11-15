@@ -36,6 +36,28 @@ G.getState().stamina = 1;
 check(G.runPreset(0) === true, '部分执行应返回 true');
 check(G.getState().stamina === 0, '中断后体力应为 0');
 
+// 跨分组：方案里记录了两个组的安排，套用时应分别回到原组
+G.reset({ neutral: true });
+G.getState().money = 99999;
+G.recruit();                       // 新增 2 组
+const g1 = G.getState().groups[0].id;
+const g2 = G.getState().groups[1].id;
+G.getState().students[0].groupId = g2;   // 给 2 组一个学生
+G.getState().ui.groupId = g1;
+G.act('self', '力学', null);
+G.getState().ui.groupId = g2;
+G.act('self', '电磁学', null);
+G.savePreset(0);
+G.advance();
+G.getState().ui.groupId = g1;
+const s1Before = G.getState().groups.find(g => g.id === g1).stamina;
+const s2Before = G.getState().groups.find(g => g.id === g2).stamina;
+G.runPreset(0);
+const s1After = G.getState().groups.find(g => g.id === g1).stamina;
+const s2After = G.getState().groups.find(g => g.id === g2).stamina;
+check(s1After === s1Before - 1, '1 组体力没有变化：' + s1Before + '→' + s1After);
+check(s2After === s2Before - 1, '2 组体力没有变化：' + s2Before + '→' + s2After);
+
 check(G.clearPreset(0), '清空方案失败');
 check(G.getState().presets[0].actions.length === 0, '方案 A 未清空');
 

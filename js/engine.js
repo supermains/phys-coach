@@ -1411,7 +1411,7 @@
     state.weekPlan = state.weekPlan || [];
     if (state.weekPlan.length < MAX_PLAN_ACTIONS) {
       state.weekPlan.push({
-        act: a.id, mod, sid: a.target === 'one' ? sid : null,
+        act: a.id, mod, gid: state.ui.groupId, sid: a.target === 'one' ? sid : null,
         diff: state.ui.diff, campDiff: state.ui.campDiff
       });
     }
@@ -1589,7 +1589,18 @@
     const slot = state.presets[idx];
     if (!slot || !slot.actions.length) return false;
     let done = 0;
+    let skipped = 0;
     for (const a of slot.actions) {
+      if (a.gid) {
+        const g = state.groups.find(x => x.id === a.gid);
+        if (!g) { skipped++; continue; }
+        if (state.ui.groupId !== g.id) {
+          state.ui.groupId = g.id;
+          const members = groupMembers(g);
+          if (a.sid && members.some(x => x.id === a.sid)) state.ui.sid = a.sid;
+          else if (members[0]) state.ui.sid = members[0].id;
+        }
+      }
       if (a.diff) state.ui.diff = a.diff;
       if (a.campDiff) state.ui.campDiff = a.campDiff;
       if (a.sid) state.ui.sid = a.sid;
@@ -1598,7 +1609,7 @@
       done++;
     }
     if (done === slot.actions.length) {
-      pushLog(`<b>安排方案</b>：方案 ${slot.name} 全部执行完成（${done} 项）。`);
+      pushLog(`<b>安排方案</b>：方案 ${slot.name} 全部执行完成（${done} 项）${skipped ? `，跳过 ${skipped} 项（分组已不存在）` : ''}。`);
     } else {
       pushLog(`<b>安排方案</b>：方案 ${slot.name} 执行到第 ${done + 1} 项中断（体力或经费不足）。`);
     }

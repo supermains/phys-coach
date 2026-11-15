@@ -1091,7 +1091,8 @@
         const name = act ? act.name : a.act;
         const mod = a.mod === CAMP_ALL_MODULE ? '全模块' : (a.mod || '');
         const who = a.sid ? ((state.students.find(s => s.id === a.sid) || {}).name || '已离队') : '全队';
-        return `<span class="plan-chip">${esc(name)}${mod ? '·' + esc(mod) : ''}→${esc(who)}</span>`;
+        const grp = a.gid ? ((state.groups.find(g => g.id === a.gid) || {}).name || '?组') : '';
+        return `<span class="plan-chip">${grp ? esc(grp) + ' ' : ''}${esc(name)}${mod ? '·' + esc(mod) : ''}→${esc(who)}</span>`;
       }).join('');
       return `
         <div class="plan-row">
