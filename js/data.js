@@ -39,7 +39,7 @@ const ACADEMIC = {
   minorDisp: 0.02, majorDisp: 0.04,
   goodGap: 30, goodStress: -3, goodDisp: -0.01
 };
-const GLOBAL_LEARN_MUL = 1.5;    // 方案 B：整体成长加速
+const GLOBAL_LEARN_MUL = 2.0;    // 方案 B：整体成长加速
 const UPGRADE_COST_MUL = 0.7;    // 方案 B：升级费用折扣
 const EARLY_COST_MULT = 0.3;    // 早培生维护费 30%
 const EARLY_INCOME_MULT = 1.3;  // 早培生学费 130%
@@ -126,12 +126,12 @@ const COACH_FIRE = { money: 1000, rep: 5 };
 // 每周维护费：教练按年级计（每级一档）、题库按等级、教室按人数 × 等级
 // 声望：模拟考超过达标线就按超出幅度给 1~5 点；比赛按学生年级乘倍率
 const REP_MOCK_STEP = 10;        // 每高出达标线 10 分 +1 点，不封顶
-const REP_AWARD = { 省一: 12, 省二: 5, 省队: 18, 铜牌: 0, 银牌: 10, 金牌: 18, 集训队: 30 };
+const REP_AWARD = { 省一: 18, 省二: 8, 省队: 27, 铜牌: 0, 银牌: 15, 金牌: 27, 集训队: 45 };
 const REP_GRADE_MULT = { 初三: 3, 高一: 3, 高二: 1.5, 高三: 1 };
 
 // 名声：纯展示的成就分（只增不减，不参与任何结算）
 const FAME_DIMINISH = 200;   // 边际递减：得分 × 200/(200+当前名声)
-const FAME_AWARD = { 省二: 3, 省一: 6, 省队: 10, 铜牌: 8, 银牌: 14, 金牌: 22, 集训队: 40 };
+const FAME_AWARD = { 省二: 5, 省一: 9, 省队: 15, 铜牌: 12, 银牌: 21, 金牌: 33, 集训队: 60 };
 const FAME_TITLES = [
   { min: 200, name: '传奇教练', line: '你的名字就是一块招牌' },
   { min: 120, name: '全国知名', line: '外省学校开始来挖你的人' },

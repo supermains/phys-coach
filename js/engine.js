@@ -1144,7 +1144,7 @@
       if (stu.contestLog.length > 12) stu.contestLog = stu.contestLog.slice(-12);
     });
 
-    reward = Math.round(reward * 1.5);
+    reward = Math.round(reward * 2);
     state.money += reward;
     rec.reward = reward;
     state.contests[key] = rec;

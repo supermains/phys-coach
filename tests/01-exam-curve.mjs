@@ -72,8 +72,8 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const dGain = sample(0);
   const aGain = sample(1);
   check(aGain > dGain * 1.6, `自习没有随等级提升：D ${dGain.toFixed(1)} vs A ${aGain.toFixed(1)}`);
-  check(dGain >= 9 && dGain <= 30, `D 级自习收益异常：${dGain.toFixed(1)}`);
-  check(aGain >= 27 && aGain <= 60, `A 级自习收益异常：${aGain.toFixed(1)}`);
+  check(dGain >= 12 && dGain <= 40, `D 级自习收益异常：${dGain.toFixed(1)}`);
+  check(aGain >= 36 && aGain <= 80, `A 级自习收益异常：${aGain.toFixed(1)}`);
 }
 
 /* ---------- 卷面结构：6~8 题、满分 320、正整数分 ---------- */
