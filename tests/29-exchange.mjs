@@ -27,8 +27,8 @@ const setup = (money, rep) => {
   G.scout(1);
   const a = G.getState();
   check(a.scout[1] === 1, '正常升级失败');
-  check(a.money === 7000, '正常扣钱不对：' + a.money);
-  check(a.reputation === 85, '正常扣关系点不对：' + a.reputation);
+  check(a.money === 7900, '正常扣钱不对：' + a.money);
+  check(a.reputation === 90, '正常扣关系点不对：' + a.reputation);
 }
 
 /* 钱不够：用关系点抵（最多 50%） */
@@ -37,8 +37,8 @@ const setup = (money, rep) => {
   G.scout(1);
   const a = G.getState();
   check(a.scout[1] === 1, '关系点抵钱后仍失败');
-  check(a.money === 0, '抵钱后余额不对：' + a.money);
-  check(a.reputation === 81, '关系点抵扣数量不对：' + a.reputation);
+  check(a.money === 150, '抵钱后余额不对：' + a.money);
+  check(a.reputation === 89, '关系点抵扣数量不对：' + a.reputation);
 }
 
 /* 关系点不够：用钱抵（最多 50%） */
@@ -47,7 +47,7 @@ const setup = (money, rep) => {
   G.scout(1);
   const a = G.getState();
   check(a.scout[1] === 1, '钱抵关系点后失败');
-  check(a.money === 95500, '钱抵后余额不对：' + a.money);
+  check(a.money === 97900, '钱抵后余额不对：' + a.money);
   check(a.reputation === 0, '关系点余额不对：' + a.reputation);
 }
 

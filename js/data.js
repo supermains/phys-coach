@@ -3,11 +3,11 @@
 // 生源：决定新生的起点、学习能力、上限与成长曲线
 const SCOUT_MAX = 6;   // 每级初始 6 档（之后可无限加钱提升）
 const SOURCE_TIERS = [
-  { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 6, stepCost: 800,   stepRep: 0,
+  { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 8, stepCost: 560,   stepRep: 0,
     xp: [40, 130], apt: [0.75, 1.15], ceil: [['B', 0.30], ['A', 0.50], ['S', 0.20]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
-  { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 3000,  stepRep: 15,
+  { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 2100,  stepRep: 10,
     xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
-  { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 8000,  stepRep: 30,
+  { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 5600,  stepRep: 21,
     xp: [150, 300], apt: [1.00, 1.40], ceil: [['B', 0.00], ['A', 0.40], ['S', 0.60]], curves: { early: 0.30, normal: 0.50, late: 0.20 } },
   { name: '全国', recruitCost: 3000, recruitRep: 5, fameReq: 120, upgradeCost: 300000, upgradeRep: 700,
     xp: [250, 420], apt: [1.15, 1.50], ceil: [['B', 0.00], ['A', 0.10], ['S', 0.90]], curves: { early: 0.40, normal: 0.50, late: 0.10 } }
@@ -24,7 +24,7 @@ const MAX_XP = TIER_XP[TIER_XP.length - 1];
 const GROUP_CAP_BASE = 6;      // 每组初始最多容纳的学生数
 const GROUP_CAP_STEP = 2;      // 每次扩建提升 2 个名额
 const GROUP_CAP_MAX = 12;      // 上限
-const CLASSROOM_COST_PER_HEAD = 250;   // 扩建费用 = 250 × 学生数 × 2^已扩建次数
+const CLASSROOM_COST_PER_HEAD = 175;   // 扩建费用 = 250 × 学生数 × 2^已扩建次数
 const MAX_STAMINA = 3;              // 每个分组每周的体力
 const MAX_GROUPS = 6;
 const MAX_PLAN_ACTIONS = 24;
@@ -39,6 +39,8 @@ const ACADEMIC = {
   minorDisp: 0.02, majorDisp: 0.04,
   goodGap: 30, goodStress: -3, goodDisp: -0.01
 };
+const GLOBAL_LEARN_MUL = 1.5;    // 方案 B：整体成长加速
+const UPGRADE_COST_MUL = 0.7;    // 方案 B：升级费用折扣
 const EARLY_COST_MULT = 0.3;    // 早培生维护费 30%
 const EARLY_INCOME_MULT = 1.3;  // 早培生学费 130%
 
@@ -46,10 +48,10 @@ const EARLY_INCOME_MULT = 1.3;  // 早培生学费 130%
 const DEFAULT_ENTRY_OFFSET = 4;   // 普通入校：入校后 2 个月进高一
 const EARLY_TIERS = [
   { name: '新高一 7 月上半月', entry: '高一', offset: 0,  money: 0,      rep: 0 },
-  { name: '新初三 7 月上半月', entry: '初三', offset: 24, money: 30000,  rep: 100 },
-  { name: '新初二 7 月上半月', entry: '初二', offset: 48, money: 100000, rep: 250 }
+  { name: '新初三 7 月上半月', entry: '初三', offset: 24, money: 21000,  rep: 70 },
+  { name: '新初二 7 月上半月', entry: '初二', offset: 48, money: 70000, rep: 175 }
 ];   // 每周最多记录/保存的安排数（6 组 × 3 体力 = 18，留余量）               // 1 个自己 + 最多 5 个助理（前 3 组刚需，之后是奢侈）
-const ASSIST_COSTS = [0, 1200, 2000, 12000, 40000, 100000];   // 前 3 组刚需，第 4 组起是奢侈
+const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_BONUS = ASSIST_COSTS[1];
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
 const ASSIST_SALARY = ASSIST_SALARIES[1];
@@ -114,11 +116,11 @@ const CONTESTS = [
 ];
 // 设施：外校教练 0~3 级，提升全部学习收益
 // 外校教练：可以招募、培训、分配到组
-const COACH_HIRE_COST = 3000;
+const COACH_HIRE_COST = 2100;
 const COACH_SALARY = [0, 120, 240, 400];                  // 每周薪水（按等级）
 const COACH_TRAIN = {
-  2: { money: 3500, rep: 5, turns: 2 },
-  3: { money: 5000, rep: 15, turns: 3 }
+  2: { money: 2450, rep: 5, turns: 2 },
+  3: { money: 3500, rep: 15, turns: 3 }
 };
 const COACH_FIRE = { money: 1000, rep: 5 };
 // 每周维护费：教练按年级计（每级一档）、题库按等级、教室按人数 × 等级

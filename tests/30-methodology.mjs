@@ -18,10 +18,10 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
   const st = G.getState();
   st.reputation = 500;
   G.invest('learn', 50);
-  check(Math.abs(C.learnMul() - 1.05) < 1e-9, '投 50 点学习加成不是 5%：' + C.learnMul());
+  check(Math.abs(C.learnMul() - 1.575) < 1e-9, '投 50 点学习加成不是 5%×1.5：' + C.learnMul());
   check(G.getState().reputation === 450, '投入没有扣关系点：' + G.getState().reputation);
   G.invest('learn', 500);   // 只能投到上限
-  check(Math.abs(C.learnMul() - 1.20) < 1e-9, '学习加成没有封顶 20%：' + C.learnMul());
+  check(Math.abs(C.learnMul() - 1.8) < 1e-9, '学习加成没有封顶 20%×1.5：' + C.learnMul());
   check(G.getState().method.learn <= 200, '学习投入超过上限：' + G.getState().method.learn);
 }
 

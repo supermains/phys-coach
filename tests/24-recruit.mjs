@@ -27,7 +27,7 @@ G.autoRecruit();   // 7 月招生季：自动招满（县 4 档 = 4 人）
 const st = G.getState();
 check(st.week === 25, '推进 24 回合后不是第 25 回合：' + st.week);
 const added = st.students.length - before;
-check(added >= 4 && added <= 6, `招生人数不是 4~6：${added}`);
+check(added >= 4 && added <= 8, `招生人数不是 4~8：${added}`);
 
 const names = st.students.map(s => s.name);
 check(new Set(names).size === names.length, '招生后出现重名');

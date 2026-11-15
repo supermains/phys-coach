@@ -36,7 +36,7 @@ const points = st => st.students.reduce((n,s)=>n+MODS.reduce((k,m)=>{
   G.recruit();
   const st = G.getState();
   check(st.groups.length === 2, '招募后分组数不是 2');
-  check(st.money === 3800, '招募没有扣 ¥1200：' + st.money);
+  check(st.money === 5000 - C.ASSIST_COSTS[1], '招募扣款不对：' + st.money);
   check(st.groups[1].stamina === 3, '新分组没有 3 点体力');
   check(st.coaches === 1, '教练计数不对');
 

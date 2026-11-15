@@ -206,7 +206,7 @@
 
   function learnMul() {
     const pts = (state && state.method && state.method.learn) || 0;
-    return 1 + Math.min(METHOD.learn.cap, pts * METHOD.learn.perPoint);
+    return GLOBAL_LEARN_MUL * (1 + Math.min(METHOD.learn.cap, pts * METHOD.learn.perPoint));
   }
 
   function selectionQuantile() {
@@ -614,7 +614,7 @@
     const st = {
       v: SAVE_VERSION,
       week: 1,
-      money: 1200,
+      money: 2400,
       groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
       coaches: 0,
       source: 0,
@@ -1144,6 +1144,7 @@
       if (stu.contestLog.length > 12) stu.contestLog = stu.contestLog.slice(-12);
     });
 
+    reward = Math.round(reward * 1.5);
     state.money += reward;
     rec.reward = reward;
     state.contests[key] = rec;
