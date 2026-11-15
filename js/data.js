@@ -43,11 +43,10 @@ const EARLY_COST_MULT = 0.3;    // 早培生维护费 30%
 const EARLY_INCOME_MULT = 1.3;  // 早培生学费 130%
 
 // 早培制度：提前新一届入校（offset = 从入校到「高一」开始的周数）
+const DEFAULT_ENTRY_OFFSET = 4;   // 普通入校：入校后 2 个月进高一
 const EARLY_TIERS = [
-  { name: '初三 7 月上半月',  entry: '初三', offset: 4,  money: 0,      rep: 0 },
-  { name: '初三 11 月下半月', entry: '初三', offset: 20, money: 30000,  rep: 100 },
-  { name: '初二 11 月下半月', entry: '初二', offset: 44, money: 100000, rep: 250 },
-  { name: '初二 7 月上半月',  entry: '初二', offset: 52, money: 200000, rep: 500 }
+  { name: '初三 7 月上半月', entry: '初三', offset: 24, money: 30000, rep: 100 },
+  { name: '初二 7 月上半月', entry: '初二', offset: 48, money: 100000, rep: 250 }
 ];   // 每周最多记录/保存的安排数（6 组 × 3 体力 = 18，留余量）               // 1 个自己 + 最多 5 个助理（前 3 组刚需，之后是奢侈）
 const ASSIST_COSTS = [0, 1200, 2000, 12000, 40000, 100000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_BONUS = ASSIST_COSTS[1];

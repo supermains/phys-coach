@@ -470,9 +470,9 @@
       joinWeek: 1,
       genius: stuGenius,
       contestLog: [],
-      gradeStart: ((state && state.week) || 1) + ((EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).offset),
-      entryGrade: (EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).entry,
-      earlyTrained: ((EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).offset) > 4,
+      gradeStart: ((state && state.week) || 1) + ((state && state.earlyLevel > 0 && EARLY_TIERS[state.earlyLevel - 1]) ? EARLY_TIERS[state.earlyLevel - 1].offset : DEFAULT_ENTRY_OFFSET),
+      entryGrade: (state && state.earlyLevel > 0 && EARLY_TIERS[state.earlyLevel - 1]) ? EARLY_TIERS[state.earlyLevel - 1].entry : '初三',
+      earlyTrained: !!(state && state.earlyLevel > 0 && EARLY_TIERS[state.earlyLevel - 1]),
       mockCount: 0,
       sickCount: 0,
       groupId: 'g1'
@@ -649,7 +649,7 @@
       heat: {},
       ui: { tab: 'coach', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
-    st.students.forEach(x => { x.gradeStart = (x.joinWeek || 1) + EARLY_TIERS[0].offset; x.entryGrade = '初三'; });
+    st.students.forEach(x => { x.gradeStart = (x.joinWeek || 1) + DEFAULT_ENTRY_OFFSET; x.entryGrade = '初三'; x.earlyTrained = false; });
     return withStaminaAlias(st);
   }
 
@@ -1607,7 +1607,7 @@
 
   function upgradeEarly() {
     const next = (state.earlyLevel || 0) + 1;
-    const t = EARLY_TIERS[next];
+    const t = EARLY_TIERS[next - 1];
     if (!t) return false;
     if (state.money < t.money || state.reputation < t.rep) return false;
     state.money -= t.money;
