@@ -1211,9 +1211,53 @@
     `;
   }
 
+  function renderAcademic() {
+    const ac = state.lastAcademic;
+    const nextW = (() => { for (let w = state.week + 1; w <= state.week + 24; w++) if (isAcademicWeek(w)) return w; return null; })();
+    const rows = ac ? ac.entries.map(e => {
+      const stu = state.students.find(x => x.id === e.sid);
+      const trend = stu && Array.isArray(stu.academicLog) ? stu.academicLog.slice(-3).map(l => l.score) : [];
+      const delta = e.exempt || e.delta == null ? '' : (e.delta > 0 ? '+' : '') + e.delta;
+      return `<div class="acad-row ${e.state === '落后' ? 'bad' : e.state === '偏低' ? 'warn' : e.state === '良好' ? 'good' : ''}">
+        <span class="acad-name">${esc(e.name)}</span>
+        <span class="acad-grade">${e.grade}</span>
+        <span class="acad-score">${e.exempt ? '免考' : e.score}</span>
+        <span class="acad-delta">${delta}</span>
+        <span class="acad-state">${e.state}</span>
+        <span class="acad-trend">${trend.join(' · ')}</span>
+      </div>`;
+    }).join('') : '';
+    const lag = ac ? ac.entries.filter(e => e.state === '落后' || e.state === '偏低').length : 0;
+    return `
+      <div class="stats">${renderStats()}</div>
+      <div class="grid single">
+        <div class="col">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">课内考试</span>
+              <span class="card-note">下次：${nextW ? monthNumber(nextW) + ' 月上半月 · 第 ' + nextW + ' 回合' : '—'}</span>
+            </div>
+            ${ac ? `
+              <div class="acad-summary">${ac.month} 月 · 全队平均 <b>${ac.avg}</b> 分${lag ? ` · <span class="down">${lag} 人偏低</span>` : ''}</div>
+              <div class="acad-list">${rows}</div>` : '<div class="roster-empty">还没有进行过课内考试。9、10 月不考，11 月起每月一次（进入全国决赛的 11 月免考）。</div>'}
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="card-title">说明</span></div>
+            <div class="fac-note">
+              课内考试在每月上半月结算，<b>9、10 月不考</b>；<b>进入全国决赛的学生 11 月免考</b>。<br>
+              成绩 750 分制，一般在 600~700 之间，受学习能力、勤奋程度、退役倾向和压力影响，并随机浮动 ±5%。<br>
+              <b>低于班均 30 分</b>：下月学习效率 ×0.95、压力 +4、退役倾向 +0.02；<b>低于 60 分</b>：×0.90、压力 +8、退役倾向 +0.04。<br>
+              表现良好（高于班均 30 分）会小幅降压、降低退役倾向。
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function renderTabs() {
     return `<nav class="tabs">
       <button class="tab ${state.ui.tab === 'coach' ? 'on' : ''}" data-tab="coach" type="button">物竞教室</button>
+      <button class="tab ${state.ui.tab === 'academic' ? 'on' : ''}" data-tab="academic" type="button">教学楼</button>
       <button class="tab ${state.ui.tab === 'admin' ? 'on' : ''}" data-tab="admin" type="button">行政楼</button>
     </nav>`;
   }
@@ -1234,7 +1278,7 @@
       ${renderArchive()}
       ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
       ${renderTabs()}
-      ${state.ui.tab === 'admin' ? renderAdmin() : `
+      ${state.ui.tab === 'admin' ? renderAdmin() : state.ui.tab === 'academic' ? renderAcademic() : `
       ${renderGroupBar()}
       <div class="stats">${renderStats()}</div>
       <div class="grid">

@@ -191,6 +191,10 @@
   }
 
   /** 成长曲线：早熟 / 标准 / 晚成 */
+  function academicMul(s) {
+    return (s && s.academicMul && s.academicWeeks > 0) ? s.academicMul : 1;
+  }
+
   function learnMul() {
     const pts = (state && state.method && state.method.learn) || 0;
     return 1 + Math.min(METHOD.learn.cap, pts * METHOD.learn.perPoint);
@@ -381,6 +385,7 @@
     if (!neutral) Object.assign(ceil, makeCeil(t.ceil));
     let curve = neutral ? 'normal' : makeCurve(t.curves);
     const disposition = neutral ? 1 : Math.round((0.2 + Math.random() * 1.8) * 100) / 100;
+    let diligence = neutral ? 0.5 : Math.round((0.25 + Math.random() * 0.5) * 100) / 100;
 
     // 拖尾分布：极个别天才（不受档位上限限制）
     if (!neutral) {
@@ -422,6 +427,7 @@
 
     const talents = [];
     if (!neutral) {
+      const baseDili = diligence;
       const pos = TALENT_IDS.filter(id => TALENTS[id].good);
       const neg = TALENT_IDS.filter(id => !TALENTS[id].good);
       const take = arr => arr.splice(Math.floor(Math.random() * arr.length), 1)[0];
@@ -430,6 +436,11 @@
         const rest = TALENT_IDS.filter(id => !talents.includes(id));
         talents.push(take(rest));
       }
+      let d = baseDili;
+      if (talents.includes('night_owl')) d += 0.1;
+      if (talents.includes('optimist')) d += 0.05;
+      if (talents.includes('depression')) d -= 0.1;
+      diligence = Math.round(Math.max(0, Math.min(1, d)) * 100) / 100;
     }
     return {
       id, name, xp,
@@ -437,6 +448,10 @@
       ceil,
       curve,
       disposition,
+      diligence,
+      academicLog: [],
+      academicMul: 1,
+      academicWeeks: 0,
       talents,
       dil: neutral ? 1 : rndAptIn(t.apt),
       stress: stress,
@@ -614,6 +629,7 @@
       fame: 0,
       fameLog: [],
       lastContest: null,
+      lastAcademic: null,
       contestHistory: [],
       weekPlan: [],
       earlyLevel: 0,
@@ -757,7 +773,7 @@
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
       }
-      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul());
+      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(stu));
     });
     if (stu.stress >= STRESS_HIGH) total = Math.round(total * 0.8);
     return total;
@@ -1487,7 +1503,7 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul())), a.spread);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(s))), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -1557,7 +1573,7 @@
           const tMul = talentStudyMul(s);
           let total = 0;
           passiveMods.forEach(pm => {
-            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * learnMul(), 0.3);
+            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * learnMul() * academicMul(s), 0.3);
             const before = clampXP(s.xp[pm]);
             s.xp[pm] = clampXP(before + gain);
             total += s.xp[pm] - before;
@@ -1591,6 +1607,70 @@
     pushLog(`<b>早培制度</b>：新一届入校提前到「${t.name}」。`);
     save();
     return true;
+  }
+
+  const ACADEMIC_MONTHS = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
+
+  function monthPos(week) { return Math.floor(((week - 1) % SEASON_WEEKS) / 2); }
+  function monthNumber(week) { return ACADEMIC_MONTHS[monthPos(week)]; }
+  function isAcademicWeek(week) {
+    if ((week - 1) % 2 !== 0) return false;
+    return !ACADEMIC.skipMonths.includes(monthNumber(week));
+  }
+
+  function runAcademicExam() {
+    const season = seasonOf(state.week);
+    const prov = state.contests[season + ':prov'];
+    const finalists = new Set((prov && prov.qualifiedIds) || []);
+    const month = monthNumber(state.week);
+    const students = state.students.filter(s => !s.sick && ['高一', '高二', '高三'].includes(gradeLabel(s)));
+    if (!students.length) { pushLog('课内考试：没有可参加的学生，本次取消。'); return; }
+    const W = ACADEMIC.weights;
+    const entries = students.map(s => {
+      const exempt = month === ACADEMIC.finalistSkipMonth && finalists.has(s.id);
+      if (exempt) return { sid: s.id, name: s.name, grade: gradeLabel(s), score: null, exempt: true };
+      const aptAvg = MODULES.reduce((n, m) => n + s.apt[m], 0) / MODULES.length;
+      const aptN = Math.max(0, Math.min(1, (aptAvg - 0.9) / 0.6));
+      const dili = typeof s.diligence === 'number' ? s.diligence : 0.5;
+      const dispN = Math.max(0, Math.min(1, ((s.disposition || 1) - 0.2) / 1.8));
+      const stressN = Math.max(0, Math.min(1, s.stress / 100));
+      const q = W.apt * aptN + W.dili * dili + W.disp * (1 - dispN) + W.stress * (1 - stressN);
+      const raw = (ACADEMIC.base + ACADEMIC.span * q) * (1 - ACADEMIC.noise + Math.random() * ACADEMIC.noise * 2);
+      return { sid: s.id, name: s.name, grade: gradeLabel(s), score: Math.round(raw), exempt: false };
+    });
+    const scored = entries.filter(e => !e.exempt);
+    const avg = Math.round(scored.reduce((n, e) => n + e.score, 0) / Math.max(1, scored.length));
+    scored.forEach(e => {
+      const s = state.students.find(x => x.id === e.sid);
+      if (!s) return;
+      s.academicLog = s.academicLog || [];
+      s.academicLog.push({ week: state.week, score: e.score, avg });
+      if (s.academicLog.length > 6) s.academicLog = s.academicLog.slice(-6);
+      e.delta = e.score - avg;
+      if (e.score < avg - ACADEMIC.majorGap) {
+        s.academicMul = Math.min(s.academicMul || 1, ACADEMIC.majorMul);
+        s.academicWeeks = 2;
+        s.stress = clampStress(s.stress + ACADEMIC.majorStress);
+        s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.majorDisp);
+        e.state = '落后';
+      } else if (e.score < avg - ACADEMIC.minorGap) {
+        s.academicMul = Math.min(s.academicMul || 1, ACADEMIC.minorMul);
+        s.academicWeeks = 2;
+        s.stress = clampStress(s.stress + ACADEMIC.minorStress);
+        s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.minorDisp);
+        e.state = '偏低';
+      } else if (e.score > avg + ACADEMIC.goodGap) {
+        s.stress = clampStress(s.stress + ACADEMIC.goodStress);
+        s.disposition = Math.max(0.2, (s.disposition || 1) + ACADEMIC.goodDisp);
+        e.state = '良好';
+      } else {
+        e.state = '正常';
+      }
+    });
+    entries.filter(e => e.exempt).forEach(e => { e.state = '免考'; });
+    state.lastAcademic = { week: state.week, month, entries, avg };
+    const lag = scored.filter(e => e.state === '落后' || e.state === '偏低').length;
+    pushLog(`<b>课内考试</b>：${month} 月，全队平均 <b>${avg}</b> 分${lag ? `，${lag} 人偏低` : ''}${month === ACADEMIC.finalistSkipMonth && entries.some(e => e.exempt) ? '，决赛选手免考' : ''}。`);
   }
 
   function savePreset(idx) {
@@ -1646,6 +1726,12 @@
 
   function advanceWeek() {
     state.weekPlan = [];
+    state.students.forEach(s => {
+      if (s.academicWeeks > 0) {
+        s.academicWeeks -= 1;
+        if (s.academicWeeks <= 0) { s.academicMul = 1; s.academicWeeks = 0; }
+      }
+    });
     if (state.ended) return;
     if (state.recruitPending) autoRecruit();
     // 考试价格冷却：每周回落一层
@@ -1674,6 +1760,7 @@
     // 正式比赛：市预赛 / 省复赛 / 全国决赛
     const contestToday = CONTESTS.find(c => contestWeek(c) === state.week);
     if (contestToday) runContest(contestToday.id);
+    if (isAcademicWeek(state.week)) runAcademicExam();
 
     // 高三赛季结束（全国决赛之后）立即毕业离队，不再等到次年 7 月
     if ((state.week - 1) % SEASON_WEEKS === 8) {
@@ -1966,6 +2053,7 @@
       if (typeof obj.fame !== 'number') obj.fame = 0;
       if (!Array.isArray(obj.fameLog)) obj.fameLog = [];
       if (!obj.lastContest || typeof obj.lastContest !== 'object') obj.lastContest = null;
+      if (!obj.lastAcademic || typeof obj.lastAcademic !== 'object') obj.lastAcademic = null;
       if (!Array.isArray(obj.contestHistory)) obj.contestHistory = [];
       if (!Array.isArray(obj.weekPlan)) obj.weekPlan = [];
       if (typeof obj.earlyLevel !== 'number') obj.earlyLevel = 0;
@@ -2032,6 +2120,10 @@
         if (typeof s.joinWeek !== 'number') s.joinWeek = 1;
         if (typeof s.mockCount !== 'number') s.mockCount = 0;
         if (!Array.isArray(s.contestLog)) s.contestLog = [];
+        if (typeof s.diligence !== 'number') s.diligence = 0.5;
+        if (!Array.isArray(s.academicLog)) s.academicLog = [];
+        if (typeof s.academicMul !== 'number') s.academicMul = 1;
+        if (typeof s.academicWeeks !== 'number') s.academicWeeks = 0;
         if (typeof s.gradeStart !== 'number') s.gradeStart = (s.joinWeek || 1) + 4;
         if (!s.entryGrade) s.entryGrade = '初三';
         if (typeof s.earlyTrained !== 'boolean') s.earlyTrained = false;

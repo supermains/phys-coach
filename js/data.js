@@ -28,6 +28,17 @@ const CLASSROOM_COST_PER_HEAD = 250;   // 扩建费用 = 250 × 学生数 × 2^�
 const MAX_STAMINA = 3;              // 每个分组每周的体力
 const MAX_GROUPS = 6;
 const MAX_PLAN_ACTIONS = 24;
+const ACADEMIC = {
+  base: 600, span: 90, noise: 0.05,
+  weights: { apt: 0.55, dili: 0.25, disp: 0.12, stress: 0.08 },
+  skipMonths: [9, 10],        // 竞赛季不考
+  finalistSkipMonth: 11,      // 进全国决赛的 11 月免考
+  minorGap: 30, majorGap: 60,
+  minorMul: 0.95, majorMul: 0.90,
+  minorStress: 4, majorStress: 8,
+  minorDisp: 0.02, majorDisp: 0.04,
+  goodGap: 30, goodStress: -3, goodDisp: -0.01
+};
 const EARLY_COST_MULT = 0.3;    // 早培生维护费 30%
 const EARLY_INCOME_MULT = 1.3;  // 早培生学费 130%
 
