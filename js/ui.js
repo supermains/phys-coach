@@ -192,10 +192,11 @@
 
   const GRADE_LABELS = ['初三', '高一', '高二', '高三'];
   function gradeLabel(stu) {
-    const w = state.week - ((stu && stu.joinWeek) || 1);
-    if (w < 4) return '初三';
-    if (w < 28) return '高一';
-    if (w < 52) return '高二';
+    const start = (stu && typeof stu.gradeStart === 'number') ? stu.gradeStart : (((stu && stu.joinWeek) || 1) + 4);
+    const w = state.week - start;
+    if (w < 0) return (stu && stu.entryGrade) || '初三';
+    if (w < 24) return '高一';
+    if (w < 48) return '高二';
     return '高三';
   }
 
@@ -623,6 +624,7 @@
         <div class="col">
           ${renderSourceCard()}
           ${renderMethodCard()}
+          ${renderEarlyCard()}
         </div>
         <div class="col">
           ${renderCoachCard()}
@@ -1082,6 +1084,36 @@
       </div>`;
   }
 
+  function renderEarlyCard() {
+    const lv = state.earlyLevel || 0;
+    const rows = EARLY_TIERS.map((t, i) => {
+      const owned = i <= lv;
+      const next = i === lv + 1;
+      const cost = t.money || t.rep
+        ? `<span class="early-cost">¥${t.money.toLocaleString()} · 关系点 ${t.rep}</span>`
+        : '<span class="early-cost">默认</span>';
+      const action = owned
+        ? '<span class="early-tag">已解锁</span>'
+        : next
+          ? `<button class="btn-primary" data-early="1" type="button" ${state.money >= t.money && state.reputation >= t.rep ? '' : 'disabled'}>升级</button>`
+          : '<span class="early-lock">需先解锁上一档</span>';
+      return `<div class="early-row${owned ? ' on' : ''}">
+        <span class="early-name">${t.name}</span>
+        <span class="early-cost">${cost}</span>
+        <span class="early-desc">入校后约 ${Math.round(t.offset / 2)} 个月进入高一</span>
+        <span class="early-act">${action}</span>
+      </div>`;
+    }).join('');
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">早培制度</span>
+          <span class="card-note">越早入校，练得越久；但没到高一不能参赛</span>
+        </div>
+        <div class="early-list">${rows}</div>
+      </div>`;
+  }
+
   function renderPresetCard() {
     const slots = state.presets || [];
     const planLen = (state.weekPlan || []).length;
@@ -1258,7 +1290,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-early],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
       : null;
 
     if (el) {
@@ -1276,6 +1308,7 @@
         render();
         return;
       }
+      if (el.dataset.early) { if (upgradeEarly()) render(); return; }
       if (el.dataset.presetRun !== undefined) { runPreset(Number(el.dataset.presetRun)); return; }
       if (el.dataset.presetSave !== undefined) { savePreset(Number(el.dataset.presetSave)); render(); return; }
       if (el.dataset.presetClear !== undefined) { clearPreset(Number(el.dataset.presetClear)); render(); return; }

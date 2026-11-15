@@ -446,6 +446,8 @@
       joinWeek: 1,
       genius: stuGenius,
       contestLog: [],
+      gradeStart: ((state && state.week) || 1) + ((EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).offset),
+      entryGrade: (EARLY_TIERS[(state && state.earlyLevel) || 0] || EARLY_TIERS[0]).entry,
       mockCount: 0,
       sickCount: 0,
       groupId: 'g1'
@@ -613,6 +615,7 @@
       lastContest: null,
       contestHistory: [],
       weekPlan: [],
+      earlyLevel: 0,
       presets: [{ name: 'A', actions: [] }, { name: 'B', actions: [] }, { name: 'C', actions: [] }],
       degraded: {},
       ended: null,
@@ -620,6 +623,7 @@
       heat: {},
       ui: { tab: 'coach', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
+    st.students.forEach(x => { x.gradeStart = (x.joinWeek || 1) + EARLY_TIERS[0].offset; x.entryGrade = '初三'; });
     return withStaminaAlias(st);
   }
 
@@ -958,7 +962,7 @@
     const prevOf = (cid) => prev[season + ':' + cid] || {};
 
     let pool;
-    if (id === 'city') pool = state.students.filter(s => !s.sick);
+    if (id === 'city') pool = state.students.filter(s => !s.sick && ['高一', '高二', '高三'].includes(gradeLabel(s)));
     else if (id === 'prov') pool = state.students.filter(s => (prevOf('city').passedIds || []).includes(s.id));
     else pool = state.students.filter(s => (prevOf('prov').qualifiedIds || []).includes(s.id));
 
@@ -1131,7 +1135,7 @@
 
 
   function runMockExam() {
-    const eligible = state.students.filter(s => !s.sick && (state.week - (s.joinWeek || 1)) >= MOCK_GRACE);
+    const eligible = state.students.filter(s => !s.sick && (state.week - (s.joinWeek || 1)) >= MOCK_GRACE && ['高一', '高二', '高三'].includes(gradeLabel(s)));
     if (!eligible.length) {
       pushLog('模拟考：没有可参加的学生，本次取消。');
       return;
@@ -1567,6 +1571,19 @@
     return true;
   }
 
+  function upgradeEarly() {
+    const next = (state.earlyLevel || 0) + 1;
+    const t = EARLY_TIERS[next];
+    if (!t) return false;
+    if (state.money < t.money || state.reputation < t.rep) return false;
+    state.money -= t.money;
+    state.reputation -= t.rep;
+    state.earlyLevel = next;
+    pushLog(`<b>早培制度</b>：新一届入校提前到「${t.name}」。`);
+    save();
+    return true;
+  }
+
   function savePreset(idx) {
     const slot = state.presets[idx];
     if (!slot) return false;
@@ -1933,6 +1950,7 @@
       if (!obj.lastContest || typeof obj.lastContest !== 'object') obj.lastContest = null;
       if (!Array.isArray(obj.contestHistory)) obj.contestHistory = [];
       if (!Array.isArray(obj.weekPlan)) obj.weekPlan = [];
+      if (typeof obj.earlyLevel !== 'number') obj.earlyLevel = 0;
       if (!Array.isArray(obj.presets) || obj.presets.length !== 3) {
         obj.presets = [{ name: 'A', actions: [] }, { name: 'B', actions: [] }, { name: 'C', actions: [] }];
       }
@@ -1996,6 +2014,8 @@
         if (typeof s.joinWeek !== 'number') s.joinWeek = 1;
         if (typeof s.mockCount !== 'number') s.mockCount = 0;
         if (!Array.isArray(s.contestLog)) s.contestLog = [];
+        if (typeof s.gradeStart !== 'number') s.gradeStart = (s.joinWeek || 1) + 4;
+        if (!s.entryGrade) s.entryGrade = '初三';
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
         s.sick = !!s.sick;
         s.weekActs = typeof s.weekActs === 'number' ? s.weekActs : 0;
