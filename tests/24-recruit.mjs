@@ -1,4 +1,4 @@
-// 招生：每年 7 月上半月招收 6~8 名初三新生
+// 招生：每年 7 月上半月招收 6~8 名新高一学生
 import fs from 'node:fs';
 import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -34,7 +34,7 @@ check(new Set(names).size === names.length, '招生后出现重名');
 
 const recruits = st.students.filter(s => s.joinWeek === 25);
 check(recruits.length === added, '新生的 joinWeek 不是 25');
-check(recruits.every(s => G.grade(s.id) === '初三'), '新生入学不是初三：' + recruits.map(s => G.grade(s.id)).join('/'));
+check(recruits.every(s => G.grade(s.id) === '高一'), '新生入学不是高一：' + recruits.map(s => G.grade(s.id)).join('/'));
 
 // 一年后升高一
 for (let i = 0; i < 4; i++) { calm(); G.advance(); }
@@ -47,4 +47,4 @@ const old = after.students.filter(s => (s.joinWeek || 1) === 1);
 check(old.every(s => G.grade(s.id) === '高二'), '老生在第 29 回合不是高二：' + old.map(s => G.grade(s.id)).join('/'));
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 招生（4~5 人 / 初三入学 / 年级独立推进）');
+console.log('PASS: 招生（4~5 人 / 新高一入学 / 年级独立推进）');

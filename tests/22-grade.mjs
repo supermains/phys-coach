@@ -1,4 +1,4 @@
-// 年级：初三（7~8 月）→ 高一（9 月起）→ 高二（第二学年）
+// 年级：新高一入学 → 高二（第二学年）→ 高三（第三学年）
 import fs from 'node:fs';
 import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -10,11 +10,11 @@ const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)
 sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
 const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
-const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = false; });
+const calm = () => { G.getState().students.forEach(s => { s.stress = 0; s.sick = false; }); G.getState().retire = null; };
 const killContests = () => ['1:city','1:prov','1:nation','2:city','2:prov','2:nation'].forEach(k => { G.getState().contests[k] = { done: true, results: [] }; });
 
 G.reset({ neutral: true });
-check(G.grade('s1') === '初三', '第 1 回合不是初三：' + G.grade('s1'));
+check(G.grade('s1') === '高一', '第 1 回合不是高一：' + G.grade('s1'));
 check(els.get('app').innerHTML.includes('class="grade"'), '名单里没有渲染年级标签');
 
 killContests();
@@ -25,8 +25,8 @@ check(G.grade('s1') === '高一', '第 5 回合不是高一：' + G.grade('s1'))
 for (let i = 5; i < 29; i++) { calm(); G.advance(); }          // 到第 29 回合（第二学年 9 月）
 check(G.grade('s1') === '高二', '第 29 回合不是高二：' + G.grade('s1'));
 
-for (let i = 29; i < 53; i++) { calm(); G.advance(); }         // 到第 53 回合（第三学年 9 月）
-check(G.grade('s1') === '高三', '第 53 回合不是高三：' + G.grade('s1'));
+for (let i = 29; i < 49; i++) { calm(); G.advance(); }         // 到第 49 回合（第三学年 7 月）
+check(G.grade('s1') === '高三', '第 49 回合不是高三：' + G.grade('s1'));
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
 console.log('PASS: 年级（初三 / 高一 / 高二）');

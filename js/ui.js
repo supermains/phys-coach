@@ -1090,29 +1090,30 @@
   function renderEarlyCard() {
     const lv = state.earlyLevel || 0;
     const rows = EARLY_TIERS.map((t, i) => {
-      const owned = i < lv;
+      const owned = i <= lv;
+      const cost = t.money || t.rep ? `¥${t.money.toLocaleString()} · 关系点 ${t.rep}` : '默认';
       return `<div class="early-row${owned ? ' on' : ''}">
         <div class="early-main">
           <div class="early-name">${t.name}</div>
-          <div class="early-desc">入校后约 ${Math.round(t.offset / 2)} 个月进入高一</div>
+          <div class="early-desc">${t.offset === 0 ? '入校即高一，正常节奏' : `入校后约 ${Math.round(t.offset / 2)} 个月进入高一`}</div>
         </div>
         <div class="early-side">
-          <div class="early-cost">¥${t.money.toLocaleString()} · 关系点 ${t.rep}</div>
+          <div class="early-cost">${cost}</div>
           <div class="early-state${owned ? ' ok' : ''}">${owned ? '已开启' : '未开启'}</div>
         </div>
       </div>`;
     }).join('');
-    const next = EARLY_TIERS[lv];
+    const next = EARLY_TIERS[lv + 1];
     const footer = next
       ? `<button class="btn-primary early-upgrade" data-early="1" type="button" ${state.money >= next.money && state.reputation >= next.rep ? '' : 'disabled'}>
-           ${lv === 0 ? '开启早培制度' : '升级'}到「${next.name}」 · ¥${next.money.toLocaleString()} · 关系点 ${next.rep}
+           ${lv === 0 ? '开启早培' : '升级'}到「${next.name}」 · ¥${next.money.toLocaleString()} · 关系点 ${next.rep}
          </button>`
       : '<div class="early-done">已开启全部档位</div>';
     return `
       <div class="card">
         <div class="card-head">
           <span class="card-title">早培制度${lv === 0 ? '（可选）' : ''}</span>
-          <span class="card-note">${lv === 0 ? '默认关闭，开启后新一届提前入校' : '早培生维护 −70%、学费 +30%'}</span>
+          <span class="card-note">${lv === 0 ? '默认新高一入校；开启后新一届可提前入校' : '早培生维护 −70%、学费 +30%'}</span>
         </div>
         <div class="early-list">${rows}</div>
         <div class="early-foot">${footer}</div>

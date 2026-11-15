@@ -12,21 +12,21 @@ const C = G.constants;
 const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 
 G.reset({ neutral: true });
-check(C.EARLY_TIERS.length === 2, '早培档位不是 2 档：' + C.EARLY_TIERS.length);
+check(C.EARLY_TIERS.length === 3, '早培档位不是 3 档：' + C.EARLY_TIERS.length);
 check(G.getState().earlyLevel === 0, '默认应关闭早培');
 G.getState().money = 1000000;
 G.getState().reputation = 10000;
 check(G.upgradeEarly() === true, '开启早培失败');
 check(G.getState().earlyLevel === 1, '开启后等级应为 1：' + G.getState().earlyLevel);
-check(G.getState().money === 1000000 - C.EARLY_TIERS[0].money, '扣钱不对');
-check(G.getState().reputation === 10000 - C.EARLY_TIERS[0].rep, '扣关系点不对');
+check(G.getState().money === 1000000 - C.EARLY_TIERS[1].money, '扣钱不对');
+check(G.getState().reputation === 10000 - C.EARLY_TIERS[1].rep, '扣关系点不对');
 
 G.getState().capacity = 12;
 G.recruitBatch([4, 0, 0, 0]);
 const early = G.getState().students.filter(s => s.sourceName);
 check(early.length === 4, '招生数量不对：' + early.length);
 early.forEach(s => {
-  check(s.gradeStart === G.getState().week + C.EARLY_TIERS[0].offset, '入校年级起点不对：' + s.gradeStart);
+  check(s.gradeStart === G.getState().week + C.EARLY_TIERS[1].offset, '入校年级起点不对：' + s.gradeStart);
   check(G.grade(s.id) === '初三', '档 1 应为初三：' + G.grade(s.id));
   check(s.earlyTrained === true, '早培学生应带 earlyTrained 标记');
 });
