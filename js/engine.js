@@ -445,6 +445,7 @@
       joinSeason: 1,
       joinWeek: 1,
       genius: stuGenius,
+      contestLog: [],
       mockCount: 0,
       sickCount: 0,
       groupId: 'g1'
@@ -1086,6 +1087,22 @@
         })));
       }
     }
+
+    // 每个参赛学生的个人战绩（最多保留 12 场）
+    results.forEach(r => {
+      const stu = state.students.find(x => x.id === r.sid);
+      if (!stu) return;
+      stu.contestLog = stu.contestLog || [];
+      stu.contestLog.push({
+        week: state.week, id, name: def.name, total: r.total,
+        rank: r.rank || null, totalN: r.totalN || 0,
+        award: r.award || null,
+        passed: (rec.passedIds || []).includes(r.sid),
+        qualified: (rec.qualifiedIds || []).includes(r.sid),
+        team: (rec.teamIds || []).includes(r.sid)
+      });
+      if (stu.contestLog.length > 12) stu.contestLog = stu.contestLog.slice(-12);
+    });
 
     state.money += reward;
     rec.reward = reward;
@@ -1913,6 +1930,7 @@
         if (typeof s.joinSeason !== 'number') s.joinSeason = 1;
         if (typeof s.joinWeek !== 'number') s.joinWeek = 1;
         if (typeof s.mockCount !== 'number') s.mockCount = 0;
+        if (!Array.isArray(s.contestLog)) s.contestLog = [];
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
         s.sick = !!s.sick;
         s.weekActs = typeof s.weekActs === 'number' ? s.weekActs : 0;

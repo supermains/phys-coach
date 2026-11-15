@@ -712,11 +712,14 @@
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
           ${renderTalents(s)}${renderRetireRisk(s)}
-          <select class="gsel" data-move="${s.id}" ${(s.weekActs || 0) > 0 ? 'disabled' : ''}
-                  title="${(s.weekActs || 0) > 0 ? `本周已参与 ${s.weekActs} 次，下周才能换组` : '调整分组'}"
-                  aria-label="把 ${esc(s.name)} 分到">
-            ${state.groups.map(g => `<option value="${g.id}"${g.id === s.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}
-          </select>
+          <span class="gcell">
+            <select class="gsel" data-move="${s.id}" ${(s.weekActs || 0) > 0 ? 'disabled' : ''}
+                    title="${(s.weekActs || 0) > 0 ? `本周已参与 ${s.weekActs} 次，下周才能换组` : '调整分组'}"
+                    aria-label="把 ${esc(s.name)} 分到">
+              ${state.groups.map(g => `<option value="${g.id}"${g.id === s.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}
+            </select>
+            <button class="archive-btn" type="button" data-archive="${s.id}" title="查看历年成绩">历年成绩</button>
+          </span>
         </div>
       `;
     }).join('');
@@ -1079,6 +1082,45 @@
       </div>`;
   }
 
+  function renderArchive() {
+    const sid = state.ui.archiveSid;
+    if (!sid) return '';
+    const stu = state.students.find(x => x.id === sid);
+    if (!stu) return '';
+    const logs = (stu.contestLog || []).slice().reverse();
+    const won = logs.filter(x => x.award && ['一等', '金牌', '银牌', '铜牌'].includes(x.award)).length;
+    const firsts = logs.filter(x => x.award === '一等').length;
+    const medals = logs.filter(x => ['金牌', '银牌', '铜牌'].includes(x.award)).length;
+    const rows = logs.map(l => {
+      const key = l.week + ':' + l.id;
+      const open = state.ui.archiveOpen === key;
+      const hist = (state.contestHistory || []).find(h => h.week === l.week && h.id === l.id);
+      const res = hist && (hist.results || []).find(r => r.sid === sid);
+      const detail = open && res && Array.isArray(res.qs)
+        ? `<div class="archive-detail"><div class="qchips">${res.qs.map(q => `<span class="qchip ${q.tag === 'up' ? 'q-up' : q.tag === 'down' ? 'q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`).join('')}</div></div>`
+        : '';
+      const award = l.award ? `<span class="award-tag">${l.award}</span>` : (l.id === 'city' ? (l.passed ? '<span class="award-tag ok">达标</span>' : '<span class="award-tag bad">未达标</span>') : '');
+      return `<div class="archive-row" data-archive-row="${key}">
+          <span class="ar-when">第 ${Math.ceil(l.week / 24)} 年 · 第 ${l.week} 回合</span>
+          <span class="ar-name">${esc(l.name)}</span>
+          <span class="ar-score"><b>${l.total}</b>${l.rank ? `<small>#${l.rank}</small>` : ''}</span>
+          <span class="ar-award">${award}</span>
+        </div>${detail}`;
+    }).join('');
+    return `
+      <div class="archive-mask" data-archive-close="1">
+        <div class="archive-card" data-archive-stop="1">
+          <div class="archive-head">
+            <span class="archive-title">历年成绩 · ${esc(stu.name)}</span>
+            <button class="archive-x" type="button" data-archive-close="1">×</button>
+          </div>
+          <div class="archive-sub">${gradeLabel(stu)} · ${esc((state.groups.find(g => g.id === stu.groupId) || {}).name || '待定')} · 总分 ${totalPoints({ students: [stu] })} · 压力 ${Math.round(stu.stress)}</div>
+          <div class="archive-nums">参赛 <b>${logs.length}</b> 场 · 省一 <b>${firsts}</b> · 奖牌 <b>${medals}</b></div>
+          <div class="archive-list">${rows || '<div class="roster-empty">还没有参加过正式比赛。</div>'}</div>
+        </div>
+      </div>`;
+  }
+
   function renderLog() {
     const items = state.log.slice(-40).reverse();
     if (items.length === 0) {
@@ -1116,6 +1158,7 @@
 
     app.innerHTML = `
       ${state.recruitPending ? renderRecruitPanel() : ''}
+      ${renderArchive()}
       ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
       ${renderTabs()}
       ${state.ui.tab === 'admin' ? renderAdmin() : `
@@ -1181,7 +1224,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
       : null;
 
     if (el) {
@@ -1196,6 +1239,23 @@
       }
       if (el.dataset.contestBack) {
         state.ui.contestView = null;
+        render();
+        return;
+      }
+      if (el.dataset.archive) {
+        state.ui.archiveSid = el.dataset.archive;
+        state.ui.archiveOpen = null;
+        render();
+        return;
+      }
+      if (el.dataset.archiveClose) {
+        state.ui.archiveSid = null;
+        state.ui.archiveOpen = null;
+        render();
+        return;
+      }
+      if (el.dataset.archiveRow) {
+        state.ui.archiveOpen = state.ui.archiveOpen === el.dataset.archiveRow ? null : el.dataset.archiveRow;
         render();
         return;
       }
