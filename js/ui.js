@@ -194,7 +194,10 @@
   function gradeLabel(stu) {
     const start = (stu && typeof stu.gradeStart === 'number') ? stu.gradeStart : (((stu && stu.joinWeek) || 1) + 4);
     const w = state.week - start;
-    if (w < 0) return (stu && stu.entryGrade) || '初三';
+    if (w < 0) {
+      const months = (start - state.week) / 2;
+      return months > 13 ? '初二' : '初三';
+    }
     if (w < 24) return '高一';
     if (w < 48) return '高二';
     return '高三';

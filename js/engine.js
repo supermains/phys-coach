@@ -1666,6 +1666,15 @@
     const contestToday = CONTESTS.find(c => contestWeek(c) === state.week);
     if (contestToday) runContest(contestToday.id);
 
+    // 高三赛季结束（全国决赛之后）立即毕业离队，不再等到次年 7 月
+    if ((state.week - 1) % SEASON_WEEKS === 8) {
+      const grads = state.students.filter(x => gradeLabel(x) === '高三');
+      if (grads.length) {
+        grads.forEach(x => retireStudent(x.id, '高三赛季结束，毕业离队'));
+        pushLog(`<b>毕业</b>：高三赛季结束，${grads.length} 名学生离队。`);
+      }
+    }
+
     // 1) 上周病假的人恢复
     state.students.forEach(s => {
       if (s.sick) {
