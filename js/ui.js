@@ -1091,22 +1091,26 @@
     const lv = state.earlyLevel || 0;
     const rows = EARLY_TIERS.map((t, i) => {
       const owned = i <= lv;
-      const next = i === lv + 1;
       const cost = t.money || t.rep
-        ? `<span class="early-cost">¥${t.money.toLocaleString()} · 关系点 ${t.rep}</span>`
-        : '<span class="early-cost">默认</span>';
-      const action = owned
-        ? '<span class="early-tag">已解锁</span>'
-        : next
-          ? `<button class="btn-primary" data-early="1" type="button" ${state.money >= t.money && state.reputation >= t.rep ? '' : 'disabled'}>升级</button>`
-          : '<span class="early-lock">需先解锁上一档</span>';
+        ? `¥${t.money.toLocaleString()} · 关系点 ${t.rep}`
+        : '默认';
       return `<div class="early-row${owned ? ' on' : ''}">
-        <span class="early-name">${t.name}</span>
-        <span class="early-cost">${cost}</span>
-        <span class="early-desc">入校后约 ${Math.round(t.offset / 2)} 个月进入高一</span>
-        <span class="early-act">${action}</span>
+        <div class="early-main">
+          <div class="early-name">${t.name}</div>
+          <div class="early-desc">入校后约 ${Math.round(t.offset / 2)} 个月进入高一</div>
+        </div>
+        <div class="early-side">
+          <div class="early-cost">${cost}</div>
+          <div class="early-state${owned ? ' ok' : ''}">${owned ? '已解锁' : '未解锁'}</div>
+        </div>
       </div>`;
     }).join('');
+    const next = EARLY_TIERS[lv + 1];
+    const footer = next
+      ? `<button class="btn-primary early-upgrade" data-early="1" type="button" ${state.money >= next.money && state.reputation >= next.rep ? '' : 'disabled'}>
+           升级到「${next.name}」 · ¥${next.money.toLocaleString()} · 关系点 ${next.rep}
+         </button>`
+      : '<div class="early-done">已解锁全部档位</div>';
     return `
       <div class="card">
         <div class="card-head">
@@ -1114,6 +1118,7 @@
           <span class="card-note">越早入校，练得越久；但没到高一不能参赛</span>
         </div>
         <div class="early-list">${rows}</div>
+        <div class="early-foot">${footer}</div>
       </div>`;
   }
 
