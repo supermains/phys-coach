@@ -21,10 +21,10 @@ const TIERS = ['D', 'C', 'B', 'A', 'S'];
 const TIER_XP = [0, 120, 300, 540, 840];
 const MAX_XP = TIER_XP[TIER_XP.length - 1];
 
-const GROUP_CAP_BASE = 6;      // 每组初始最多容纳的学生数
+const GROUP_CAP_BASE = 8;      // 每组初始最多容纳的学生数
 const GROUP_CAP_STEP = 2;      // 每次扩建提升 2 个名额
 const GROUP_CAP_MAX = 12;      // 上限
-const CLASSROOM_COST_PER_HEAD = 175;   // 扩建费用 = 250 × 学生数 × 2^已扩建次数
+const CLASSROOM_COST_PER_HEAD = 100;   // 扩建费用 = 100 × 学生数 × 1.6^已扩建次数
 const MAX_STAMINA = 3;              // 每个分组每周的体力
 const MAX_GROUPS = 6;
 const MAX_PLAN_ACTIONS = 24;
@@ -136,7 +136,7 @@ const REP_FACILITY = {
   bank:  [0, 0, 5, 12],
   room:  [0, 0, 4, 10],
   dorm:  [0, 0, 4, 10],
-  classroom: 3
+  classroom: 2
 };
 const REP_TO_MONEY = 250;    // 1 点关系点可抵 ¥250
 const MONEY_TO_REP = 300;    // 反向：¥300 抵 1 点关系点

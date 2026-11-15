@@ -43,7 +43,7 @@
 
   function classroomCost() {
     const expansions = Math.max(0, Math.round((state.capacity - GROUP_CAP_BASE) / GROUP_CAP_STEP));
-    return CLASSROOM_COST_PER_HEAD * state.students.length * Math.pow(2, expansions);
+    return CLASSROOM_COST_PER_HEAD * state.students.length * Math.pow(1.6, expansions);
   }
 
   function upgradeClassroom() {

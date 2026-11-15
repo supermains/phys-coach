@@ -1,4 +1,4 @@
-// 分组容量：初始 6 人，行政楼扩建 +2（上限 12），搬迁费 = 250 × 学生数
+// 分组容量：初始 8 人，行政楼扩建 +2（上限 12），搬迁费 = 100 × 学生数 × 1.6^n
 import fs from 'node:fs';
 import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -15,8 +15,8 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 /* 初始容量 */
 {
   G.reset({ neutral: true });
-  check(G.getState().capacity === 6, '初始容量不是 6：' + G.getState().capacity);
-  check(C.GROUP_CAP_BASE === 6 && C.GROUP_CAP_STEP === 2 && C.GROUP_CAP_MAX === 12, '容量常量不对');
+  check(G.getState().capacity === 8, '初始容量不是 8：' + G.getState().capacity);
+  check(C.GROUP_CAP_BASE === 8 && C.GROUP_CAP_STEP === 2 && C.GROUP_CAP_MAX === 12, '容量常量不对');
 }
 
 /* 扩建：+2、费用 = 250 × 人数、封顶 12 */
@@ -27,13 +27,11 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
   const n = st.students.length;
   const before = st.money;
   G.classroom();
-  check(G.getState().capacity === 8, '第一次扩建后不是 8：' + G.getState().capacity);
+  check(G.getState().capacity === 10, '第一次扩建后不是 10：' + G.getState().capacity);
   check(before - G.getState().money === C.CLASSROOM_COST_PER_HEAD * n, '搬迁费不是 250×人数：' + (before - G.getState().money));
   G.classroom();
-  check(G.getState().capacity === 10, '第二次扩建后不是 10');
-  G.classroom();
-  check(G.getState().capacity === 12, '第三次扩建后不是 12');
-  const money = G.getState().money;
+  check(G.getState().capacity === 12, '第二次扩建后不是 12');
+    const money = G.getState().money;
   G.classroom();
   check(G.getState().capacity === 12, '超过上限还在扩建');
   check(G.getState().money === money, '满级后还扣钱了');
@@ -75,4 +73,4 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 分组容量（初始 6 / 扩建 +2 / 费用随人数 / 换组限制 / 招生坐满）');
+console.log('PASS: 分组容量（初始 8 / 扩建 +2 / 费用随人数 / 换组限制 / 招生坐满）');
