@@ -43,10 +43,14 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
   st.ui.tab = 'admin';
   st.money = 0;
   st.student = st.students[0];
+  st.ui.adminTab = 'staff';
   sb.render();
-  const html = els.get('app').innerHTML;
+  let html = els.get('app').innerHTML;
   check(html.includes('还差 ¥'), '行政楼没有显示还差金额');
   check(html.includes('还差 ¥40,000'), '重点培养没有显示还差 ¥40,000');
+  st.ui.adminTab = 'facility';
+  sb.render();
+  html = els.get('app').innerHTML;
   check(html.includes('还差 ¥1,800'), '设施升级没有显示还差 ¥1,800');
 }
 
@@ -55,6 +59,7 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
   G.reset({ neutral: true });
   const st = G.getState();
   st.ui.tab = 'admin';
+  st.ui.adminTab = 'staff';
   st.money = 200000;
   sb.render();
   const html = els.get('app').innerHTML;

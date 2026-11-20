@@ -160,6 +160,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const st = G.getState();
   st.money = 100000; st.fame = 200;
   st.ui.tab = 'admin';
+  st.ui.adminTab = 'partner';
   sb.render();
   const html = els.get('app').innerHTML;
   check(html.includes('竞赛机构'), '行政楼没有竞赛机构卡');

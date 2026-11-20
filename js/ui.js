@@ -682,7 +682,7 @@
       </div>`;
   }
 
-  function renderAdmin() {
+  function renderFacilityCards() {
     const cards = [];
     const addCard = (key, f, title, lv) => {
       const cur = facValues(f, lv, state.degraded && state.degraded[key]);
@@ -741,40 +741,41 @@
     addCard('bank', FACILITIES.bank, FACILITIES.bank.name, state.facilities.bank || 0);
     addCard('room', FACILITIES.room, FACILITIES.room.name, state.facilities.room || 0);
     addCard('dorm', FACILITIES.dorm, FACILITIES.dorm.name, state.facilities.dorm || 0);
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">设施投资</span>
+          <span class="card-note">每周维护合计 ¥${facilityMaintenance()} · 关系点 ${state.reputation}</span>
+        </div>
+        <div class="fac-list">${cards.join('')}</div>
+      </div>`;
+  }
 
+  function renderAdmin() {
+    const adminTab = ['source', 'staff', 'facility', 'partner'].includes(state.ui.adminTab) ? state.ui.adminTab : 'source';
+    const tabs = [
+      ['source', '招生'],
+      ['staff', '师资'],
+      ['facility', '设施'],
+      ['partner', '合作']
+    ].map(([id, label]) => `<button class="subtab ${adminTab === id ? 'on' : ''}" data-admin-tab="${id}" type="button">${label}</button>`).join('');
+    let body = '';
+    if (adminTab === 'source') {
+      body = `<div class="grid single"><div class="col">${renderSourceCard()}</div></div>`;
+    } else if (adminTab === 'staff') {
+      body = `<div class="grid admin2">
+        <div class="col">${renderMethodCard()}${renderCoachCard()}</div>
+        <div class="col">${renderTrainingCard()}</div>
+      </div>`;
+    } else if (adminTab === 'facility') {
+      body = renderFacilityCards();
+    } else {
+      body = `<div class="grid single"><div class="col">${renderContractCard()}</div></div>`;
+    }
     return `
       <div class="stats">${renderStats()}</div>
-      <div class="grid admin2">
-        <div class="col">
-          ${renderSourceCard()}
-          ${renderMethodCard()}
-        </div>
-        <div class="col">
-          ${renderTrainingCard()}
-          ${renderContractCard()}
-          ${renderCoachCard()}
-          <div class="card">
-            <div class="card-head">
-              <span class="card-title">设施投资</span>
-              <span class="card-note">每周维护合计 ¥${facilityMaintenance()} · 关系点 ${state.reputation}</span>
-            </div>
-            <div class="fac-list">${cards.join('')}</div>
-          </div>
-        </div>
-      </div>
-      <div class="card" style="margin-top:16px">
-        <div class="card-head"><span class="card-title">说明</span></div>
-            <div class="fac-note">
-              <strong>外校教练</strong>：可以招募多名（每个分组最多 1 名），按等级提供学习收益 +10/18/25%、触顶后 25/30/45%，只影响所带的组；可以培训升级，也可以解雇（遣散费 ¥1000 + 5 关系点）。<br>
-              <strong>习题库</strong>：只提升「自习」收益（含顺带自习），上课与外培不受影响。<br>
-              <strong>教室设施</strong>：降低学习产生的压力，不作用于考试压力与放松效果。<br>
-              <strong>宿舍</strong>：每周结算时全队自动恢复压力。<br>
-              <strong>教室容量</strong>：初始每组 6 人，扩建 +2 人（上限 12），费用随学生人数上涨。<br>
-              <strong>关系点</strong>：模拟考超达标线、正式比赛获奖都会获得；Lv2/Lv3 升级需要关系点，Lv3 设施每 4 回合还要消耗 1 点维护关系点。<br>
-              <strong>新校生均补贴</strong>：前 48 回合（2 学年）每周按 40×学生数发放补贴，封顶 ¥300，计入学费收入；不影响学习收益与学生属性。<br>
-          教练按等级每周领薪水（¥120/240/400），Lv3 教练每 4 回合消耗 1 点关系点；题库/教室/宿舍按等级收维护费，未建设时免费。
-        </div>
-      </div>`;
+      <div class="subtabs">${tabs}</div>
+      ${body}`;
   }
 
   function upgradeFacility(id) {
@@ -1437,11 +1438,12 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-restart]')
       : null;
 
     if (el) {
       if (el.dataset.restart) { resetGame(); return; }
+      if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
       if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
       if (el.dataset.facility) { upgradeFacility(el.dataset.facility); return; }
       if (el.dataset.classroom) { upgradeClassroom(); return; }
@@ -1597,6 +1599,7 @@
     const el = document.getElementById('foot');
     if (!el) return;
     el.innerHTML =
+      `<details class="help"><summary>玩法说明</summary><div class="help-body">` +
       `每个分组每周 3 点体力（教练时间，组内共用）。默认只有 1 组；每招募 1 名助理教练可多开 1 组（一次性 ¥${ASSIST_COSTS[1]} / ¥${ASSIST_COSTS[2]} / ¥${ASSIST_COSTS[3]}，每周 ¥${ASSIST_SALARIES[1]} / ¥${ASSIST_SALARIES[2]} / ¥${ASSIST_SALARIES[3]}）。` +
       `名单右侧的「组」下拉可以把学生调到别的组；不同组的体力、安排互不影响。自习是<b>全队同修</b>（可选单模块或全模块），效果随等级上升后趋稳。` +
       `统一上课前期最划算，学生等级越高收益越低（D 100% → S 72%）；外培要选难度（标称会上下浮动一档），<b>难度略高于学生水平时最有效</b>，还可以选“全模块”。` +
@@ -1604,7 +1607,7 @@
       `考试是<b>全队同考一张卷</b>（6–8 题、满分 ${EXAM_MAX}），可选预赛 / 复赛 / 决赛；` +
       `收益看“难度与水平的匹配度”，考得太顺或考崩了都不长进，考崩还会额外加压。<b>同一档同一模块连续买卷会涨价</b>：预赛会逐渐稳定、复赛近线性、决赛越涨越快，停手后按档位缓慢回落。` +
       `模拟考每个月一次，按年级分卷：每届第 1~4 次预赛、第 5~12 次复赛、之后决赛，本年级平均 ≥ 当前生源达标线 奖 +${MOCK_BONUS}、≥ 达标线+60 奖 +${MOCK_BONUS_EXCELLENT}，不达标不扣钱。` +
-      `进度保存在浏览器 <code>localStorage</code>，刷新不丢。`;
+      `进度保存在浏览器 <code>localStorage</code>，刷新不丢。` + '</div></details>';
   }
 
   /* ============================== 启动 ============================== */

@@ -798,7 +798,7 @@
       ended: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
       heat: {},
-      ui: { tab: 'coach', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
+      ui: { tab: 'coach', adminTab: 'source', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
     return withStaminaAlias(st);
   }
