@@ -505,7 +505,7 @@
         <div class="camp-unlock">
           <div>
             <div class="contract-name">外培资质 ${campOpen ? '<span class="coach-tag">已解锁</span>' : '<span class="coach-tag bad">未解锁</span>'}</div>
-            <div class="scout-sub">花 ${CAMP_UNLOCK_REP} 关系点永久解锁；机构只提升外培收益，不强制绑定。</div>
+            <div class="scout-sub">花 ${CAMP_UNLOCK_REP} 关系点永久解锁外培；机构会提升外培和日常训练收益，不强制绑定。</div>
           </div>
           ${campOpen ? '' : `<button class="btn-primary" data-camp-unlock="1" type="button" ${state.reputation >= CAMP_UNLOCK_REP ? '' : 'disabled'}>解锁 · ${CAMP_UNLOCK_REP} 关系点</button>${state.reputation < CAMP_UNLOCK_REP ? `<div class="fac-maint bad">还差 ${CAMP_UNLOCK_REP - state.reputation} 关系点</div>` : ''}`}
         </div>
