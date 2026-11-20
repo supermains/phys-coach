@@ -297,12 +297,12 @@
       const step = scoutStep(i);
       const unlocked = scoutUnlocked(i);
       const quota = scoutQuota(i);
-      const extra = Math.max(0, step - SCOUT_MAX);
+      const extra = Math.max(0, step - SCOUT_PIP_MAX);
       const pay = calcScoutPayment(t);
       const canBuy = pay.ok && (!t.fameReq || state.fame >= t.fameReq);
       const maxRepOffset = Math.floor(t.stepCost * OFFSET_MAX_RATIO / REP_TO_MONEY);
       const maxMoneyOffset = Math.floor(t.stepRep * OFFSET_MAX_RATIO);
-      const pips = Array.from({ length: Math.max(SCOUT_MAX, Math.min(step, 12)) }, (_, k) =>
+      const pips = Array.from({ length: Math.max(SCOUT_PIP_MIN, Math.min(step, SCOUT_PIP_MAX)) }, (_, k) =>
         `<span class="scout-pip ${k < step ? 'on' : ''} ${k >= 4 ? 'hi' : ''}"></span>`).join('');
       const quotaText = quota === Infinity ? '不限' : quota + ' 人';
       return `

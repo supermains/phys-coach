@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（31 个 Node 测试，必须全过）
+# 规则测试（33 个 Node 测试，必须全过）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -29,7 +29,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 31 个 Node 测试 + 5 个浏览器测试 |
+| `tests/` | 33 个 Node 测试 + 5 个浏览器测试 |
 | `preview.png` | 最近一次界面截图 |
 
 ## 3. 当前系统清单
@@ -75,7 +75,8 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | 全局学习收益 | ×2.0（`GLOBAL_LEARN_MUL`） |
 | 升级费用 | ×0.7（反映在具体常量里） |
 | 起始经费 | ¥2,400 |
-| 县生源初始档位 | 8 |
+| 县生源初始档位 | 6 |
+| 生源档位上限 | 不设上限（只受经费/关系点/名声限制） |
 | 比赛奖金 | ×1.25 |
 | 关系点/名声奖励 | ×1.5 |
 | 每组容量 | 8（上限 12） |

@@ -239,7 +239,7 @@
     return 0;
   }
 
-  function scoutStep(i) { return Math.max(0, Math.min(99, (state.scout && state.scout[i]) || 0)); }
+  function scoutStep(i) { return Math.max(0, Math.floor((state.scout && state.scout[i]) || 0)); }
 
   function scoutUnlocked(i) {
     if (i === 0) return true;
@@ -2062,11 +2062,11 @@
       obj.method.learn = Math.max(0, Number(obj.method.learn) || 0);
       obj.method.select = Math.max(0, Number(obj.method.select) || 0);
       if (typeof obj.source !== 'number') obj.source = 0;
+      // 档位不设上限：保留已买到的档数，缺失/非法时按该级起始档补齐
       if (!Array.isArray(obj.scout) || obj.scout.length !== SOURCE_TIERS.length) {
-        obj.scout = SOURCE_TIERS.map((t, i) => Math.max(t.startStep || 0, (obj.source === i ? 4 : 0)));
+        obj.scout = SOURCE_TIERS.map(t => t.startStep || 0);
       }
-      obj.scout = obj.scout.map(v => Math.max(0, Math.min(99, Number(v) || 0)));
-      obj.scout[0] = SCOUT_MAX;   // 县级默认满档
+      obj.scout = SOURCE_TIERS.map((t, i) => Math.max(t.startStep || 0, Math.floor(Number(obj.scout[i]) || 0)));
       obj.recruitPending = !!obj.recruitPending;
       obj.source = Math.max(0, Math.min(SOURCE_TIERS.length - 1, obj.source));
       obj.coachList = obj.coachList.slice(0, 3).map((c, i) => ({

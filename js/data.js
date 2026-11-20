@@ -1,9 +1,10 @@
 /* ============================== 常量与配置 ============================== */
 
 // 生源：决定新生的起点、学习能力、上限与成长曲线
-const SCOUT_MAX = 6;   // 每级初始 6 档（之后可无限加钱提升）
+const SCOUT_PIP_MIN = 6;    // 档位条至少画几格
+const SCOUT_PIP_MAX = 12;   // 档位条最多画几格，超出部分用 +N 表示（档位本身不设上限）
 const SOURCE_TIERS = [
-  { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 8, stepCost: 560,   stepRep: 0,
+  { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 6, stepCost: 560,   stepRep: 0,
     xp: [40, 130], apt: [0.75, 1.15], ceil: [['B', 0.30], ['A', 0.50], ['S', 0.20]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
   { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 2100,  stepRep: 10,
     xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
