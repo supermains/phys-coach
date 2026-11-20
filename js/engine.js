@@ -340,10 +340,11 @@
     return 'normal';
   }
 
-  /** 当前周数的曲线倍率 */
+  /** 当前周数的曲线倍率（按学生个人入学周算，不是全局周） */
   function curveFactor(stu, week) {
-    if (stu.curve === 'early') return week <= CURVE_SPLIT_WEEK ? 1.25 : 0.9;
-    if (stu.curve === 'late') return week <= CURVE_SPLIT_WEEK ? 0.85 : 1.25;
+    const weekNo = week - ((stu && stu.joinWeek) || 1) + 1;   // 入学第 1 回合 = 1
+    if (stu.curve === 'early') return weekNo <= CURVE_SPLIT_WEEK ? 1.25 : 0.9;
+    if (stu.curve === 'late') return weekNo <= CURVE_SPLIT_WEEK ? 0.85 : 1.25;
     return 1;
   }
 

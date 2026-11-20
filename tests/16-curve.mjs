@@ -45,6 +45,38 @@ const gainAt = (curve, week) => {
   check(Math.abs(n5 - n20) < Math.max(n5, n20) * 0.12, `标准曲线前后差太多：${n5.toFixed(1)} vs ${n20.toFixed(1)}`);
 }
 
+/* 曲线按个人入学周算：同一个全局周，不同入学时间应落在不同阶段 */
+{
+  const f = sb.curveFactor;
+  check(f({ curve: 'early', joinWeek: 25 }, 30) === 1.25, '第 25 周入学的早熟生第 30 周不是前期');
+  check(f({ curve: 'early', joinWeek: 1 }, 30) === 0.9, '开局早熟生第 30 周不是后期');
+  check(f({ curve: 'late', joinWeek: 25 }, 30) === 0.85, '第 25 周入学的晚成生第 30 周不是前期');
+  check(f({ curve: 'late', joinWeek: 1 }, 30) === 1.25, '开局晚成生第 30 周不是后期');
+  check(f({ curve: 'early', joinWeek: 25 }, 40) === 1.25, '入学第 16 回合应仍算前期');
+  check(f({ curve: 'early', joinWeek: 25 }, 41) === 0.9, '入学第 17 回合应转后期');
+}
+
+/* 同一全局周：新招的早熟生还在前期，老生已进后期，收益应明显更高 */
+{
+  const gainAfterJoin = (curve, joinWeek, weeksAfter) => {
+    const arr = [];
+    for (let i = 0; i < 30; i++) {
+      G.reset({ neutral: true });
+      const st = G.getState();
+      st.students.forEach(s => { s.stress = 0; s.talents = []; s.xp = Object.fromEntries(MODS.map(m => [m, 0])); });
+      st.week = joinWeek + weeksAfter;
+      st.students[0].joinWeek = joinWeek;
+      st.students[0].curve = curve;
+      G.act('self', '力学', 's1');
+      arr.push(G.getState().students[0].xp['力学']);
+    }
+    return avg(arr);
+  };
+  const fresh = gainAfterJoin('early', 25, 5);    // 全局第 30 周，入学第 6 周 → 前期
+  const veteran = gainAfterJoin('early', 1, 29);  // 全局第 30 周，入学第 30 周 → 后期
+  check(fresh > veteran * 1.15, `早熟曲线没按入学周算：新招 ${fresh.toFixed(1)} vs 老生 ${veteran.toFixed(1)}`);
+}
+
 /* 随机开局：曲线取值合法；市及以上生源保证没有废牌 */
 {
   for (let i = 0; i < 25; i++) {
