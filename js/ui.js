@@ -461,10 +461,14 @@
       const v = x.campMul[t];
       return `<span class="cmp ${v > 1 ? 'up' : v < 1 ? 'down' : ''}">${t} ${v.toFixed(2)}×</span>`;
     }).join('');
+    const dmuls = x => TIERS.map(t => {
+      const v = x.dailyMul[t];
+      return `<span class="cmp ${v > 1 ? 'up' : v < 1 ? 'down' : ''}">${t} ${v.toFixed(2)}×</span>`;
+    }).join('');
     const cur = ct ? `
       <div class="contract-current">
         <div>
-          <b>${ct.name}</b> <span class="fac-lv">${ct.tier}级机构</span>
+          <b>${ct.name}</b> <span class="fac-lv">${ct.level === 3 ? '全能' : '普通'}机构</span>
           ${c.graceLeft > 0
             ? `<span class="coach-tag bad">宽限期剩 ${c.graceLeft} 回合 · 还差 ¥${(ct.annualFee - state.money).toLocaleString('zh-CN')}</span>`
             : `<span class="fac-maint">下次续费：第 ${c.dueWeek} 回合（还剩 ${Math.max(0, c.dueWeek - state.week)} 回合）</span>`}
@@ -481,9 +485,10 @@
       return `
         <div class="contract-row ${isCur ? 'on' : ''}">
           <div class="contract-main">
-            <div class="contract-name">${x.name} <span class="fac-lv">${x.tier}级</span>${isCur ? '<span class="coach-tag">当前</span>' : ''}</div>
+            <div class="contract-name">${x.name} <span class="fac-lv">${x.level === 3 ? '全能' : '普通'}机构</span>${isCur ? '<span class="coach-tag">当前</span>' : ''}</div>
             <div class="scout-sub">年费 ¥${x.annualFee.toLocaleString('zh-CN')}${x.fameReq ? ` · 名声 ≥${x.fameReq}` : ''} · 教练成长 ×${x.coachGrowth}${x.coachCostMul !== 1 ? ` · 培训费 ×${x.coachCostMul}` : ''}${x.giftCoach ? ` · 赠 Lv${x.giftCoach.level} 教练` : ''}${x.campCostMul !== 1 ? ` · 外培费 ×${x.campCostMul}` : ''}</div>
-            <div class="camp-muls">${muls(x)}</div>
+            <div class="camp-muls"><b>外培</b> ${muls(x)}</div>
+            <div class="camp-muls"><b>日常</b> ${dmuls(x)}</div>
           </div>
           <div class="contract-action">
             ${isCur ? '<span class="fac-max">当前机构</span>' : `<button class="btn-primary btn-contract" data-contract="${x.id}" type="button" ${can ? '' : 'disabled'}>${c ? '换约' : '签约'} · ¥${x.annualFee.toLocaleString('zh-CN')}</button>`}
@@ -495,7 +500,7 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">竞赛机构</span>
-          <span class="card-note">外培资质 · 年费 · 教练成长 · 赠教练</span>
+          <span class="card-note">外培资质 · 外培/日常加成 · 教练成长 · 赠教练</span>
         </div>
         <div class="camp-unlock">
           <div>
@@ -760,7 +765,7 @@
       <div class="card" style="margin-top:16px">
         <div class="card-head"><span class="card-title">说明</span></div>
             <div class="fac-note">
-              <strong>外校教练</strong>：可以招募多名（每个分组最多 1 名），按等级提供学习收益 +10/18/25%、触顶后 40/45/60%，只影响所带的组；可以培训升级，也可以解雇（遣散费 ¥1000 + 5 关系点）。<br>
+              <strong>外校教练</strong>：可以招募多名（每个分组最多 1 名），按等级提供学习收益 +10/18/25%、触顶后 25/30/45%，只影响所带的组；可以培训升级，也可以解雇（遣散费 ¥1000 + 5 关系点）。<br>
               <strong>习题库</strong>：只提升「自习」收益（含顺带自习），上课与外培不受影响。<br>
               <strong>教室设施</strong>：降低学习产生的压力，不作用于考试压力与放松效果。<br>
               <strong>宿舍</strong>：每周结算时全队自动恢复压力。<br>

@@ -40,24 +40,24 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   G.reset({ neutral: true });
   const st = G.getState();
   st.money = 100000; st.fame = 200;
-  check(G.signContractor('qiming') === true, '启明签约失败');
-  check(st.money === 98000, '签约没有扣年费：' + st.money);
-  check(st.contract && st.contract.id === 'qiming' && st.contract.dueWeek === 25, '合同字段不对');
-  check(G.constants.contractorCampMul('D') === 1.1, '启明 D 倍率不对');
-  check(G.signContractor('gezhi') === false, '换约冷却没有生效');
+  check(G.signContractor('tianli') === true, '天立签约失败');
+  check(st.money === 91000, '签约没有扣年费：' + st.money);
+  check(st.contract && st.contract.id === 'tianli' && st.contract.dueWeek === 25, '合同字段不对');
+  check(G.constants.contractorCampMul('D') === 1.35, '天立 D 倍率不对');
+  check(G.signContractor('aipeiyou') === false, '换约冷却没有生效');
   st.week = 5;
-  check(G.signContractor('gezhi') === true, '冷却结束后换约失败');
-  check(st.contract.id === 'gezhi', '换约后机构不对');
+  check(G.signContractor('aipeiyou') === true, '冷却结束后换约失败');
+  check(st.contract.id === 'aipeiyou', '换约后机构不对');
 
   G.reset({ neutral: true });
   const s2 = G.getState();
   s2.money = 100000; s2.fame = 0;
-  check(G.signContractor('gezhi') === false, '名声不足却签约成功');
+  check(G.signContractor('aipeiyou') === false, '名声不足却签约成功');
 
   G.reset({ neutral: true });
   const s3 = G.getState();
   s3.money = 1000; s3.fame = 200;
-  check(G.signContractor('qiming') === false, '经费不足却签约成功');
+  check(G.signContractor('tianli') === false, '经费不足却签约成功');
 }
 
 /* 外培倍率实际生效（用预览估算，避免随机波动） */
@@ -68,9 +68,9 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   st.money = 20000; st.fame = 200; st.ui.campDiff = 'D';
   const stu = st.students[0];
   const without = G.constants.estimateStudyGain(G.constants.ACTS.camp, stu, '力学');
-  G.signContractor('qiming');
+  G.signContractor('tianli');
   const withC = G.constants.estimateStudyGain(G.constants.ACTS.camp, stu, '力学');
-  check(withC > without * 1.05, `启明 D 级外培倍率没有生效：${without} → ${withC}`);
+  check(withC > without * 1.05, `天立 D 级外培倍率没有生效：${without} → ${withC}`);
 }
 
 /* 教练成长速度 */
@@ -88,14 +88,14 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   G.reset({ neutral: true });
   const s2 = G.getState();
   s2.money = 1000000; s2.fame = 200; s2.reputation = 999;
-  G.signContractor('jinpai');
+  G.signContractor('sibokairui');
   G.recruit();          // 赠教练占了一个组，先多开一组
   G.hireCoach();
   const id2 = s2.coachList.find(c => !c.gifted).id;
   G.trainCoach(id2);
   G.advance();
   const c2 = s2.coachList.find(c => c.id === id2);
-  check(c2.level === 2 && !c2.training, '金牌 ×2 成长没有让 Lv2 一回合完成：' + JSON.stringify(c2.training));
+  check(c2.level === 2 && !c2.training, '思博凯瑞 ×2 成长没有让 Lv2 一回合完成：' + JSON.stringify(c2.training));
 }
 
 /* 赠教练：唯一、免薪、不可解雇、随机构更换 */
@@ -104,22 +104,22 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   G.reset({ neutral: true });
   const st = G.getState();
   st.money = 1000000; st.fame = 200;
-  G.signContractor('saixiansheng');
+  G.signContractor('bozhihui');
   const gift = st.coachList.find(c => c.gifted);
-  check(gift && gift.level === 2, '赛先生没有赠送 Lv2 教练');
+  check(gift && gift.level === 3, '博智汇没有赠送 Lv3 教练');
   check(st.coachList.filter(c => c.gifted).length === 1, '赠教练不是唯一');
   check(G.constants.coachSalary() === 0, '赠教练的薪水仍由学校支付');
   G.fireCoach(gift.id);
   check(st.coachList.some(c => c.gifted), '赠教练被解雇了');
 
   st.week = 5;
-  check(G.signContractor('qiming') === true, '换成启明失败');
+  check(G.signContractor('tianli') === true, '换成天立失败');
   check(!st.coachList.some(c => c.gifted), '换机构后旧赠教练没有离队');
 
   st.week = 9;
-  check(G.signContractor('jinpai') === true, '换成金牌失败');
+  check(G.signContractor('sibokairui') === true, '换成思博凯瑞失败');
   const gift3 = st.coachList.find(c => c.gifted);
-  check(gift3 && gift3.level === 3, '金牌没有赠送 Lv3 教练');
+  check(gift3 && gift3.level === 3, '思博凯瑞没有赠送 Lv3 教练');
   check(st.coachList.filter(c => c.gifted).length === 1, '换机构后赠教练数量不对');
 }
 
@@ -129,7 +129,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   G.reset({ neutral: true });
   const st = G.getState();
   st.money = 1000000; st.fame = 200;
-  G.signContractor('qiming');
+  G.signContractor('tianli');
   st.money = 0;
   st.contract.dueWeek = st.week;
   G.advance();
@@ -165,6 +165,33 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   check(html.includes('竞赛机构'), '行政楼没有竞赛机构卡');
   check(html.includes('外培资质'), '行政楼没有外培资质');
   check(!html.includes('undefined'), '竞赛机构卡出现 undefined');
+}
+
+
+/* 日常训练加成 */
+{
+  const { G } = boot();
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.money = 50000; st.fame = 200;
+  const stu = st.students[0];
+  const C = G.constants;
+  const before = C.estimateStudyGain(C.ACTS.self, stu, '力学');
+  check(G.signContractor('tianli') === true, '天立签约失败（日常测试）');
+  const after = C.estimateStudyGain(C.ACTS.self, stu, '力学');
+  check(C.contractorDailyMul('D') === 1.2, '天立 D 日常倍率不对：' + C.contractorDailyMul('D'));
+  check(after > before * 1.1, `日常训练倍率没有生效：${before} → ${after}`);
+}
+
+/* 旧机构存档迁移 */
+{
+  const { G } = boot();
+  G.reset({ neutral: true });
+  const raw = JSON.parse(store.get(KEY));
+  raw.contract = { id: 'qiming', dueWeek: 30, lastSwitchWeek: 1, graceLeft: 0 };
+  store.set(KEY, JSON.stringify(raw));
+  const { G: G2 } = boot();
+  check(G2.getState().contract && G2.getState().contract.id === 'tianli', '旧机构没有迁移到天立：' + JSON.stringify(G2.getState().contract));
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }

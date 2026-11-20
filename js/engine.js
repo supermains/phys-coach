@@ -58,6 +58,10 @@
     const c = currentContractor();
     return c ? (c.campCostMul || 1) : 1;
   }
+  function contractorDailyMul(tier) {
+    const c = currentContractor();
+    return c && c.dailyMul ? (c.dailyMul[tier] || 1) : 1;
+  }
   function giftCoachOf() {
     return (state.coachList || []).find(c => c.gifted) || null;
   }
@@ -928,7 +932,7 @@
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
       }
-      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(stu));
+      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(stu.xp[m]))) * learnMul() * academicMul(stu));
     });
     if (stu.stress >= STRESS_HIGH) total = Math.round(total * 0.8);
     return total;
@@ -1695,7 +1699,7 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * learnMul() * academicMul(s))), a.spread);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s))), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -1765,7 +1769,7 @@
           const tMul = talentStudyMul(s);
           let total = 0;
           passiveMods.forEach(pm => {
-            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * learnMul() * academicMul(s), 0.3);
+            const gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * contractorDailyMul(tierLabel(s.xp[pm])) * learnMul() * academicMul(s), 0.3);
             const before = clampXP(s.xp[pm]);
             s.xp[pm] = clampXP(before + gain);
             total += s.xp[pm] - before;
@@ -1815,7 +1819,7 @@
       const stressN = Math.max(0, Math.min(1, s.stress / 100));
       const q = W.apt * aptN + W.dili * dili + W.disp * (1 - dispN) + W.stress * (1 - stressN);
       const raw = (ACADEMIC.base + ACADEMIC.span * q) * (1 - ACADEMIC.noise + Math.random() * ACADEMIC.noise * 2);
-      return { sid: s.id, name: s.name, grade: gradeLabel(s), score: Math.round(raw), exempt: false };
+      return { sid: s.id, name: s.name, grade: gradeLabel(s), score: Math.min(750, Math.round(raw)), exempt: false };
     });
     const scored = entries.filter(e => !e.exempt);
     const byGrade = {};
@@ -2298,6 +2302,7 @@
       if (!obj.contract || typeof obj.contract !== 'object') {
         obj.contract = null;
       } else {
+        if (CONTRACTOR_ID_MAP[obj.contract.id]) obj.contract.id = CONTRACTOR_ID_MAP[obj.contract.id];
         const ct = contractorById(obj.contract.id);
         if (!ct) obj.contract = null;
         else obj.contract = {

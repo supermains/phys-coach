@@ -85,25 +85,35 @@ const CAMP_UNLOCK_REP = 35;
 const CONTRACT_GRACE_WEEKS = 6;     // 续费宽限 6 回合（约 3 个月）
 const CONTRACT_SWITCH_CD = 4;       // 换约冷却
 const CONTRACTORS = [
-  { id: 'qiming', name: '启明物理', tier: '县', annualFee: 2000, fameReq: 0,
-    campMul: { D: 1.10, C: 1.05, B: 0.95, A: 0.85, S: 0.75 }, campCostMul: 1.0,
-    coachGrowth: 1.0, coachCostMul: 1.0, giftCoach: null,
-    desc: '基础班起家，D/C 级外培便宜好用，冲高难度反而拖后腿。' },
-  { id: 'gezhi', name: '格致竞赛', tier: '市', annualFee: 6000, fameReq: 30,
-    campMul: { D: 1.00, C: 1.10, B: 1.30, A: 1.10, S: 0.90 }, campCostMul: 0.95,
-    coachGrowth: 1.2, coachCostMul: 1.0, giftCoach: null,
-    desc: '均衡型机构，B 级外培最强，教练培训略快，外培费 95 折。' },
-  { id: 'saixiansheng', name: '赛先生', tier: '省', annualFee: 15000, fameReq: 60,
-    campMul: { D: 0.90, C: 1.00, B: 1.15, A: 1.50, S: 1.25 }, campCostMul: 0.90,
-    coachGrowth: 1.5, coachCostMul: 0.9,
-    giftCoach: { level: 2, name: '赛先生驻校教练' },
-    desc: '冲 A 级，训练提速，外培费 9 折，签约即送一名 Lv2 教练。' },
-  { id: 'jinpai', name: '金牌集训营', tier: '全国', annualFee: 35000, fameReq: 120,
-    campMul: { D: 0.85, C: 0.95, B: 1.05, A: 1.25, S: 1.80 }, campCostMul: 0.85,
-    coachGrowth: 2.0, coachCostMul: 0.75,
-    giftCoach: { level: 3, name: '金牌驻校教练' },
-    desc: '冲 S/决赛，训练最快，外培费 85 折，签约即送一名 Lv3 教练。' }
+  { id: 'tianli', name: '天立集团', level: 2, annualFee: 9000, fameReq: 25,
+    campMul: { D: 1.35, C: 1.25, B: 1.10, A: 1.00, S: 1.00 },
+    dailyMul: { D: 1.20, C: 1.16, B: 1.08, A: 1.00, S: 1.00 },
+    campCostMul: 1.0, coachGrowth: 1.3, coachCostMul: 1.0, giftCoach: null,
+    desc: '低难度倾斜：D/C 级外培与日常训练都强，冲 A/S 没有额外加成。' },
+  { id: 'aipeiyou', name: '爱培优', level: 2, annualFee: 10000, fameReq: 30,
+    campMul: { D: 1.14, C: 1.14, B: 1.14, A: 1.14, S: 1.14 },
+    dailyMul: { D: 1.09, C: 1.09, B: 1.09, A: 1.09, S: 1.09 },
+    campCostMul: 1.0, coachGrowth: 1.3, coachCostMul: 1.0, giftCoach: null,
+    desc: '均衡型：所有难度都给一点加成，适合队伍等级混杂时。' },
+  { id: 'zhima', name: '芝麻物理', level: 2, annualFee: 11000, fameReq: 35,
+    campMul: { D: 1.00, C: 1.00, B: 1.10, A: 1.28, S: 1.32 },
+    dailyMul: { D: 1.00, C: 1.00, B: 1.08, A: 1.16, S: 1.20 },
+    campCostMul: 1.0, coachGrowth: 1.3, coachCostMul: 1.0, giftCoach: null,
+    desc: '高难度倾斜：A/S 级外培与日常训练强，D/C 没有额外加成。' },
+  { id: 'bozhihui', name: '博智汇', level: 3, annualFee: 35000, fameReq: 100,
+    campMul: { D: 1.40, C: 1.40, B: 1.40, A: 1.40, S: 1.40 },
+    dailyMul: { D: 1.15, C: 1.15, B: 1.15, A: 1.15, S: 1.15 },
+    campCostMul: 0.93, coachGrowth: 1.7, coachCostMul: 0.85,
+    giftCoach: { level: 3, name: '博智汇驻校教练' },
+    desc: '全能型：全难度加成，教练成长快，签约送 Lv3 教练。' },
+  { id: 'sibokairui', name: '思博凯瑞', level: 3, annualFee: 60000, fameReq: 140,
+    campMul: { D: 1.50, C: 1.50, B: 1.50, A: 1.50, S: 1.50 },
+    dailyMul: { D: 1.20, C: 1.20, B: 1.20, A: 1.20, S: 1.20 },
+    campCostMul: 0.88, coachGrowth: 2.0, coachCostMul: 0.75,
+    giftCoach: { level: 3, name: '思博凯瑞驻校教练' },
+    desc: '全能型·更高档：全难度最高加成，教练成长最快，年费与名声门槛最高。' }
 ];
+const CONTRACTOR_ID_MAP = { qiming: 'tianli', gezhi: 'aipeiyou', saixiansheng: 'zhima', jinpai: 'bozhihui' };
 
 // 方法论：关系点持续投入（不可撤回）
 const METHOD = {
