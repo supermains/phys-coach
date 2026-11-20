@@ -117,7 +117,7 @@ function run(seed) {
 
   const acc = {
     省一: 0, 省二: 0, 省队: 0, 金牌: 0, 银牌: 0, 铜牌: 0, 集训队: 0,
-    firstTeamWeek: null, contests: 0
+    firstTeamWeek: null, firstProvWeek: null, contests: 0
   };
   const perYear = new Map();
   const ensureYear = y => {
@@ -153,6 +153,7 @@ function run(seed) {
     if (lc.id === 'prov') {
       acc.省一 += (lc.awards && lc.awards['一等'] || []).length;
       acc.省二 += (lc.awards && lc.awards['二等'] || []).length;
+      if ((lc.awards && lc.awards['一等'] || []).length && acc.firstProvWeek === null) acc.firstProvWeek = lc.week;
       const q = (lc.qualifiedIds || []).length;
       acc.省队 += q;
       if (q && acc.firstTeamWeek === null) acc.firstTeamWeek = lc.week;
@@ -199,6 +200,7 @@ function run(seed) {
   return {
     seed,
     省一: acc.省一, 省二: acc.省二, 省队: acc.省队,
+    首次省一: acc.firstProvWeek ? Math.ceil(acc.firstProvWeek / 24) : null,
     首次省队: acc.firstTeamWeek ? Math.ceil(acc.firstTeamWeek / 24) : null,
     金牌: acc.金牌, 银牌: acc.银牌, 铜牌: acc.铜牌, 集训队: acc.集训队,
     经费: s.money, 学生: s.students.length, 组: s.groups.length, 全S: allS, 名声: s.fame, 退役: s.retired || 0,
@@ -211,7 +213,7 @@ for (let seed = 1; seed <= seedCount; seed++) {
   const r = run(seed);
   rows.push(r);
   if (!quiet) {
-    console.log(`seed ${seed}: 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 全S ${r.全S} 人 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役}`);
+    console.log(`seed ${seed}: 首省一 ${r.首次省一 ?? '—'} 年 · 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 全S ${r.全S} 人 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役}`);
   }
 }
 
@@ -220,4 +222,6 @@ const summary = {};
 for (const c of cols) summary[c] = avg(rows.map(r => Number(r[c]) || 0));
 const firsts = rows.map(r => r.首次省队).filter(x => x != null);
 console.log('\n均值: ' + cols.map(c => `${c} ${c === '经费' ? '¥' + Math.round(summary[c]) : summary[c].toFixed(1)}`).join(' · '));
+const firstProvs = rows.map(r => r.首次省一).filter(x => x != null);
+console.log(`首次省一: ${firstProvs.length ? (firstProvs.reduce((a, b) => a + b, 0) / firstProvs.length).toFixed(1) : '—'} 年（${firstProvs.length}/${rows.length} 次拿过省一）`);
 console.log(`首次省队: ${firsts.length ? (firsts.reduce((a, b) => a + b, 0) / firsts.length).toFixed(1) : '—'} 年（${firsts.length}/${rows.length} 次进过省队）`);
