@@ -31,15 +31,16 @@ const ELITE_GROUP_CAP = 3;          // 少于这个人数算“尖子组”，�
 const MAX_GROUPS = 6;
 const MAX_PLAN_ACTIONS = 24;
 const ACADEMIC = {
-  base: 600, span: 90, noise: 0.05,
+  base: 600, span: 150, noise: 0.05,      // 750 分制（600 + 150q）
   weights: { apt: 0.55, dili: 0.25, disp: 0.12, stress: 0.08 },
-  skipMonths: [7, 9, 10],        // 竞赛季不考
-  finalistSkipMonth: 11,      // 进全国决赛的 11 月免考
-  minorGap: 30, majorGap: 60,
-  minorMul: 0.95, majorMul: 0.90,
-  minorStress: 4, majorStress: 8,
+  months: [8, 11, 2, 5],                  // 每学年 4 次
+  finalistSkipMonth: 11,
+  targets: { '高一': 660, '高二': 670, '高三': 680 },
+  fundPerStudent: 25,                     // 年级达标时每名学生拨款
+  minorGap: 20, majorGap: 40,
+  minorStress: 3, majorStress: 6,
   minorDisp: 0.02, majorDisp: 0.04,
-  goodGap: 30, goodStress: -3, goodDisp: -0.01
+  excellentGap: 30, excellentStress: -3, excellentDisp: -0.01
 };
 const GLOBAL_LEARN_MUL = 2.0;    // 整体成长加速
 const UPGRADE_COST_MUL = 0.7;    // 方案 B：升级费用折扣

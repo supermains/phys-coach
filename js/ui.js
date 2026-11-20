@@ -1323,19 +1323,21 @@
           <div class="card">
             <div class="card-head">
               <span class="card-title">课内考试</span>
-              <span class="card-note">下次：${nextW ? monthNumber(nextW) + ' 月上半月 · 第 ' + nextW + ' 回合' : '—'}</span>
+              <span class="card-note">每学年 4 次 · 下次：${nextW ? monthNumber(nextW) + ' 月上半月 · 第 ' + nextW + ' 回合' : '—'}</span>
             </div>
             ${ac ? `
-              <div class="acad-summary">${ac.month} 月 · 全队平均 <b>${ac.avg}</b> 分${lag ? ` · <span class="down">${lag} 人偏低</span>` : ''}</div>
+              <div class="acad-summary">${ac.month} 月 · 全队平均 <b>${ac.avg}</b> 分${lag ? ` · <span class="down">${lag} 人偏低</span>` : ''}${ac.fund ? ` · 拨款 <span class="up">+¥${ac.fund}</span>` : ''}
+                ${ac.byGrade ? Object.keys(ac.byGrade).map(g => `<span class="acad-grade">${g} ${ac.byGrade[g].avg}/${ac.byGrade[g].target}${ac.byGrade[g].pass ? ' ✓' : ''}</span>`).join(' ') : ''}
+              </div>
               <div class="acad-list">${rows}</div>` : '<div class="roster-empty">还没有进行过课内考试。9、10 月不考，11 月起每月一次（进入全国决赛的 11 月免考）。</div>'}
           </div>
           <div class="card">
             <div class="card-head"><span class="card-title">说明</span></div>
             <div class="fac-note">
-              课内考试在每月上半月结算，<b>9、10 月不考</b>；<b>进入全国决赛的学生 11 月免考</b>。<br>
-              成绩 750 分制，一般在 600~700 之间，受学习能力、勤奋程度、退役倾向和压力影响，并随机浮动 ±5%。<br>
-              <b>低于班均 30 分</b>：下月学习效率 ×0.95、压力 +4、退役倾向 +0.02；<b>低于 60 分</b>：×0.90、压力 +8、退役倾向 +0.04。<br>
-              表现良好（高于班均 30 分）会小幅降压、降低退役倾向。
+              课内考试每学年 <b>4 次</b>（8、11、2、5 月上半月），750 分制（600 + 150q），按<b>年级目标线</b>评估：高一 660 / 高二 670 / 高三 680。<br>
+              年级平均达标：该年级每名学生获得 <b>¥25 拨款</b>；进入全国决赛的学生 11 月免考。<br>
+              个人低于目标 20 分：压力 +3、退役倾向 +0.02；低于 40 分：压力 +6、退役倾向 +0.04。<br>
+              高于目标 30 分：压力 -3、退役倾向 -0.01。<b>不再影响学习效率。</b>
             </div>
           </div>
         </div>

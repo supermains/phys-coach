@@ -1794,7 +1794,7 @@
   function monthNumber(week) { return ACADEMIC_MONTHS[monthPos(week)]; }
   function isAcademicWeek(week) {
     if ((week - 1) % 2 !== 0) return false;
-    return !ACADEMIC.skipMonths.includes(monthNumber(week));
+    return ACADEMIC.months.includes(monthNumber(week));
   }
 
   function runAcademicExam() {
@@ -1810,7 +1810,7 @@
       if (exempt) return { sid: s.id, name: s.name, grade: gradeLabel(s), score: null, exempt: true };
       const aptAvg = MODULES.reduce((n, m) => n + s.apt[m], 0) / MODULES.length;
       const aptN = Math.max(0, Math.min(1, (aptAvg - 0.9) / 0.6));
-      const dili = typeof s.diligence === 'number' ? s.diligence : 0.5;
+      const dili = Math.max(0, Math.min(1, (typeof s.dil === 'number' ? s.dil : 1) - 0.5));
       const dispN = Math.max(0, Math.min(1, ((s.disposition || 1) - 0.2) / 1.8));
       const stressN = Math.max(0, Math.min(1, s.stress / 100));
       const q = W.apt * aptN + W.dili * dili + W.disp * (1 - dispN) + W.stress * (1 - stressN);
@@ -1818,38 +1818,50 @@
       return { sid: s.id, name: s.name, grade: gradeLabel(s), score: Math.round(raw), exempt: false };
     });
     const scored = entries.filter(e => !e.exempt);
-    const avg = Math.round(scored.reduce((n, e) => n + e.score, 0) / Math.max(1, scored.length));
-    scored.forEach(e => {
-      const s = state.students.find(x => x.id === e.sid);
-      if (!s) return;
-      s.academicLog = s.academicLog || [];
-      s.academicLog.push({ week: state.week, score: e.score, avg });
-      if (s.academicLog.length > 6) s.academicLog = s.academicLog.slice(-6);
-      e.delta = e.score - avg;
-      if (e.score < avg - ACADEMIC.majorGap) {
-        s.academicMul = Math.min(s.academicMul || 1, ACADEMIC.majorMul);
-        s.academicWeeks = 2;
-        s.stress = clampStress(s.stress + ACADEMIC.majorStress);
-        s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.majorDisp);
-        e.state = '落后';
-      } else if (e.score < avg - ACADEMIC.minorGap) {
-        s.academicMul = Math.min(s.academicMul || 1, ACADEMIC.minorMul);
-        s.academicWeeks = 2;
-        s.stress = clampStress(s.stress + ACADEMIC.minorStress);
-        s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.minorDisp);
-        e.state = '偏低';
-      } else if (e.score > avg + ACADEMIC.goodGap) {
-        s.stress = clampStress(s.stress + ACADEMIC.goodStress);
-        s.disposition = Math.max(0.2, (s.disposition || 1) + ACADEMIC.goodDisp);
-        e.state = '良好';
-      } else {
-        e.state = '正常';
-      }
+    const byGrade = {};
+    scored.forEach(e => { (byGrade[e.grade] = byGrade[e.grade] || []).push(e); });
+    let fund = 0;
+    const summary = {};
+    Object.keys(byGrade).forEach(g => {
+      const list = byGrade[g];
+      const avg = Math.round(list.reduce((n, e) => n + e.score, 0) / list.length);
+      const target = ACADEMIC.targets[g] || 700;
+      const pass = avg >= target;
+      if (pass) fund += list.length * ACADEMIC.fundPerStudent;
+      summary[g] = { avg, target, pass };
+      list.forEach(e => {
+        e.avg = avg;
+        e.target = target;
+        e.delta = e.score - target;
+        const s = state.students.find(x => x.id === e.sid);
+        if (!s) return;
+        s.academicLog = s.academicLog || [];
+        s.academicLog.push({ week: state.week, score: e.score, avg, target });
+        if (s.academicLog.length > 6) s.academicLog = s.academicLog.slice(-6);
+        if (e.score < target - ACADEMIC.majorGap) {
+          s.stress = clampStress(s.stress + ACADEMIC.majorStress);
+          s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.majorDisp);
+          e.state = '落后';
+        } else if (e.score < target - ACADEMIC.minorGap) {
+          s.stress = clampStress(s.stress + ACADEMIC.minorStress);
+          s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.minorDisp);
+          e.state = '偏低';
+        } else if (e.score >= target + ACADEMIC.excellentGap) {
+          s.stress = clampStress(s.stress + ACADEMIC.excellentStress);
+          s.disposition = Math.max(0.2, (s.disposition || 1) + ACADEMIC.excellentDisp);
+          e.state = '优秀';
+        } else {
+          e.state = '达标';
+        }
+      });
     });
     entries.filter(e => e.exempt).forEach(e => { e.state = '免考'; });
-    state.lastAcademic = { week: state.week, month, entries, avg };
+    if (fund > 0) state.money += fund;
+    const avg = Math.round(scored.reduce((n, e) => n + e.score, 0) / Math.max(1, scored.length));
+    state.lastAcademic = { week: state.week, month, entries, avg, byGrade: summary, fund };
     const lag = scored.filter(e => e.state === '落后' || e.state === '偏低').length;
-    pushLog(`<b>课内考试</b>：${month} 月，全队平均 <b>${avg}</b> 分${lag ? `，${lag} 人偏低` : ''}${month === ACADEMIC.finalistSkipMonth && entries.some(e => e.exempt) ? '，决赛选手免考' : ''}。`);
+    const gradeText = Object.keys(summary).map(g => `${g} ${summary[g].avg}/${summary[g].target}`).join('，');
+    pushLog(`<b>课内考试</b>：${month} 月，${gradeText}${lag ? `，${lag} 人偏低` : ''}${fund ? `，拨款 <span class="up">+¥${fund}</span>` : ''}${month === ACADEMIC.finalistSkipMonth && entries.some(e => e.exempt) ? '，决赛选手免考' : ''}。`);
   }
 
   function savePreset(idx) {
