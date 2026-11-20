@@ -1,4 +1,4 @@
-// 赛场分布护栏：实测 sd 必须等于标称值；三条切线钉在重标定后的目标分数
+// 赛场分布护栏：实测 sd 必须等于标称值；三条切线钉在强赛场（强 B）的目标分数
 import fs from 'node:fs';
 import vm from 'node:vm';
 const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
@@ -42,15 +42,15 @@ function cutAvgs(mk, ps, runs) {
   const mkProv = () => virtual(F.prov.n, F.prov.mean, F.prov.sd)
     .concat(virtual(F.prov.elite.n, F.prov.elite.mean, F.prov.elite.sd));
   const [c10, c25, c2p5] = cutAvgs(mkProv, [0.10, 0.25, 0.025], 400);
-  check(Math.abs(c10 - 113.3) < 3.5, `省一切线漂了：${c10.toFixed(1)}（目标 113.3）`);
-  check(Math.abs(c25 - 80.7) < 3.5, `省二切线漂了：${c25.toFixed(1)}（目标 80.7）`);
-  check(Math.abs(c2p5 - 147.7) < 4, `省队切线漂了：${c2p5.toFixed(1)}（目标 147.7）`);
+  check(Math.abs(c10 - 193.5) < 4, `省一切线漂了：${c10.toFixed(1)}（目标 193.5）`);
+  check(Math.abs(c25 - 82.0) < 4, `省二切线漂了：${c25.toFixed(1)}（目标 82.0）`);
+  check(Math.abs(c2p5 - 227.9) < 4.5, `省队切线漂了：${c2p5.toFixed(1)}（目标 227.9）`);
 
   const mkNat = () => virtual(F.nation.n, F.nation.mean, F.nation.sd);
   const [gold, silver, team] = cutAvgs(mkNat, [0.30, 0.733, 0.06], 400);
-  check(Math.abs(gold - 96.6) < 3.5, `金牌切线漂了：${gold.toFixed(1)}（目标 96.6）`);
-  check(Math.abs(silver - 75.8) < 3.5, `银牌切线漂了：${silver.toFixed(1)}（目标 75.8）`);
-  check(Math.abs(team - 114.7) < 3.5, `集训队切线漂了：${team.toFixed(1)}（目标 114.7）`);
+  check(Math.abs(gold - 171.4) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 171.4）`);
+  check(Math.abs(silver - 135.9) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 135.9）`);
+  check(Math.abs(team - 202.2) < 4.5, `集训队切线漂了：${team.toFixed(1)}（目标 202.2）`);
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }

@@ -1,4 +1,4 @@
-// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10]
+// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10] [--max-groups 6] [--actions 3] [--bare]
 // 固定策略：按组上课/自习、压力高就体育、按钱升级设施与生源、教室满了扩建或开组。
 // 用于比较改数值前后的长期平衡，不参与 run-all。
 import fs from 'node:fs';
@@ -14,6 +14,8 @@ const jsDir = path.resolve(opt('js', new URL('../js/', import.meta.url).pathname
 const seedCount = Number(opt('seeds', 5));
 const years = Number(opt('years', 10));
 const maxGroups = Math.max(1, Number(opt('max-groups', 6)));
+const maxActions = Math.max(1, Number(opt('actions', 3)));
+const bare = argv.includes('--bare');   // 不买任何设施/教练/生源/分组，只用初始配置
 const quiet = argv.includes('--quiet');
 
 function mulberry32(a) {
@@ -99,7 +101,7 @@ function run(seed) {
   function actGroup(gid) {
     G.switchGroup(gid);
     let guard = 0;
-    while (G.getState().stamina > 0 && guard++ < 4) {
+    while (G.getState().stamina > 0 && guard++ < maxActions) {
       const s = G.getState();
       const members = s.students.filter(x => x.groupId === gid && !x.sick);
       if (!members.length) break;
@@ -141,7 +143,7 @@ function run(seed) {
 
   const weeks = years * 24;
   for (let w = 0; w < weeks; w++) {
-    manage();
+    if (!bare) manage();
     for (const g of st().groups.slice()) {
       if (!st().groups.some(x => x.id === g.id)) continue;
       actGroup(g.id);

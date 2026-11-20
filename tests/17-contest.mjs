@@ -9,7 +9,13 @@ const store = new Map();
 const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}, confirm:()=>true, console };
 sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
-const MODS = G.constants.MODULES;
+const C = G.constants;
+const MODS = C.MODULES;
+// 这个测试只验证“预赛→复赛→决赛”的晋级链路，不验证平衡；
+// 把赛场调回弱场，避免 A 级学生在强赛场下拿不到省一导致测试随难度漂移。
+C.CONTEST_FIELDS.prov.elite.mean = 120;
+C.CONTEST_FIELDS.nation.mean = 87;
+C.CONTEST_FIELDS.nation.sd = 17.7;
 const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = false; });
 
