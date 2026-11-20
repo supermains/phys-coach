@@ -18,7 +18,8 @@ const maxActions = Math.max(1, Number(opt('actions', 3)));
 const bare = argv.includes('--bare');   // 不买任何设施/教练/生源/分组，只用初始配置
 const eliteGroup = argv.includes('--elite');   // 激进策略：把分数最高的学生单独放一组特调
 const contractorMode = argv.includes('--contractor');   // 签约机构 + 使用外培
-const campMode = argv.includes('--camp') || contractorMode;   // 解锁并使用外培
+const noCamp = argv.includes('--no-camp');
+const campMode = argv.includes('--camp') || (contractorMode && !noCamp);   // 解锁并使用外培
 const quiet = argv.includes('--quiet');
 const detailIdx = argv.indexOf('--detail');
 const detail = detailIdx >= 0 ? (Number(argv[detailIdx + 1]) === 2 ? 2 : 1) : 0;
@@ -75,17 +76,14 @@ function run(seed) {
     let avgT = 0, n = 0;
     s.students.forEach(x => MODS.forEach(m => { avgT += tierOf(x.xp[m]); n += 1; }));
     avgT = n ? avgT / n : 0;
-    const order = avgT >= 3.4 ? ['jinpai', 'saixiansheng', 'gezhi', 'qiming']
-      : avgT >= 2.4 ? ['saixiansheng', 'gezhi', 'qiming']
-      : avgT >= 1.4 ? ['gezhi', 'qiming'] : ['qiming'];
-    for (const id of order) {
-      const c = C.CONTRACTORS.find(x => x.id === id);
-      if (!c) continue;
-      if (c.fameReq && s.fame < c.fameReq) continue;
-      if (s.money < c.annualFee + 5000) continue;
-      return id;
-    }
-    return null;
+    const nominal = C.TIERS[Math.min(4, Math.round(avgT) + 1)];
+    const cands = C.CONTRACTORS.filter(c => {
+      if (c.fameReq && s.fame < c.fameReq) return false;
+      if (s.money < c.annualFee + 5000) return false;
+      return (c.campMul[nominal] || 1) > 1;   // 不签会压低当前难度收益的机构
+    });
+    cands.sort((a, b) => (b.campMul[nominal] - a.campMul[nominal]) || (a.annualFee - b.annualFee));
+    return cands[0] ? cands[0].id : null;
   }
 
   function manage() {
