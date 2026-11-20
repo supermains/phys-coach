@@ -279,22 +279,7 @@
   }
 
   function autoRecruit() {
-    if (Array.isArray(state.recruitPool) && state.recruitPool.length) {
-      const best = state.recruitPool.filter(c => !c.signed).sort((a, b) => b.stars - a.stars);
-      let signed = 0;
-      for (const c of best) {
-        // 自动签约不把现金榨干：付得起溢价后至少留 ¥5,000 周转
-        if (c.signCost > 0 && state.money - c.signCost < 5000) continue;
-        if (signRecruit(c.id, true)) signed += 1;
-      }
-      state.recruitPending = false;
-      state.recruitPool = [];
-      pushLog(signed ? `<b>招生</b>：自动签约 ${signed} 人。` : '<b>招生</b>：教室坐满或资源不足，今年没能签约。');
-      save();
-      render();
-      return;
-    }
-    // 旧存档/无候选池：按档位自动填满
+    // 优先填更高级生源（质量更好），再往下补
     const plan = SOURCE_TIERS.map(() => 0);
     let space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
     if (space <= 0) {
@@ -312,11 +297,10 @@
     }
     recruitBatch(plan);
   }
+
   function skipRecruit() {
-    const signed = (state.recruitPool || []).filter(c => c.signed).length;
     state.recruitPending = false;
-    state.recruitPool = [];
-    pushLog(signed ? `招生季：结束招生，今年共签约 ${signed} 人。` : '招生季：今年没有招生。');
+    pushLog('招生季：今年没有招生。');
     save();
     render();
   }
@@ -367,49 +351,44 @@
 
   function renderRecruitPanel() {
     if (!state.recruitPending) return '';
-    const pool = state.recruitPool || [];
-    const signed = pool.filter(c => c.signed).length;
-    const totalQuota = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? scoutQuota(i) : 0), 0);
-    const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
-    const usedBy = i => pool.filter(c => c.signed && c.tierIndex === i).length;
-    const sorted = pool.slice().sort((a, b) => (a.signed ? 1 : 0) - (b.signed ? 1 : 0) || b.stars - a.stars);
-    const rows = sorted.map(c => {
-      const t = SOURCE_TIERS[c.tierIndex];
-      const stars = '★'.repeat(c.stars) + '☆'.repeat(5 - c.stars);
-      const startTier = TIERS[Math.round(MODULES.reduce((n, m) => n + tierIndex(c.xp[m]), 0) / MODULES.length)];
-      const left = scoutQuota(c.tierIndex) - usedBy(c.tierIndex);
-      const premium = c.signCost - t.recruitCost;
-      const reason = c.signed ? '' : left <= 0 ? '名额已满' : space <= 0 ? '教室坐满' : state.money < c.signCost ? `还差 ¥${(c.signCost - state.money).toLocaleString('zh-CN')}` : state.reputation < c.signRep ? `关系点还差 ${c.signRep - state.reputation}` : '';
-      const can = !c.signed && !reason;
+    const sel = state.ui.recruitSel || (state.ui.recruitSel = {});
+    const rows = SOURCE_TIERS.map((t, i) => {
+      if (!scoutUnlocked(i)) return '';
+      const quota = scoutQuota(i);
+      const q = quota === Infinity ? '∞' : quota;
+      const n = sel[i] || 0;
       return `
-        <div class="cand-row${c.signed ? ' signed' : ''}">
-          <div class="cand-main">
-            <div class="cand-name">${esc(c.name)} <span class="cand-tier">${t.name}</span> <span class="cand-stars" title="球探评级">${stars}</span></div>
-            <div class="scout-sub">起点 ${startTier} · 签约费 ¥${c.signCost.toLocaleString('zh-CN')}${c.tierIndex === 0 ? '（县级免溢价）' : premium ? `（含溢价 ¥${premium.toLocaleString('zh-CN')}）` : ''}${c.signRep ? ` · 关系点 ${c.signRep}` : ''}</div>
-            <div class="cand-talents">${renderTalents(c)}</div>
+        <div class="recruit-row">
+          <div class="recruit-main">
+            <div class="scout-name">${t.name}级</div>
+            <div class="scout-sub">名额 ${n} / ${q} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}</div>
           </div>
-          <div class="cand-action">
-            ${c.signed ? '<span class="fac-max">已签约</span>' : `<button class="btn-train" data-sign-cand="${c.id}" type="button" ${can ? '' : 'disabled'}>签约</button>`}
-            ${reason && !c.signed ? `<div class="fac-maint bad">${reason}</div>` : ''}
+          <div class="recruit-btns">
+            <button class="btn-ghost btn-coach" data-recdec="${i}" data-delta="-1" type="button">−</button>
+            <button class="btn-ghost btn-coach" data-recdec="${i}" data-delta="1" type="button">＋</button>
           </div>
         </div>`;
     }).join('');
+    const total = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) : 0), 0);
+    const money = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) * t.recruitCost : 0), 0);
+    const rep = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) * t.recruitRep : 0), 0);
+    const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
     return `
       <div class="card recruit-panel">
         <div class="card-head">
           <span class="card-title">招生季 · 第 ${Math.ceil(state.week / SEASON_WEEKS)} 年 7 月</span>
-          <span class="card-note">候选 ${pool.length} · 已签 ${signed} / 名额 ${totalQuota} · 空位 ${space}</span>
+          <span class="card-note">教室空位 ${space}</span>
         </div>
-        <div class="cand-list">${rows || '<div class="roster-empty">今年没有候选学生，可以直接结束招生。</div>'}</div>
+        <div class="recruit-list">${rows}</div>
         <div class="recruit-foot">
-          <span>县级免溢价；市/省/全国按星级收溢价，签约消耗该档 1 个名额。</span>
+          <span>已选 ${total} 人 · ¥${money}${rep ? ` · 关系点 ${rep}` : ''}${total > space ? ` · <b class="short">空位还差 ${total - space}</b>` : ''}${state.money < money ? ` · <b class="short">经费还差 ¥${(money - state.money).toLocaleString('zh-CN')}</b>` : ''}${state.reputation < rep ? ` · <b class="short">关系点还差 ${rep - state.reputation}</b>` : ''}</span>
           <span class="recruit-actions">
-            <button class="btn-ghost" data-recauto="1" type="button">自动签满</button>
+            <button class="btn-ghost" data-recauto="1" type="button">自动招满</button>
             <button class="btn-ghost" data-recskip="1" type="button">今年不招</button>
-            <button class="btn-primary" data-recend="1" type="button">结束招生</button>
+            <button class="btn-primary" data-recconfirm="1" type="button" ${total > space || state.money < money || state.reputation < rep ? 'disabled' : ''}>确认招生</button>
           </span>
         </div>
-        <div class="fac-note">学生入学后占用教室容量；结束招生后才能进入 8 月。</div>
+        <div class="fac-note">名额按招生额度计算；总人数不能超过教室容量。完成招生后才能进入 8 月。</div>
       </div>`;
   }
 
@@ -1451,7 +1430,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-sign-cand],[data-recend],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-restart]')
       : null;
 
     if (el) {
@@ -1496,8 +1475,6 @@
       }
       if (el.dataset.method) { investMethod(el.dataset.method); return; }
       if (el.dataset.scout !== undefined) { upgradeScout(Number(el.dataset.scout)); return; }
-      if (el.dataset.signCand) { signRecruit(el.dataset.signCand); return; }
-      if (el.dataset.recend) { finishRecruit(); return; }
       if (el.dataset.recauto) { autoRecruit(); return; }
       if (el.dataset.recskip) { skipRecruit(); return; }
       if (el.dataset.recconfirm) {

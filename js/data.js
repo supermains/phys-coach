@@ -80,12 +80,6 @@ const TRAIN_PROGRAM = { cost: 40000, turns: 4, maxPerTurn: 2 };
 // 外培资质：用关系点在行政楼一次性解锁
 const CAMP_UNLOCK_REP = 35;
 
-// 招生签约：候选池与星级溢价（县级免溢价）
-const RECRUIT_POOL_CAP = 12;
-const RECRUIT_PREMIUM = [0, 0, 200, 600, 1200, 2000];   // 按星级 1~5；仅市/省/全国
-const SCOUT_STAR_NOISE = 0.35;
-const SCOUT_EARLY_STAR_BONUS = 1;                      // 早熟生球探报告高看一档
-
 // 竞赛机构：外培倍率（按标称难度）、教练成长/培训费、赠送教练、年费
 const CONTRACT_GRACE_WEEKS = 6;     // 续费宽限 6 回合（约 3 个月）
 const CONTRACT_SWITCH_CD = 4;       // 换约冷却

@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（39 个 Node 测试，必须全过）
+# 规则测试（38 个 Node 测试，必须全过）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -29,7 +29,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 39 个 Node 测试 + 5 个浏览器测试 |
+| `tests/` | 38 个 Node 测试 + 5 个浏览器测试 |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 | `preview.png` | 最近一次界面截图 |
 
@@ -84,7 +84,6 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | 尖子组体力 | 1~2 人组 5/4 点（空组 3 点） |
 | 重点培养 | ¥40,000 / 4 回合，该科上限临时视为 S |
 | 外培解锁 | 35 关系点（一次性） |
-| 招生溢价 | 星级 2/3/4/5 = ¥200/600/1200/2000（县级免） |
 | 机构年费 | ¥2,000 / ¥6,000 / ¥15,000 / ¥35,000 |
 | 集训队名额 | 全国决赛前 10% = 50 人 |
 | 关系点/名声奖励 | ×1.5 |

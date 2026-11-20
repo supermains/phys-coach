@@ -616,148 +616,6 @@
     };
   }
 
-  /** 球探星级：上限/能力/起点决定基础，早熟生额外 +1 星，带少量噪声 */
-  function scoutStars(stu) {
-    const rank = { B: 1, A: 2, S: 3 };
-    const ceilRank = Math.max(...MODULES.map(m => rank[stu.ceil[m]] || 0));
-    const aptAvg = MODULES.reduce((n, m) => n + (stu.apt[m] || 1), 0) / MODULES.length;
-    const startAvg = MODULES.reduce((n, m) => n + tierIndex(stu.xp[m]), 0) / MODULES.length;
-    const ceilScore = Math.max(0, Math.min(1, (ceilRank - 1) / 2));
-    const aptScore = Math.max(0, Math.min(1, (aptAvg - 0.5) / 1.0));
-    const startScore = Math.max(0, Math.min(1, startAvg / 4));
-    let raw = 1 + 4 * (0.40 * ceilScore + 0.35 * aptScore + 0.25 * startScore);
-    raw += rnd(-SCOUT_STAR_NOISE, SCOUT_STAR_NOISE);
-    let stars = Math.round(raw);
-    if (stu.curve === 'early') stars += SCOUT_EARLY_STAR_BONUS;
-    return Math.max(1, Math.min(5, stars));
-  }
-
-  function recruitSignCost(tierIdx, stars) {
-    const base = SOURCE_TIERS[tierIdx].recruitCost;
-    const premium = tierIdx > 0 ? (RECRUIT_PREMIUM[stars] || 0) : 0;
-    return base + premium;
-  }
-
-  function recruitQuotaUsed(i) {
-    return (state.recruitPool || []).filter(c => c.signed && c.tierIndex === i).length;
-  }
-
-  function smallestRecruitGroup() {
-    let best = null;
-    state.groups.forEach(g => {
-      const space = state.capacity - state.students.filter(s => s.groupId === g.id).length;
-      if (space <= 0) return;
-      if (!best || space > best.space) best = { id: g.id, space };
-    });
-    return best ? best.id : null;
-  }
-
-  function recruitName(used) {
-    for (let i = 0; i < 500; i++) {
-      const n = SURNAMES[Math.floor(Math.random() * SURNAMES.length)] +
-                GIVEN[Math.floor(Math.random() * GIVEN.length)];
-      if (!used.has(n)) { used.add(n); return n; }
-    }
-    const fallback = '候选' + (used.size + 1);
-    used.add(fallback);
-    return fallback;
-  }
-
-  /** 生成当季候选池：按已解锁档位的名额加权，池子上限 12 */
-  function generateRecruitPool() {
-    state.recruitPool = [];
-    const tiers = SOURCE_TIERS.map((t, i) => ({ t, i, q: scoutQuota(i) }))
-      .filter(x => x.q > 0 && scoutUnlocked(x.i));
-    if (!tiers.length) return;
-    const totalQ = tiers.reduce((n, x) => n + x.q, 0);
-    const size = Math.min(RECRUIT_POOL_CAP, totalQ + 2);
-    const picks = tiers.map(x => x.i);   // 每个有额度的档位至少 1 人
-    while (picks.length < size) {
-      let r = Math.random() * totalQ;
-      let pick = tiers[tiers.length - 1].i;
-      for (const x of tiers) { r -= x.q; if (r <= 0) { pick = x.i; break; } }
-      picks.push(pick);
-    }
-    const chosen = picks.slice(0, size);
-    const usedNames = new Set(state.students.map(s => s.name));
-    const pool = chosen.map(ti => {
-      const t = SOURCE_TIERS[ti];
-      const id = 'r' + (state.nextSid || 1);
-      state.nextSid = (state.nextSid || 1) + 1;
-      const stu = newStudent(id, recruitName(usedNames), startXPForTier(t), 10 + Math.floor(Math.random() * 20), false, t);
-      stu.joinWeek = state.week;
-      stu.groupId = null;
-      stu.sourceName = t.name;
-      stu.tierIndex = ti;
-      stu.signed = false;
-      return stu;
-    });
-    // 每年保底：池子里至少一名 A 上限 + 高能力
-    const hasStrength = c => MODULES.some(m => c.ceil[m] === 'S' || c.apt[m] >= 1.25);
-    if (pool.length && !pool.some(hasStrength)) {
-      const c = pool[Math.floor(Math.random() * pool.length)];
-      const m = MODULES[Math.floor(Math.random() * MODULES.length)];
-      if (c.ceil[m] !== 'S') c.ceil[m] = 'A';
-      c.apt[m] = Math.max(c.apt[m], 1.25);
-    }
-    pool.forEach(c => {
-      c.stars = scoutStars(c);
-      c.signCost = recruitSignCost(c.tierIndex, c.stars);
-      c.signRep = SOURCE_TIERS[c.tierIndex].recruitRep;
-    });
-    state.recruitPool = pool;
-    pushLog(`<b>招生季</b>：${pool.length} 名候选（${tiers.map(x => x.t.name).join('/')}），名额 ${totalQ} 人。`);
-    save();
-  }
-
-  /** 签约一名候选；silent 用于自动签满 */
-  function signRecruit(id, silent) {
-    const c = (state.recruitPool || []).find(x => x.id === id);
-    if (!c || c.signed) return false;
-    const t = SOURCE_TIERS[c.tierIndex];
-    if (recruitQuotaUsed(c.tierIndex) >= scoutQuota(c.tierIndex)) {
-      if (!silent) setMsg(`${t.name}级名额已用完。`, 'bad');
-      if (!silent) render();
-      return false;
-    }
-    const gid = smallestRecruitGroup();
-    if (!gid) {
-      if (!silent) setMsg('教室坐满，无法签约。', 'bad');
-      if (!silent) render();
-      return false;
-    }
-    if (state.money < c.signCost) {
-      if (!silent) setMsg(`经费不足：签约需要 ¥${c.signCost}。`, 'bad');
-      if (!silent) render();
-      return false;
-    }
-    if (state.reputation < c.signRep) {
-      if (!silent) setMsg(`关系点不足：签约需要 ${c.signRep} 点。`, 'bad');
-      if (!silent) render();
-      return false;
-    }
-    state.money -= c.signCost;
-    state.reputation -= c.signRep;
-    c.signed = true;
-    const stu = Object.assign({}, c);
-    delete stu.stars; delete stu.signCost; delete stu.signRep; delete stu.tierIndex; delete stu.signed;
-    stu.groupId = gid;
-    stu.joinWeek = state.week;
-    state.students.push(stu);
-    pushLog(`<b>签约</b>：${stu.name}（${t.name}，${'★'.repeat(c.stars)}）加入，花费 ¥${c.signCost}${c.signRep ? `、关系点 ${c.signRep}` : ''}。`);
-    if (!silent) { setMsg(`已签约 ${stu.name}。`, 'ok'); save(); render(); }
-    return true;
-  }
-
-  function finishRecruit() {
-    const signed = (state.recruitPool || []).filter(c => c.signed).length;
-    state.recruitPending = false;
-    state.recruitPool = [];
-    pushLog(`<b>招生</b>：今年共签约 ${signed} 人。`);
-    save();
-    render();
-  }
-
   function hasTalent(stu, id) {
     return Array.isArray(stu.talents) && stu.talents.includes(id);
   }
@@ -904,7 +762,6 @@
       money: 2400,
       campUnlocked: !!neutral,
       contract: null,
-      recruitPool: [],
       groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
       coaches: 0,
       source: 0,
@@ -2209,7 +2066,6 @@
     // 每年 7 月上半月：进入招生季（高三已在全国决赛后毕业，这里不再清退）
     if ((state.week - 1) % SEASON_WEEKS === 0 && state.week > 1) {
       state.recruitPending = true;
-      generateRecruitPool();
       pushLog(`<b>招生季</b>：7 月到了，去行政楼完成今年的招生，才能进入 8 月。`);
       save();
     }
@@ -2427,7 +2283,6 @@
       if (typeof obj.source !== 'number') obj.source = 0;
       // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
-      if (!Array.isArray(obj.recruitPool)) obj.recruitPool = [];
       if (!obj.contract || typeof obj.contract !== 'object') {
         obj.contract = null;
       } else {
