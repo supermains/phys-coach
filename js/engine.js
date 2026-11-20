@@ -623,7 +623,8 @@
       students: startStudents,
       log: [
         { w: 1, text: '新学期开始（第 1 年 1 月），本周有 <b>3 点体力</b>可用。' },
-        { w: 1, text: '入学两个回合后开始模拟考（每届第 1~4 次为预赛难度）；达标线随生源提高（当前 ' + MOCK_LINES[0] + '）。' }
+        { w: 1, text: '入学两个回合后开始模拟考（每届第 1~4 次为预赛难度）；达标线随生源提高（当前 ' + MOCK_LINES[0] + '）。' },
+        { w: 1, text: '教育局生均补贴：前 48 回合每周 ¥40/人（封顶 ¥300），到期自动结束。' }
       ],
       lastExam: null,
       contests: {},
@@ -683,8 +684,15 @@
     return st.students.reduce((sum, s) => sum + studentPoints(s), 0);
   }
 
+  /** 新校生均补贴：前 NEWBIE_SUBSIDY.weeks 回合生效 */
+  function newbieSubsidy(st) {
+    const s = st || state;
+    if (!state || state.week > NEWBIE_SUBSIDY.weeks) return 0;
+    return Math.min(NEWBIE_SUBSIDY.cap, NEWBIE_SUBSIDY.perStudent * s.students.length);
+  }
+
   function weeklyIncome(st) {
-    const base = BASE_INCOME + INCOME_PER_POINT * totalPoints(st);
+    const base = BASE_INCOME + INCOME_PER_POINT * totalPoints(st) + newbieSubsidy(st);
     const cut = (state.incomeCut && state.incomeCut.pct) || 0;
     return Math.max(0, Math.round(base * (1 - cut)));
   }
@@ -1789,6 +1797,7 @@
     });
 
     state.week += 1;
+    if (state.week === NEWBIE_SUBSIDY.weeks + 1) pushLog('教育局生均补贴结束，之后按正常学费结算。');
 
     // 退役判定：比赛后第三回合结算（只处理到期批次）
     if (state.retire && state.retire.list.some(x => x.due === state.week)) {

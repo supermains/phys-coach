@@ -119,6 +119,7 @@
       `<span class="pip${i < state.stamina ? ' on' : ''}"></span>`
     ).join('');
     const avg = avgStress();
+    const sub = newbieSubsidy(state);
     const sickN = state.students.filter(s => s.sick).length;
     const highN = state.students.filter(s => !s.sick && s.stress >= STRESS_HIGH).length;
 
@@ -135,7 +136,7 @@
         <div>
           <div class="stat-label">经费</div>
           <div class="stat-value tabnum">¥${state.money.toLocaleString('zh-CN')}</div>
-          <div class="stat-sub">学费 +¥${weeklyIncome(state)} · 支出 ¥${weeklyCost()} · 关系点 ${state.reputation}</div>
+          <div class="stat-sub">学费 +¥${weeklyIncome(state)}${sub ? `（含补贴 ¥${sub}）` : ''} · 支出 ¥${weeklyCost()} · 关系点 ${state.reputation}</div>
         </div>
       </div>
       <div class="card stat">
@@ -644,6 +645,7 @@
               <strong>宿舍</strong>：每周结算时全队自动恢复压力。<br>
               <strong>教室容量</strong>：初始每组 6 人，扩建 +2 人（上限 12），费用随学生人数上涨。<br>
               <strong>关系点</strong>：模拟考超达标线、正式比赛获奖都会获得；Lv2/Lv3 升级需要关系点，Lv3 设施每 4 回合还要消耗 1 点维护关系点。<br>
+              <strong>新校生均补贴</strong>：前 48 回合（2 学年）每周按 40×学生数发放补贴，封顶 ¥300，计入学费收入；不影响学习收益与学生属性。<br>
           教练按等级每周领薪水（¥120/240/400），Lv3 教练每 4 回合消耗 1 点关系点；题库/教室/宿舍按等级收维护费，未建设时免费。
         </div>
       </div>`;
@@ -988,6 +990,8 @@
       : `下次模拟考：${nwInfo.label} ${nwInfo.halfName}（还有 ${nextMock - state.week} 回合）`;
     const mLine = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
     const mockHint = `${mockWhen} · 达标 ${mLine} · 优秀 ${mLine + 60} · 当前预估 <b class="${estimate >= mLine ? 'est-ok' : 'est-bad'}">${estimate}</b>`;
+    const subLeft = Math.max(0, NEWBIE_SUBSIDY.weeks - state.week + 1);
+    const subLine = subLeft > 0 ? `<br>教育局补贴期：剩 ${subLeft} 回合 · 本周 +¥${newbieSubsidy(state)}` : '';
     return `
       <div class="card week-card">
         <div class="week-line">
@@ -997,7 +1001,7 @@
         <button class="btn-advance" type="button" data-advance="1">推进到下一周</button>
         <div class="week-note">
           ${left > 0 ? `推进后剩余 ${left} 点体力将作废。` : '本周体力已用尽。'}<br>
-          ${mockHint}
+          ${mockHint}${subLine}
           ${critical.length ? `<br><b style="color:#b42318">${critical.map(s => esc(s.name)).join('、')} 压力已超 100，本周结算会病倒。</b>` : ''}
         </div>
       </div>

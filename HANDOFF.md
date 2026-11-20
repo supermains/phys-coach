@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（34 个 Node 测试，必须全过）
+# 规则测试（35 个 Node 测试，必须全过）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -29,7 +29,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 34 个 Node 测试 + 5 个浏览器测试 |
+| `tests/` | 35 个 Node 测试 + 5 个浏览器测试 |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 | `preview.png` | 最近一次界面截图 |
 
@@ -80,6 +80,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | 生源档位上限 | 不设上限（只受经费/关系点/名声限制） |
 | 比赛奖金 | ×1.25 |
 | 等级 XP 线 | D 0 / C 240 / B 600 / A 1200 / S 2000 |
+| 新校补贴 | 前 48 回合 min(300, 40×人数)/周 |
 | 集训队名额 | 全国决赛前 10% = 50 人 |
 | 关系点/名声奖励 | ×1.5 |
 | 每组容量 | 8（上限 12） |
@@ -97,7 +98,7 @@ e5d046a 方案B：全局学习×1.5、升级费用×0.7……
 ```
 
 - 早培制度**已彻底移除**（不要再加回来，除非用户明确要求）。
-- 正常 3 组策略（`tools/sim.mjs` 20 次平均）：10 年省一 ~75、省队 ~14、集训队 ~1.6（≈50:9.2:1.1），首次省队 5.1 年；初始配置省一 ~9、省队 0.6、集训队 0.1，且**全 S 学生 0 人**。
+- 正常 3 组策略（`tools/sim.mjs` 50 次平均）：10 年省一 ~81、省队 ~18、集训队 ~1.5，首次省一 2.5 年、首次省队 4.4 年；初始配置省一 ~9、省队 0.6、集训队 0.1，且**全 S 学生 0 人**。
 - 成长节奏：学生生涯约 57 回合 ≈ 2.4 年，1~2 年练满是设计结果，不再是待办。
 
 ## 6. 已知问题 / 待办

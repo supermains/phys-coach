@@ -41,7 +41,7 @@ const points = st => st.students.reduce((n,s)=>n+MODS.reduce((k,m)=>{
   check(st.coaches === 1, '教练计数不对');
 
   const before = st.money;
-  const income = G.constants.BASE_INCOME + G.constants.INCOME_PER_POINT * points(st);
+  const income = G.constants.BASE_INCOME + G.constants.INCOME_PER_POINT * points(st) + G.constants.newbieSubsidy(st);
   G.advance();
   const salary = G.constants.ASSIST_SALARIES[G.getState().groups.length - 1];
   check(G.getState().money === before + income - (100 * st.students.length + salary), '周结算没有扣助理薪资：' + G.getState().money);

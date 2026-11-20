@@ -48,6 +48,8 @@ const ASSIST_BONUS = ASSIST_COSTS[1];
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
 const ASSIST_SALARY = ASSIST_SALARIES[1];
 const WEEKLY_COST_PER_STUDENT = 100;   // 每周每个学生的固定成本
+// 新校生均补贴：前 2 学年每周 min(cap, perStudent × 学生数)，计入学费
+const NEWBIE_SUBSIDY = { perStudent: 40, cap: 300, weeks: 48 };
 const BASE_INCOME = 60;
 const INCOME_PER_POINT = 14;   // 初始 XP 上调后，单价下调以维持开局资金压力
 
