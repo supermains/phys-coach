@@ -588,3 +588,8 @@
   .train-who { grid-column: 1 / -1; }
   .train-row .gsel { width: auto; }
 }
+
+/* 经费不足提示 */
+.short, .train-short { color: #b42318; font-size: 11px; font-weight: 600; }
+.train-action { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.train-action .train-short { font-size: 10.5px; }

@@ -196,6 +196,7 @@ node tests/browser/exam.mjs
   **只看等级，不看 XP 进度。**
 - **支出（每周）** = `100 × 学生数 + 200 × 助理教练数 + 设施维护费`
 - **新校生均补贴**：前 48 回合（2 学年）每周 `min(300, 40 × 学生数)`，计入学费收入；第 49 回合自动结束，不影响学习收益与学生属性。
+- **经费不足**：周结算时若「现有经费 + 收入 < 支出」，日志与提示会写出缺口并把经费归零；行政楼各购买按钮旁会显示「还差 ¥X / 关系点 Y」。
 - 参考：5 人全 D → 学费 410 / 支出 500，**净亏 90**；练到 C 后转正（学费 +70 每升一级每人）。
 
 ## 11.2 拖尾分布与学习方法论
@@ -321,9 +322,9 @@ node tests/browser/exam.mjs
 
 ## 15. 测试
 
-Node（36 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
+Node（37 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
 
-`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）。
+`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）。
 
 教练：`20-facility` 覆盖招募/培训/解雇与按组加成。
 

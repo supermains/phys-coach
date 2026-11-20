@@ -1790,8 +1790,14 @@
     const income = weeklyIncome(state);
 
     const cost = weeklyCost();
-    state.money = Math.max(0, state.money + income - cost);
-    pushLog(`结算：学费 <span class="up">+¥${income}</span>，支出 <span class="down">-¥${cost}</span>${state.groups.length > 1 ? `（含 ${state.groups.length - 1} 名助理教练薪资）` : ''}`);
+    const net = state.money + income - cost;
+    const shortfall = net < 0 ? -net : 0;
+    state.money = Math.max(0, net);
+    if (shortfall > 0) {
+      pushLog(`<span class="warn">经费不足</span>：本周学费 <span class="up">+¥${income}</span>、支出 <span class="down">-¥${cost}</span>，缺口 <b>¥${shortfall}</b>，经费归零。`);
+    } else {
+      pushLog(`结算：学费 <span class="up">+¥${income}</span>，支出 <span class="down">-¥${cost}</span>${state.groups.length > 1 ? `（含 ${state.groups.length - 1} 名助理教练薪资）` : ''}`);
+    }
 
     // 每 4 周一次模拟考（在本周结束时按当前水平出分）
     if (state.week % MOCK_INTERVAL === 0) {
@@ -1940,7 +1946,7 @@
       autoRecruit();
     }
 
-    setMsg('', '');
+    setMsg(shortfall > 0 ? `经费不足：本周缺口 ¥${shortfall}，经费已归零。` : '', shortfall > 0 ? 'bad' : '');
     save();
     render();
   }

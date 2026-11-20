@@ -2,6 +2,16 @@
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
+  /** 差额提示：还差多少钱 / 关系点 */
+  function shortfallText(cost, rep) {
+    const dm = Math.max(0, Math.round((cost || 0) - state.money));
+    const dr = Math.max(0, Math.round((rep || 0) - state.reputation));
+    const parts = [];
+    if (dm > 0) parts.push(`¥${dm.toLocaleString('zh-CN')}`);
+    if (dr > 0) parts.push(`${dr} 关系点`);
+    return parts.length ? `还差 ${parts.join('、')}` : '';
+  }
+
   function avgStress() {
     return Math.round(state.students.reduce((sum, s) => sum + s.stress, 0) / state.students.length);
   }
@@ -26,7 +36,7 @@
     const luxury = state.groups.length >= 3;
     const recruit = canRecruit
       ? `<button class="btn-recruit" type="button" data-recruit="1" ${state.money < nextCost ? 'disabled' : ''}>
-           ＋ 招募助理教练 <b>¥${nextCost}</b><small>周薪 ¥${nextSalary} · 多开一个组${luxury ? '（奢侈）' : ''}</small>
+           ＋ 招募助理教练 <b>¥${nextCost}</b><small>周薪 ¥${nextSalary} · 多开一个组${luxury ? '（奢侈）' : ''}${state.money < nextCost ? ` · <b class="short">还差 ¥${(nextCost - state.money).toLocaleString('zh-CN')}</b>` : ''}</small>
          </button>`
       : '<span class="recruit-max">已满员（最多 ' + MAX_GROUPS + ' 组）</span>';
 
@@ -322,6 +332,7 @@
             ${unlocked
               ? `<button class="btn-primary" data-scout="${i}" type="button" ${canBuy ? '' : 'disabled'}>提升额度 · ¥${t.stepCost}${t.stepRep ? ` · 关系点 ${t.stepRep}` : ''}</button>`
               : '<span class="fac-max">未解锁</span>'}
+            ${unlocked && !canBuy ? `<div class="fac-maint bad">${t.fameReq && state.fame < t.fameReq ? `名声还差 ${t.fameReq - state.fame}` : shortfallText(t.stepCost, t.stepRep)}</div>` : ''}
             ${unlocked ? `<div class="fac-maint">可用关系点抵扣，最多 ${maxRepOffset} 点（¥${maxRepOffset * REP_TO_MONEY}）${maxMoneyOffset ? ` · 反之可用 ¥${maxMoneyOffset * MONEY_TO_REP} 抵 ${maxMoneyOffset} 点` : ''}</div>` : ''}
             <div class="fac-maint">第 4 档起可提高下一级额度</div>
           </div>
@@ -370,7 +381,7 @@
         </div>
         <div class="recruit-list">${rows}</div>
         <div class="recruit-foot">
-          <span>已选 ${total} 人 · ¥${money}${rep ? ` · 关系点 ${rep}` : ''}</span>
+          <span>已选 ${total} 人 · ¥${money}${rep ? ` · 关系点 ${rep}` : ''}${total > space ? ` · <b class="short">空位还差 ${total - space}</b>` : ''}${state.money < money ? ` · <b class="short">经费还差 ¥${(money - state.money).toLocaleString('zh-CN')}</b>` : ''}${state.reputation < rep ? ` · <b class="short">关系点还差 ${rep - state.reputation}</b>` : ''}</span>
           <span class="recruit-actions">
             <button class="btn-ghost" data-recauto="1" type="button">自动招满</button>
             <button class="btn-ghost" data-recskip="1" type="button">今年不招</button>
@@ -406,6 +417,7 @@
           </div>
           <div class="method-action">
             <button class="btn-primary" data-method="${kind}" type="button" ${maxInvest ? '' : 'disabled'}>投入</button>
+            ${left > 0 && !maxInvest ? '<div class="fac-maint bad">关系点不足</div>' : ''}
           </div>
         </div>`;
     };
@@ -462,7 +474,7 @@
               ${state.groups.map(g => `<option value="${g.id}"${g.id === c.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}
             </select>
             ${next && !c.training
-              ? `<button class="btn-ghost btn-coach" data-train-coach="${c.id}" type="button" ${state.money >= next.money && state.reputation >= next.rep ? '' : 'disabled'}>培训 Lv.${c.level + 1} · ¥${next.money} · 关系点 ${next.rep}</button>`
+              ? `<button class="btn-ghost btn-coach" data-train-coach="${c.id}" type="button" ${state.money >= next.money && state.reputation >= next.rep ? '' : 'disabled'}>培训 Lv.${c.level + 1} · ¥${next.money} · 关系点 ${next.rep}</button>${state.money < next.money || state.reputation < next.rep ? `<span class="short">${shortfallText(next.money, next.rep)}</span>` : ''}`
               : ''}
             <button class="btn-ghost btn-coach bad" data-fire-coach="${c.id}" type="button">解雇</button>
           </div>
@@ -478,6 +490,7 @@
         <div class="coach-list">
           ${rows || '<div class="roster-empty">还没有外校教练。招募后可以分配到组，只提升该组学生。</div>'}
           <button class="btn-primary" data-hire-coach="1" type="button" ${full || state.money < COACH_HIRE_COST ? 'disabled' : ''}>招募外校教练 · ¥${COACH_HIRE_COST}</button>
+          ${!full && state.money < COACH_HIRE_COST ? `<div class="fac-maint bad">还差 ¥${(COACH_HIRE_COST - state.money).toLocaleString('zh-CN')}</div>` : ''}
           ${full ? '<div class="fac-note">每个分组最多配 1 名教练；先开组或解雇现有的。</div>' : ''}
         </div>
       </div>`;
@@ -579,7 +592,7 @@
         const label = done ? `${m}（已培养）` : m;
         return `<option value="${m}"${disabledOpt ? ' disabled' : ''}${m === selected ? ' selected' : ''}>${label}</option>`;
       }).join('');
-      const canStart = !training && hasAvail;
+      const canStart = !training && hasAvail && state.money >= TRAIN_PROGRAM.cost;
       const btnText = training ? `培养中 · 剩 ${s.train.left} 回合` : (hasAvail ? `培养 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}` : '已培养');
       return `
         <div class="train-row">
@@ -588,7 +601,10 @@
             <small>${gradeLabel(s)} · ${esc((state.groups.find(g => g.id === s.groupId) || {}).name || '—')}${training ? ` · 培养中（剩 ${s.train.left} 回合）` : ''}</small>
           </span>
           <select class="gsel" data-train-mod="${s.id}" ${training || !hasAvail ? 'disabled' : ''}>${mods}</select>
-          <button class="btn-train" type="button" data-train-go="${s.id}" ${canStart ? '' : 'disabled'}>${btnText}</button>
+          <span class="train-action">
+            <button class="btn-train" type="button" data-train-go="${s.id}" ${canStart ? '' : 'disabled'} title="${hasAvail && state.money < TRAIN_PROGRAM.cost ? `还差 ¥${(TRAIN_PROGRAM.cost - state.money).toLocaleString('zh-CN')}` : ''}">${btnText}</button>
+            ${hasAvail && !training && state.money < TRAIN_PROGRAM.cost ? `<span class="train-short">还差 ¥${(TRAIN_PROGRAM.cost - state.money).toLocaleString('zh-CN')}</span>` : ''}
+          </span>
         </div>`;
     }).join('');
     return `
@@ -624,6 +640,7 @@
             ${next
               ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost}${repCost ? ` · 关系点 ${repCost}` : ''}</button>`
               : '<span class="fac-max">已满级</span>'}
+            ${next && !canBuy ? `<div class="fac-maint bad">${shortfallText(next.cost, repCost)}</div>` : ''}
             <div class="fac-now">当前：${f.effect(cur)}</div>
             <div class="fac-maint">维护 ${maint ? '¥' + maint + '/周' : '无'}${lv >= 3 ? ' · 关系点 1 / 4 回合' : ''}</div>
             ${lv >= 3 ? (state.degraded && state.degraded[key] ? '<div class="fac-maint bad">关系点不足 · 效果降档中</div>' : '') : ''}
@@ -650,7 +667,7 @@
           <div class="fac-action">
             ${full
               ? '<span class="fac-max">已到上限</span>'
-              : `<button class="btn-primary" data-classroom="1" type="button" ${state.money >= cost && state.reputation >= repCost ? '' : 'disabled'}>申请更大的教室 · ¥${cost} · 关系点 ${repCost}</button>`}
+              : `<button class="btn-primary" data-classroom="1" type="button" ${state.money >= cost && state.reputation >= repCost ? '' : 'disabled'}>申请更大的教室 · ¥${cost} · 关系点 ${repCost}</button>${state.money < cost || state.reputation < repCost ? `<div class="fac-maint bad">${shortfallText(cost, repCost)}</div>` : ''}`}
             <div class="fac-now">当前：每组 ${state.capacity} 人（${state.groups.length} 个组）</div>
             <div class="fac-maint">搬迁费 = ¥${CLASSROOM_COST_PER_HEAD} × ${state.students.length} 人 = ¥${cost}</div>
           </div>
