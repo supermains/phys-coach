@@ -9,7 +9,7 @@ const SOURCE_TIERS = [
     xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
   { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 5600,  stepRep: 21,
     xp: [150, 300], apt: [1.00, 1.40], ceil: [['B', 0.00], ['A', 0.40], ['S', 0.60]], curves: { early: 0.30, normal: 0.50, late: 0.20 } },
-  { name: '全国', recruitCost: 3000, recruitRep: 5, fameReq: 120, upgradeCost: 300000, upgradeRep: 700,
+  { name: '全国', recruitCost: 3000, recruitRep: 5, fameReq: 120, startStep: 0, stepCost: 25000, stepRep: 60,
     xp: [250, 420], apt: [1.15, 1.50], ceil: [['B', 0.00], ['A', 0.10], ['S', 0.90]], curves: { early: 0.40, normal: 0.50, late: 0.10 } }
 ];
 
