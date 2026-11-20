@@ -567,23 +567,28 @@
       const tb = b.train && b.train.left > 0 ? 1 : 0;
       return tb - ta;
     });
-    const busy = state.students.filter(s => s.train && s.train.left > 0).length;
     const rows = list.map(s => {
+      const doneMap = s.trainCount || {};
+      const training = !!(s.train && s.train.left > 0);
+      const avail = MODULES.filter(m => !(doneMap[m] > 0));
+      const hasAvail = avail.length > 0;
+      const selected = training ? s.train.mod : (hasAvail ? avail[0] : MODULES[0]);
       const mods = MODULES.map(m => {
-        const done = (s.trainCount && s.trainCount[m]) || 0;
-        const active = s.train && s.train.left > 0 && s.train.mod === m;
-        const label = active ? `${m}（培养中 ${s.train.left}）` : done ? `${m}（已培养）` : m;
-        return `<option value="${m}"${active || done ? '' : ''}>${label}</option>`;
+        const done = (doneMap[m] || 0) > 0;
+        const disabledOpt = done || (training && m !== selected);
+        const label = done ? `${m}（已培养）` : m;
+        return `<option value="${m}"${disabledOpt ? ' disabled' : ''}${m === selected ? ' selected' : ''}>${label}</option>`;
       }).join('');
-      const disabled = (s.train && s.train.left > 0) || !state.students.length;
+      const canStart = !training && hasAvail;
+      const btnText = training ? `培养中 · 剩 ${s.train.left} 回合` : (hasAvail ? `培养 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}` : '已培养');
       return `
         <div class="train-row">
           <span class="train-who">
             <b>${esc(s.name)}</b>
-            <small>${gradeLabel(s)} · ${esc((state.groups.find(g => g.id === s.groupId) || {}).name || '—')}${s.train && s.train.left > 0 ? ` · 培养中（剩 ${s.train.left} 回合）` : ''}</small>
+            <small>${gradeLabel(s)} · ${esc((state.groups.find(g => g.id === s.groupId) || {}).name || '—')}${training ? ` · 培养中（剩 ${s.train.left} 回合）` : ''}</small>
           </span>
-          <select class="gsel" data-train-mod="${s.id}">${mods}</select>
-          <button class="btn-ghost btn-coach" type="button" data-train-go="${s.id}" ${disabled ? 'disabled' : ''}>培养 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}</button>
+          <select class="gsel" data-train-mod="${s.id}" ${training || !hasAvail ? 'disabled' : ''}>${mods}</select>
+          <button class="btn-train" type="button" data-train-go="${s.id}" ${canStart ? '' : 'disabled'}>${btnText}</button>
         </div>`;
     }).join('');
     return `
@@ -593,7 +598,7 @@
           <span class="card-note">${TRAIN_PROGRAM.turns} 回合 · 每人每科 1 次 · 同时最多 ${TRAIN_PROGRAM.maxPerTurn * 2} 人</span>
         </div>
         <div class="train-list">${rows || '<div class="roster-empty">还没有学生。</div>'}</div>
-        <div class="fac-note">指定学生的指定科目，<b>${TRAIN_PROGRAM.turns} 回合内该科潜力上限视为 S</b>（触顶惩罚临时取消），花 ¥${TRAIN_PROGRAM.cost}。不影响其他学生与学习收益。</div>
+        <div class="fac-note">指定学生的指定科目，<b>${TRAIN_PROGRAM.turns} 回合内该科潜力上限视为 S</b>（触顶惩罚临时取消），花 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}。不影响其他学生与学习收益。</div>
       </div>`;
   }
 
