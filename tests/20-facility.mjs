@@ -11,6 +11,7 @@ sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
 const C = G.constants;
 const MODS = G.constants.MODULES;
+const TIER_XP = G.constants.TIER_XP;
 const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
 
@@ -91,7 +92,7 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
       }
       st.students.forEach(s => { s.stress = 0; s.talents = []; s.ceil = Object.fromEntries(MODS.map(m => [m, 'S'])); });
       st.students[0].ceil['力学'] = 'C';
-      st.students[0].xp['力学'] = 200;
+      st.students[0].xp['力学'] = TIER_XP[1];
       const b = st.students[0].xp['力学'];
       G.act('self', '力学', 's1');
       arr.push(G.getState().students[0].xp['力学'] - b);

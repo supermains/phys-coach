@@ -10,6 +10,7 @@ const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)
 sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
 const MODS = G.constants.MODULES;
+const TIER_XP = G.constants.TIER_XP;
 const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
 
@@ -46,9 +47,10 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
     }
     return avg(arr);
   };
+  const C_LINE = TIER_XP[1];
   const below = gain('C', 0);      // 未触顶
-  const atCap = gain('C', 150);    // 已过 C 线
-  const noCap = gain('S', 150);    // 没上限
+  const atCap = gain('C', C_LINE); // 已到 C 线
+  const noCap = gain('S', C_LINE); // 没上限
   check(atCap < below * 0.75, `触顶后收益没有下降：${below.toFixed(1)} vs ${atCap.toFixed(1)}`);
   check(atCap < noCap * 0.6, `触顶与不触顶差距不够：${noCap.toFixed(1)} vs ${atCap.toFixed(1)}`);
 }

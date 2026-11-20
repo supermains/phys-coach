@@ -19,7 +19,7 @@ const SAVE_VERSION = 7;
 
 const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];
 const TIERS = ['D', 'C', 'B', 'A', 'S'];
-const TIER_XP = [0, 120, 300, 540, 840];
+const TIER_XP = [0, 240, 600, 1200, 2000];
 const MAX_XP = TIER_XP[TIER_XP.length - 1];
 
 const GROUP_CAP_BASE = 8;      // 每组初始最多容纳的学生数
@@ -209,8 +209,8 @@ const CONTEST_REWARD = { 一等: 3600, 二等: 1700, 金牌: 10000, 银牌: 4800
 const CONTEST_FIELDS = {
   // 省/全国赛场：sd 是实际标准差（virtualScores 按此标定，不再乘 0.577）
   // 强赛场标定：满级学生不再必然拿省队/集训队，B→省二、A→省一/银牌、S→省队/金牌
-  prov:   { n: 1000, mean: 58.5, sd: 18, elite: { n: 200, mean: 200, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.025 },
-  nation: { n: 600, mean: 155, sd: 30, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.06 }
+  prov:   { n: 1000, mean: 58.5, sd: 18, elite: { n: 200, mean: 200, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.02 },
+  nation: { n: 600, mean: 136, sd: 30, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.004 }
 };
 
 // 4 个均匀随机数取平均，sd 是 1/√48；乘 4√3 才能得到 sd = 标称值

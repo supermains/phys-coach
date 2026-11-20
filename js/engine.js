@@ -142,6 +142,15 @@
     return Math.max(FIT_FLOOR, Math.min(1, 1 - d * d));
   }
 
+  /** XP → 单题得分比例：按等级锚点线性插值，考试看进度而不是只看等级 */
+  function xpMean(xp) {
+    const v = clampXP(xp);
+    const i = tierIndex(v);
+    if (i >= TIERS.length - 1) return TIER_MEAN[TIERS[i]];
+    const t = (v - TIER_XP[i]) / (TIER_XP[i + 1] - TIER_XP[i]);
+    return TIER_MEAN[TIERS[i]] + (TIER_MEAN[TIERS[i + 1]] - TIER_MEAN[TIERS[i]]) * t;
+  }
+
   // 得分越低压力涨得越多，高分可以减压
 
   // 考试价格冷却：同一档同一模块连续买卷会涨价，每周回落
@@ -802,7 +811,7 @@
 
   /** 单题得分：等级发挥 − 题目难度，再叠波动；不强制 5 的倍数 */
   function scoreQuestion(stu, q) {
-    let mean = TIER_MEAN[tierLabel(stu.xp[q.module])] - DIFF_PENALTY[q.tier];
+    let mean = xpMean(stu.xp[q.module]) - DIFF_PENALTY[q.tier];
     if (stu.stress >= STRESS_HIGH) mean *= 0.92;   // 高压影响临场发挥
     if (hasTalent(stu, 'mental_math') && Math.random() < BLANK_CHANCE) return 0;
     const factor = Math.min(1, Math.max(0, mean + rnd(-TIER_NOISE, TIER_NOISE)));
@@ -834,7 +843,7 @@
 
   function withTags(stu, questions) {
     return questions.map(q => {
-      let factor = TIER_MEAN[tierLabel(stu.xp[q.module])] - DIFF_PENALTY[q.tier];
+      let factor = xpMean(stu.xp[q.module]) - DIFF_PENALTY[q.tier];
       if (stu.stress >= STRESS_HIGH) factor *= 0.92;
       factor = Math.max(0, Math.min(1, factor));
       const exp = Math.round(q.points * factor);
@@ -847,7 +856,7 @@
   function expectedScoreFor(stu, modulePool, diffId) {
     const diff = DIFFS[diffId] || DIFFS.prelim;
     const penalty = diff.tiers.reduce((n, t) => n + DIFF_PENALTY[t], 0) / diff.tiers.length;
-    const vals = modulePool.map(m => TIER_MEAN[tierLabel(stu.xp[m])]);
+    const vals = modulePool.map(m => xpMean(stu.xp[m]));
     const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
     return Math.max(0, Math.min(EXAM_MAX, Math.round((mean - penalty) * EXAM_MAX)));
   }

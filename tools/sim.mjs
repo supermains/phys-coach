@@ -153,6 +153,7 @@ function run(seed) {
   }
 
   const s = st();
+  const allS = s.students.filter(x => MODS.every(m => x.xp[m] >= TIER_XP[TIER_XP.length - 1])).length;
   const tierCount = { S: 0, A: 0, B: 0, C: 0, D: 0 };
   s.students.forEach(x => MODS.forEach(m => { tierCount[C.TIERS[tierOf(x.xp[m])]] += 1; }));
   return {
@@ -160,7 +161,7 @@ function run(seed) {
     省一: acc.省一, 省二: acc.省二, 省队: acc.省队,
     首次省队: acc.firstTeamWeek ? Math.ceil(acc.firstTeamWeek / 24) : null,
     金牌: acc.金牌, 银牌: acc.银牌, 铜牌: acc.铜牌, 集训队: acc.集训队,
-    经费: s.money, 学生: s.students.length, 组: s.groups.length, 名声: s.fame, 退役: s.retired || 0,
+    经费: s.money, 学生: s.students.length, 组: s.groups.length, 全S: allS, 名声: s.fame, 退役: s.retired || 0,
     评级: `S${tierCount.S}/A${tierCount.A}/B${tierCount.B}/C${tierCount.C}/D${tierCount.D}`
   };
 }
@@ -170,11 +171,11 @@ for (let seed = 1; seed <= seedCount; seed++) {
   const r = run(seed);
   rows.push(r);
   if (!quiet) {
-    console.log(`seed ${seed}: 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役}`);
+    console.log(`seed ${seed}: 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 全S ${r.全S} 人 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役}`);
   }
 }
 
-const cols = ['省一', '省二', '省队', '金牌', '银牌', '铜牌', '集训队', '经费', '学生', '组', '名声', '退役'];
+const cols = ['省一', '省二', '省队', '金牌', '银牌', '铜牌', '集训队', '经费', '学生', '组', '全S', '名声', '退役'];
 const summary = {};
 for (const c of cols) summary[c] = avg(rows.map(r => Number(r[c]) || 0));
 const firsts = rows.map(r => r.首次省队).filter(x => x != null);

@@ -47,7 +47,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     G.getState().students[idx].xp = Object.fromEntries(MODS.map(m => [m, v]));
   };
   G.reset();
-  setAll(0, 0); setAll(1, 540); setAll(2, 300);
+  setAll(0, 0); setAll(1, TIER_XP[3]); setAll(2, TIER_XP[2]);
   const before = JSON.parse(JSON.stringify(G.getState()));
   G.act('self', '力学', 's1');
   const after = G.getState();
@@ -61,7 +61,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     const arr = [];
     for (let i = 0; i < 14; i++) {
       G.reset();
-      setAll(0, 0); setAll(1, 540); setAll(2, 300);
+      setAll(0, 0); setAll(1, TIER_XP[3]); setAll(2, TIER_XP[2]);
       G.getState().students.forEach(s => { s.stress = 0; });
       const b = G.getState().students[idx].xp['力学'];
       G.act('self', '力学', 's1');
@@ -108,7 +108,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     }
     return scores;
   };
-  const B = 350;
+  const B = TIER_XP[2];
   const prelim = avg(runScores('prelim', B));
   const semi = avg(runScores('semi', B));
   const final = avg(runScores('final', B));
@@ -130,12 +130,12 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     return avg(arr);
   };
   // 同一张复赛卷：A 级（得分率约 54%）应该比 B 级（约 42%）更接近峰值
-  const aOnSemi = xpFor('semi', 600);
-  const bOnSemi = xpFor('semi', 350);
+  const aOnSemi = xpFor('semi', TIER_XP[3]);
+  const bOnSemi = xpFor('semi', TIER_XP[2]);
   check(aOnSemi > bOnSemi, `匹配度高的收益反而低：A ${aOnSemi.toFixed(1)} vs B ${bOnSemi.toFixed(1)}`);
 
   // 同一个 A 级学生，考预赛（太简单，得分率高）应该低于考复赛
-  const aOnPrelim = xpFor('prelim', 600);
+  const aOnPrelim = xpFor('prelim', TIER_XP[3]);
   check(aOnPrelim < aOnSemi * 0.85, `考太简单仍然高收益：A 预赛 ${aOnPrelim.toFixed(1)} vs A 复赛 ${aOnSemi.toFixed(1)}`);
 
   // 水平远低于卷面（D 考决赛）也该很低
@@ -158,8 +158,8 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     return avg(arr);
   };
   const bad = stressOf('final', 0);     // D 考决赛，几乎 0 分
-  const good = stressOf('prelim', 840); // S 考预赛，接近满分
-  const mid = stressOf('semi', 600);    // A 考复赛，适中
+  const good = stressOf('prelim', TIER_XP[4]); // S 考预赛，接近满分
+  const mid = stressOf('semi', TIER_XP[3]);    // A 考复赛，适中
   check(bad > mid, `考砸的压力没有更高：${bad.toFixed(1)} vs ${mid.toFixed(1)}`);
   check(mid > good, `考好的压力没有更低：${mid.toFixed(1)} vs ${good.toFixed(1)}`);
   check(good < 0, `高分没有减压：${good.toFixed(1)}`);

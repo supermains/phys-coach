@@ -23,6 +23,7 @@ const G = env.sandbox.window.PhysCoach;
 const _resetRaw = G.reset.bind(G);
 G.reset = () => _resetRaw({ neutral: true });
 const MODS = G.constants.MODULES;
+const TIER_XP = G.constants.TIER_XP;
 const setAll = (idx, v) => { G.getState().students[idx].xp = Object.fromEntries(MODS.map(m => [m, v])); };
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -41,7 +42,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     }
     return median(arr);
   };
-  const d = gainAt(0), b = gainAt(350), a = gainAt(540);
+  const d = gainAt(0), b = gainAt(TIER_XP[2]), a = gainAt(TIER_XP[3]);
   check(d >= b && b >= a && d > a, `上课没有随等级下降：D${d} B${b} A${a}`);
   check(d - a >= 2, `上课衰减幅度太小：D ${d} vs A ${a}`);
   check(a >= 12, `上课在 A 级收益过低：${a}`);
@@ -64,9 +65,9 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
     }
     return avg(arr);
   };
-  const matched = campGain('B', 350);
-  const tooHard = campGain('S', 350);
-  const tooEasy = campGain('D', 350);
+  const matched = campGain('B', TIER_XP[2]);
+  const tooHard = campGain('S', TIER_XP[2]);
+  const tooEasy = campGain('D', TIER_XP[2]);
   check(matched > tooHard * 1.15, `难度过高没惩罚：匹配 ${matched.toFixed(0)} vs 过高 ${tooHard.toFixed(0)}`);
   check(matched > tooEasy * 1.3, `难度过低没惩罚：匹配 ${matched.toFixed(0)} vs 过低 ${tooEasy.toFixed(0)}`);
 }
@@ -77,7 +78,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   for (let i = 0; i < 60; i++) {
     G.reset();
     const st = G.getState();
-    setAll(0, 350); st.ui.campDiff = 'B';
+    setAll(0, TIER_XP[2]); st.ui.campDiff = 'B';
     st.students[0].stress = 0;
     st.money = 9000;
     G.act('camp', '力学', 's1');
@@ -92,7 +93,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 /* ---------- 外培：全模块 ---------- */
 {
   G.reset();
-  setAll(0, 350); setAll(1, 350); setAll(2, 350);
+  setAll(0, TIER_XP[2]); setAll(1, TIER_XP[2]); setAll(2, TIER_XP[2]);
   const st = G.getState();
   st.ui.campDiff = 'B';
   st.students.forEach(s => { s.stress = 0; });
