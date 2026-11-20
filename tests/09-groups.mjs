@@ -65,7 +65,7 @@ const points = st => st.students.reduce((n,s)=>n+MODS.reduce((k,m)=>{
   check(after.groups.find(g => g.id === g1.id).stamina === 3, '1 组体力被误扣');
 
   G.advance();
-  check(G.getState().groups.every(g => g.stamina === 3), '周结算没有把各组体力回满');
+  check(G.getState().groups.every(g => g.stamina === G.constants.groupStaminaMax(g)), '周结算没有把各组体力回满');
 }
 
 /* 考试只算本组 */

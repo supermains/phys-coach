@@ -9,13 +9,14 @@
   function renderGroupBar() {
     const tabs = state.groups.map(g => {
       const on = g.id === state.ui.groupId;
-      const pips = Array.from({ length: MAX_STAMINA }, (_, i) =>
-        `<i class="gpip${i < g.stamina ? ' on' : ''}"></i>`).join('');
+      const cap = groupStaminaMax(g);
+      const pips = Array.from({ length: cap }, (_, i) =>
+        `<i class="gpip${i < g.stamina ? ' on' : ''}${i >= MAX_STAMINA ? ' elite' : ''}"></i>`).join('');
       return `
         <button class="gtab${on ? ' sel' : ''}" type="button" data-group="${g.id}" aria-pressed="${on}">
           <span class="gname">${esc(g.name)}${(() => { const c = coachOfGroup(g.id); return c ? `<span class="gcoach">Lv${c.level}</span>` : ""; })()}</span>
           <span class="gpips">${pips}</span>
-          <span class="gcount">${groupMembers(g).length} / ${state.capacity} 人</span>
+          <span class="gcount">${groupMembers(g).length} / ${state.capacity} 人${cap > MAX_STAMINA ? ` · 尖子组 +${cap - MAX_STAMINA} 体力` : ''}</span>
         </button>`;
     }).join('');
 
@@ -115,8 +116,9 @@
   }
 
   function renderStats() {
-    const pips = Array.from({ length: MAX_STAMINA }, (_, i) =>
-      `<span class="pip${i < state.stamina ? ' on' : ''}"></span>`
+    const cap = groupStaminaMax();
+    const pips = Array.from({ length: cap }, (_, i) =>
+      `<span class="pip${i < state.stamina ? ' on' : ''}${i >= MAX_STAMINA ? ' elite' : ''}"></span>`
     ).join('');
     const avg = avgStress();
     const sub = newbieSubsidy(state);
@@ -127,8 +129,8 @@
       <div class="card stat">
         <div>
           <div class="stat-label">本组体力 · ${esc(currentGroup().name)}</div>
-          <div class="stat-value tabnum">${state.stamina} <span class="stat-unit">/ ${MAX_STAMINA}</span></div>
-          <div class="stat-sub">教练时间，全队共用</div>
+          <div class="stat-value tabnum">${state.stamina} <span class="stat-unit">/ ${cap}</span></div>
+          <div class="stat-sub">教练时间，全队共用${cap > MAX_STAMINA ? `（尖子组 ${groupMembers().length} 人，+${cap - MAX_STAMINA}）` : ''}</div>
         </div>
         <div class="pips">${pips}</div>
       </div>
@@ -559,6 +561,42 @@
     render();
   }
 
+  function renderTrainingCard() {
+    const list = state.students.slice().sort((a, b) => {
+      const ta = a.train && a.train.left > 0 ? 1 : 0;
+      const tb = b.train && b.train.left > 0 ? 1 : 0;
+      return tb - ta;
+    });
+    const busy = state.students.filter(s => s.train && s.train.left > 0).length;
+    const rows = list.map(s => {
+      const mods = MODULES.map(m => {
+        const done = (s.trainCount && s.trainCount[m]) || 0;
+        const active = s.train && s.train.left > 0 && s.train.mod === m;
+        const label = active ? `${m}（培养中 ${s.train.left}）` : done ? `${m}（已培养）` : m;
+        return `<option value="${m}"${active || done ? '' : ''}>${label}</option>`;
+      }).join('');
+      const disabled = (s.train && s.train.left > 0) || !state.students.length;
+      return `
+        <div class="train-row">
+          <span class="train-who">
+            <b>${esc(s.name)}</b>
+            <small>${gradeLabel(s)} · ${esc((state.groups.find(g => g.id === s.groupId) || {}).name || '—')}${s.train && s.train.left > 0 ? ` · 培养中（剩 ${s.train.left} 回合）` : ''}</small>
+          </span>
+          <select class="gsel" data-train-mod="${s.id}">${mods}</select>
+          <button class="btn-ghost btn-coach" type="button" data-train-go="${s.id}" ${disabled ? 'disabled' : ''}>培养 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}</button>
+        </div>`;
+    }).join('');
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">重点培养</span>
+          <span class="card-note">${TRAIN_PROGRAM.turns} 回合 · 每人每科 1 次 · 同时最多 ${TRAIN_PROGRAM.maxPerTurn * 2} 人</span>
+        </div>
+        <div class="train-list">${rows || '<div class="roster-empty">还没有学生。</div>'}</div>
+        <div class="fac-note">指定学生的指定科目，<b>${TRAIN_PROGRAM.turns} 回合内该科潜力上限视为 S</b>（触顶惩罚临时取消），花 ¥${TRAIN_PROGRAM.cost}。不影响其他学生与学习收益。</div>
+      </div>`;
+  }
+
   function renderAdmin() {
     const cards = [];
     const addCard = (key, f, title, lv) => {
@@ -626,6 +664,7 @@
           ${renderMethodCard()}
         </div>
         <div class="col">
+          ${renderTrainingCard()}
           ${renderCoachCard()}
           <div class="card">
             <div class="card-head">
@@ -941,7 +980,7 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">本周安排 · ${esc(currentGroup().name)}</span>
-          <span class="card-note">体力 ${state.stamina} / ${MAX_STAMINA}</span>
+          <span class="card-note">体力 ${state.stamina} / ${groupStaminaMax()}</span>
         </div>
         <div class="acts">${renderActs()}</div>
         ${needsModule ? `
@@ -1306,7 +1345,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-restart]')
       : null;
 
     if (el) {
@@ -1376,6 +1415,13 @@
         if (d > 0 && total >= space) next = cur;
         sel[i] = next;
         render();
+        return;
+      }
+      if (el.dataset.trainGo) {
+        const sid = el.dataset.trainGo;
+        const pick = document.querySelector('[data-train-mod="' + sid + '"]');
+        const mod = (pick && pick.value) || MODULES[0];
+        startTraining(sid, mod);
         return;
       }
       if (el.dataset.hireCoach) { hireCoach(); return; }

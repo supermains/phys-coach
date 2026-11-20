@@ -183,6 +183,12 @@ node tests/browser/exam.mjs
 
 教练是独立实体（`state.coachList`），每个分组最多 1 名，只影响所带的组；可以随时调组、解雇。
 
+### 10.1 重点培养计划
+
+- 行政楼「重点培养」：选学生 + 选科目，**¥40,000**，**4 回合**内该科潜力上限视为 S（取消触顶 ×0.35 惩罚）；
+- 每人每科只能 1 次；同时最多 4 人在培养；不消耗体力、不改学习倍率与等级线；
+- 结束时写日志，状态存在学生 `train` / `trainCount` 字段。
+
 ## 11. 经费
 
 - **学费（每周）** = `60 + 14 × 团队积分`
@@ -292,7 +298,7 @@ node tests/browser/exam.mjs
 
 ## 12. 分组与助理教练
 
-- 默认 1 组，每组每周 **3 点体力**；助理教练：前两组一次性 **¥1,200 / ¥2,000**，周薪 **¥200 / ¥260**（三个年级分开上课是刚需）；第 4 组起按奢侈定价 **¥12,000 / ¥40,000 / ¥100,000**，周薪 **¥900 / ¥2,000 / ¥4,000**，最多 6 组。
+- 默认 1 组，每组每周 **3 点体力**；**尖子组**（1~2 人）每少 1 人 +1 点（2 人 4 点、1 人 5 点，空组不加成）；助理教练：前两组一次性 **¥1,200 / ¥2,000**，周薪 **¥200 / ¥260**（三个年级分开上课是刚需）；第 4 组起按奢侈定价 **¥12,000 / ¥40,000 / ¥100,000**，周薪 **¥900 / ¥2,000 / ¥4,000**，最多 6 组。
 - **容量**：每组初始 8 人；「申请更大的教室」每次 +2（上限 12），搬迁费 = **100 × 学生数 × 1.6^已扩建次数**，关系点 2。换组、招生都受容量限制。
 - 行动、预览、病假、顺带自习都只看**当前组**；模拟考/比赛按全队。
 - 换组：名单右侧下拉；**本周参与过任何行动（含顺带自习）的学生不能换组**，下周解锁。
@@ -315,9 +321,9 @@ node tests/browser/exam.mjs
 
 ## 15. 测试
 
-Node（35 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
+Node（36 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
 
-`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）。
+`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）。
 
 教练：`20-facility` 覆盖招募/培训/解雇与按组加成。
 

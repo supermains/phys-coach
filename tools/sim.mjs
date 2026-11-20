@@ -16,8 +16,10 @@ const years = Number(opt('years', 10));
 const maxGroups = Math.max(1, Number(opt('max-groups', 6)));
 const maxActions = Math.max(1, Number(opt('actions', 3)));
 const bare = argv.includes('--bare');   // 不买任何设施/教练/生源/分组，只用初始配置
+const eliteGroup = argv.includes('--elite');   // 激进策略：把分数最高的学生单独放一组特调
 const quiet = argv.includes('--quiet');
-const detail = argv.includes('--detail');
+const detailIdx = argv.indexOf('--detail');
+const detail = detailIdx >= 0 ? (Number(argv[detailIdx + 1]) === 2 ? 2 : 1) : 0;
 
 function mulberry32(a) {
   return function () {
@@ -83,7 +85,7 @@ function run(seed) {
         const expansions = Math.round((s.capacity - C.GROUP_CAP_BASE) / C.GROUP_CAP_STEP);
         const cost = C.CLASSROOM_COST_PER_HEAD * s.students.length * Math.pow(1.6, expansions);
         if (s.money > cost + 3000 && s.reputation >= 2) G.classroom();
-      } else if (s.groups.length < maxGroups) {
+      } else if (s.groups.length < maxGroups || (eliteGroup && s.groups.length < 4)) {
         const cost = C.ASSIST_COSTS[s.groups.length] || 1e9;
         if (s.money > cost + 3000) G.recruit();
       }
@@ -99,10 +101,40 @@ function run(seed) {
     return best;
   }
 
+  const studentScore = s => MODS.reduce((n, m) => n + tierOf(s.xp[m]), 0);
+  function eliteGroupId() {
+    const s = st();
+    const ranked = s.groups.map(g => ({
+      id: g.id,
+      sum: s.students.filter(x => x.groupId === g.id).reduce((n, x) => n + studentScore(x), 0)
+    })).sort((a, b) => b.sum - a.sum);
+    if (ranked.length < 2) return null;
+    const g = s.groups.find(x => x.id === ranked[0].id);
+    if (!g) return null;
+    const space = s.capacity - countIn(g.id);
+    return { id: g.id, space };
+  }
+
+  /** 把最强的学生集中到最强的那一组（只在安全时执行） */
+  function rebalanceElite() {
+    if (!eliteGroup) return;
+    for (let round = 0; round < 3; round++) {
+      const info = eliteGroupId();
+      if (!info) return;
+      const s = st();
+      const pool = s.students.filter(x => x.groupId !== info.id && (x.weekActs || 0) === 0);
+      if (!pool.length) return;
+      const best = pool.sort((a, b) => studentScore(b) - studentScore(a))[0];
+      if (best) G.move(best.id, info.id);
+      if (info.space <= 1) break;
+    }
+  }
+
   function actGroup(gid) {
     G.switchGroup(gid);
     let guard = 0;
-    while (G.getState().stamina > 0 && guard++ < maxActions) {
+    const cap = C.groupStaminaMax ? C.groupStaminaMax(gid) : 3;
+    while (G.getState().stamina > 0 && guard++ < maxActions * (cap / 3)) {
       const s = G.getState();
       const members = s.students.filter(x => x.groupId === gid && !x.sick);
       if (!members.length) break;
@@ -119,6 +151,7 @@ function run(seed) {
     省一: 0, 省二: 0, 省队: 0, 金牌: 0, 银牌: 0, 铜牌: 0, 集训队: 0,
     firstTeamWeek: null, firstProvWeek: null, contests: 0
   };
+  const timeline = [];
   const perYear = new Map();
   const ensureYear = y => {
     if (!perYear.has(y)) perYear.set(y, { year: y, 省一: 0, 省二: 0, 省队: 0, 金: 0, 银: 0, 铜: 0, 集训队: 0, provRacers: 0, provMax: 0, provSum: 0, provField: 0, natFinalists: 0, natField: 0, students: 0, money: 0, groups: 0 });
@@ -135,6 +168,7 @@ function run(seed) {
     acc.contests++;
     const y = Math.ceil(lc.week / 24);
     const d = ensureYear(y);
+    if (detail) timeline.push({ week: lc.week, id: lc.id, n: (lc.results || []).length, q: (lc.qualifiedIds || []).length, t: (lc.teamIds || []).length, aw: Object.fromEntries(Object.entries(lc.awards || {}).map(([k, v]) => [k, (v || []).length])) });
     if (lc.id === 'prov') {
       d.provRacers += (lc.results || []).length;
       d.provField = lc.fieldSize || 0;
@@ -168,6 +202,7 @@ function run(seed) {
   const weeks = years * 24;
   for (let w = 0; w < weeks; w++) {
     if (!bare) manage();
+    rebalanceElite();
     for (const g of st().groups.slice()) {
       if (!st().groups.some(x => x.id === g.id)) continue;
       actGroup(g.id);
@@ -192,6 +227,13 @@ function run(seed) {
     const rows = [...perYear.values()].sort((a, b) => a.year - b.year);
     console.log(`\n--- seed ${seed} 逐年明细（正常策略）---`);
     console.log('年 | 学生/组 | 经费 | 省赛: 参赛 最高分 省一 省二 省队 | 全国: 决赛人数 金 银 铜 集训队');
+    if (detail > 1) {
+      timeline.forEach(e => {
+        const name = e.id === 'city' ? '市预赛' : e.id === 'prov' ? '省复赛' : '全国决赛';
+        const aw = Object.entries(e.aw).map(([k, v]) => `${k}${v}`).join(' ');
+        console.log(`  第${e.week}回合(${Math.floor((e.week - 1) / 24) + 1}年) ${name}：参赛${e.n} 晋级${e.q} ${aw}${e.t ? ` 集训队${e.t}` : ''}`);
+      });
+    }
     rows.forEach(d => {
       const avgScore = d.provRacers ? (d.provSum / d.provRacers).toFixed(0) : '—';
       console.log(`${String(d.year).padStart(2)} | ${d.students}/${d.groups} | ¥${d.money} | ${d.provRacers}人 最高${d.provMax} 均${avgScore} → ${d.省一}/${d.省二}/${d.省队} | ${d.natFinalists}人 → ${d.金}/${d.银}/${d.铜}/${d.集训队}`);

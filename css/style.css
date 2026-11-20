@@ -545,3 +545,32 @@
   @media (prefers-reduced-motion: reduce){
     *{transition:none !important}
   }
+
+/* 尖子组额外体力 */
+.gpip.elite.on, .pip.elite.on { background: #b54708; }
+.gpip.elite, .pip.elite { background: rgba(181, 71, 8, 0.25); }
+/* 重点培养 */
+.train-list { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 4px; }
+.train-list + .fac-note { padding-top: 8px; }
+.train-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5em auto;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.train-who { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.train-who b { font-weight: 600; font-size: 13px; flex: none; }
+.train-who small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.train-row .gsel { width: 100%; }
+.train-row .btn-coach { white-space: nowrap; }
+.train-empty { padding: 16px 14px; color: var(--muted); font-size: 12.5px; }
+
+@media (max-width: 520px) {
+  .train-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .train-who { grid-column: 1 / -1; }
+  .train-row .gsel { width: auto; }
+}

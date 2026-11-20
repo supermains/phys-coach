@@ -26,7 +26,8 @@ const GROUP_CAP_BASE = 8;      // 每组初始最多容纳的学生数
 const GROUP_CAP_STEP = 2;      // 每次扩建提升 2 个名额
 const GROUP_CAP_MAX = 12;      // 上限
 const CLASSROOM_COST_PER_HEAD = 100;   // 扩建费用 = 100 × 学生数 × 1.6^已扩建次数
-const MAX_STAMINA = 3;              // 每个分组每周的体力
+const MAX_STAMINA = 3;              // 每个分组每周的基础体力
+const ELITE_GROUP_CAP = 3;          // 少于这个人数算“尖子组”，每少 1 人 +1 体力
 const MAX_GROUPS = 6;
 const MAX_PLAN_ACTIONS = 24;
 const ACADEMIC = {
@@ -72,6 +73,9 @@ const TALENT_IDS = Object.keys(TALENTS);
 // 拖尾分布：极个别天才不受档位限制
 const GENIUS_MINOR_CHANCE = 0.015;   // 小天才
 const GENIUS_MAJOR_CHANCE = 0.005;   // 大天才
+
+// 重点培养计划：花钱临时拔高一名学生的潜力上限
+const TRAIN_PROGRAM = { cost: 40000, turns: 4, maxPerTurn: 2 };
 
 // 方法论：关系点持续投入（不可撤回）
 const METHOD = {

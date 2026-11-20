@@ -378,6 +378,7 @@
 
   /** 当前模块是否已到上限；到了就把收益压到 CEIL_SOFT */
   function ceilFactor(stu, mod) {
+    if (stu.train && stu.train.left > 0 && stu.train.mod === mod) return 1;   // 重点培养：该科上限临时视为 S
     const cap = stu.ceil && stu.ceil[mod];
     if (!cap) return 1;
     const idx = TIERS.indexOf(cap);
@@ -460,6 +461,8 @@
       disposition,
       diligence,
       academicLog: [],
+      train: null,
+      trainCount: {},
       academicMul: 1,
       academicWeeks: 0,
       talents,
@@ -563,6 +566,14 @@
     const apt = (stu.apt && stu.apt[mod]) || 1;
     const dil = stu.dil || 1;
     return apt * dil;
+  }
+
+  /** 每组的周体力上限：人数少于 ELITE_GROUP_CAP 时，每少 1 人 +1 点 */
+  function groupStaminaMax(g) {
+    const grp = g || currentGroup();
+    const n = state.students.filter(s => s.groupId === grp.id).length;
+    if (n === 0) return MAX_STAMINA;   // 空组不享受尖子组加成
+    return MAX_STAMINA + Math.max(0, ELITE_GROUP_CAP - n);
   }
 
   /** 让 state.stamina 始终指向“当前分组”的体力，历史代码与测试可继续使用 */
@@ -1386,6 +1397,34 @@
     return parts.join(' · ');
   }
 
+  /** 重点培养计划：花钱让一名学生指定科目的潜力上限在 4 回合内视为 S */
+  function startTraining(sid, mod) {
+    const stu = state.students.find(s => s.id === sid);
+    if (!stu) { setMsg('找不到这名学生。', 'bad'); render(); return false; }
+    if (!MODULES.includes(mod)) { setMsg('请选择要培养的科目。', 'bad'); render(); return false; }
+    if (stu.train && stu.train.left > 0) {
+      setMsg(`${stu.name} 正在重点培养中（剩 ${stu.train.left} 回合）。`, 'bad'); render(); return false;
+    }
+    if ((stu.trainCount[mod] || 0) > 0) {
+      setMsg(`${stu.name} 的「${mod}」已经重点培养过一次。`, 'bad'); render(); return false;
+    }
+    const busy = state.students.filter(s => s.train && s.train.left > 0).length;
+    if (busy >= TRAIN_PROGRAM.maxPerTurn * 2) {
+      setMsg(`同时只能有 ${TRAIN_PROGRAM.maxPerTurn * 2} 人接受重点培养。`, 'bad'); render(); return false;
+    }
+    if (state.money < TRAIN_PROGRAM.cost) {
+      setMsg(`经费不足：重点培养需要 ¥${TRAIN_PROGRAM.cost}。`, 'bad'); render(); return false;
+    }
+    state.money -= TRAIN_PROGRAM.cost;
+    stu.train = { mod, left: TRAIN_PROGRAM.turns };
+    stu.trainCount[mod] = (stu.trainCount[mod] || 0) + 1;
+    pushLog(`<b>重点培养</b>：${stu.name} 的「${mod}」开始特训（${TRAIN_PROGRAM.turns} 回合，¥${TRAIN_PROGRAM.cost}）。`);
+    setMsg(`已安排 ${stu.name} 的重点培养，${TRAIN_PROGRAM.turns} 回合内该科不受上限限制。`, 'ok');
+    save();
+    render();
+    return true;
+  }
+
   /** 执行一次安排；返回是否成功 */
 
   function applyAction(actId, mod, sid) {
@@ -1726,6 +1765,13 @@
         s.academicWeeks -= 1;
         if (s.academicWeeks <= 0) { s.academicMul = 1; s.academicWeeks = 0; }
       }
+      if (s.train && s.train.left > 0) {
+        s.train.left -= 1;
+        if (s.train.left <= 0) {
+          s.train = null;
+          pushLog(`<b>${s.name}</b> 的「重点培养」结束。`);
+        }
+      }
     });
     if (state.ended) return;
     if (state.recruitPending) autoRecruit();
@@ -1856,7 +1902,7 @@
       }
     });
 
-    state.groups.forEach(g => { g.stamina = MAX_STAMINA; });
+    state.groups.forEach(g => { g.stamina = groupStaminaMax(g); });
     state.students.forEach(s => { s.weekActs = 0; });
 
     const selNow = findStudent(state.ui.sid);
@@ -1873,7 +1919,7 @@
     }
 
     const nw = weekInfo(state.week);
-    pushLog(`进入${nw.label}（${nw.halfName}），各组体力恢复至 ${MAX_STAMINA} 点。`);
+    pushLog(`进入${nw.label}（${nw.halfName}），各组体力恢复至上限（尖子组更多）。`);
     state.students.forEach(stu => {
       if (stu.stress > 85 && Math.random() < 0.1) {
         const pool = ['night_owl', 'daiyu', 'mental_math', 'stage_fright'].filter(id => !hasTalent(stu, id));
@@ -2029,7 +2075,7 @@
       obj.groups = obj.groups.slice(0, MAX_GROUPS).map((g, i) => ({
         id: g.id || 'g' + (i + 1),
         name: g.name || (i + 1) + ' 组',
-        stamina: Math.max(0, Math.min(MAX_STAMINA, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))
+        stamina: Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))
       }));
       obj.coaches = Math.max(0, Math.min(MAX_GROUPS - 1, typeof obj.coaches === 'number' ? obj.coaches : obj.groups.length - 1));
       const gids = obj.groups.map(g => g.id);
@@ -2114,6 +2160,8 @@
         if (!Array.isArray(s.contestLog)) s.contestLog = [];
         if (typeof s.diligence !== 'number') s.diligence = 0.5;
         if (!Array.isArray(s.academicLog)) s.academicLog = [];
+        if (s.train && !(s.train.left > 0)) s.train = null;
+        if (!s.trainCount || typeof s.trainCount !== 'object') s.trainCount = {};
         if (typeof s.academicMul !== 'number') s.academicMul = 1;
         if (typeof s.academicWeeks !== 'number') s.academicWeeks = 0;
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
