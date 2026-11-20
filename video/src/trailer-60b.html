@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>60s gameplay cut</title>
+<style>
+  :root{ --bg:#0a0d11; --fg:#f3f5f8; --muted:#8d97a5; --red:#e5484d; --blue:#3f7cff; --line:#232a34; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px;background:var(--bg);overflow:hidden;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;color:var(--fg)}
+  .vig{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(115% 90% at 50% 42%, rgba(0,0,0,0) 38%, rgba(0,0,0,.6) 100%)}
+  .beat{position:absolute;inset:0;opacity:0;will-change:opacity,transform}
+  .label{font-size:14px;letter-spacing:.3em;color:var(--muted);font-weight:500}
+  .big{font-size:70px;font-weight:600;letter-spacing:.02em;line-height:1.24}
+  .mid{font-size:48px;font-weight:600;letter-spacing:.02em;line-height:1.32}
+  .sub{font-size:23px;color:var(--muted);letter-spacing:.04em;line-height:1.5}
+  .red{color:var(--red)}
+  .glow{position:absolute;border-radius:50%;filter:blur(26px);pointer-events:none;
+    background:radial-gradient(50% 50% at 50% 50%, rgba(63,124,255,.24), rgba(63,124,255,0) 72%)}
+  .panel{position:absolute;border-radius:18px;overflow:hidden;background:#fff;
+    box-shadow:0 46px 110px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.07);transform-origin:center}
+  .panel img{display:block;width:100%;height:auto;will-change:transform}
+  .strip{position:absolute;left:50%;transform:translateX(-50%);border-radius:14px;overflow:hidden;background:#fff;
+    box-shadow:0 40px 100px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06)}
+  .strip img{display:block;width:100%;height:auto}
+  .center{position:absolute;left:0;right:0;text-align:center}
+  .num{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="vig"></div>
+
+  <!-- 1 一局三年 -->
+  <section class="beat" id="b1">
+    <div class="label center" id="b1l" style="top:300px">物 理 竞 赛 教 练 模 拟 器</div>
+    <div class="big center" id="b1a" style="top:344px;font-size:88px">一局三年。</div>
+    <div class="sub center" id="b1b" style="top:470px;font-size:26px">72 个回合，从无名之辈到传奇教练。</div>
+  </section>
+
+  <!-- 2 体力 -->
+  <section class="beat" id="b2">
+    <div class="label center" id="b2l" style="top:250px">核 心 循 环</div>
+    <div class="big center" id="b2a" style="top:292px">一周，三点体力。</div>
+    <div class="sub center" id="b2b" style="top:404px;font-size:26px">全队共用。练谁、练什么，你定。</div>
+    <div class="strip" id="b2p" style="top:560px;width:1240px"><img src="../assets/stage/c6-run2-stats.png"></div>
+  </section>
+
+  <!-- 3 五科等级 -->
+  <section class="beat" id="b3">
+    <div class="glow" style="left:560px;top:120px;width:1320px;height:860px"></div>
+    <div class="panel" id="b3p" style="left:620px;top:190px;width:1180px"><img src="../assets/stage/c6-run2-roster.png"></div>
+    <div class="label" id="b3l" style="position:absolute;left:130px;top:330px">五 科 · 五 个 等 级</div>
+    <div class="mid" id="b3a" style="position:absolute;left:130px;top:376px;width:460px;font-size:44px">力学、电磁、热学、<br>光学、近代物理。</div>
+    <div class="mid" id="b3b" style="position:absolute;left:130px;top:560px;font-size:40px">D → S。</div>
+  </section>
+
+  <!-- 4 三个主行动 -->
+  <section class="beat" id="b4">
+    <div class="glow" style="left:1080px;top:60px;width:820px;height:940px"></div>
+    <div class="panel" id="b4p" style="left:1150px;top:70px;width:620px;height:920px"><img id="b4img" src="../assets/stage/c6-run2-actions.png"></div>
+    <div class="label" id="b4l" style="position:absolute;left:130px;top:280px">行 动</div>
+    <div class="mid" id="b4a" style="position:absolute;left:130px;top:326px;width:900px;font-size:46px">自习、上课、外培。</div>
+    <div class="sub" id="b4b" style="position:absolute;left:134px;top:470px;font-size:26px">上课带起步，自习吃后期。</div>
+    <div class="sub" id="b4c" style="position:absolute;left:134px;top:530px;font-size:26px">外培 ¥220/人，压力 +40。</div>
+    <div class="sub" id="b4d" style="position:absolute;left:134px;top:620px;font-size:22px">散步 −126 · 体育 −36 · 吃饭 −63</div>
+  </section>
+
+  <!-- 5 外培难度 -->
+  <section class="beat" id="b5">
+    <div class="label center" id="b5l" style="top:330px">外 培 的 关 键</div>
+    <div class="mid center" id="b5a" style="top:376px;font-size:46px">难度差两档，收益只剩 <span class="red">0.55</span> 倍。</div>
+    <div class="sub center" id="b5b" style="top:500px;font-size:26px">高两档 0.55 · 高三档 0.3 · 高四档 0.2</div>
+  </section>
+
+  <!-- 6 压力 -->
+  <section class="beat" id="b6">
+    <div class="glow" style="left:520px;top:140px;width:1360px;height:840px"></div>
+    <div class="panel" id="b6p" style="left:600px;top:200px;width:1200px;height:860px"><img src="../assets/stage/c54-roster.png"></div>
+    <div class="label" id="b6l" style="position:absolute;left:120px;top:300px">压 力</div>
+    <div class="mid" id="b6a" style="position:absolute;left:120px;top:346px;width:440px;font-size:42px">70，收益打八折。</div>
+    <div class="mid" id="b6b" style="position:absolute;left:120px;top:470px;width:440px;font-size:42px">过 100，<br><span class="red">下周病倒</span>。</div>
+    <div class="sub" id="b6c" style="position:absolute;left:124px;top:660px;font-size:22px">病愈掉 20 压力，25% 落一条负面天赋。</div>
+  </section>
+
+  <!-- 7 天赋 -->
+  <section class="beat" id="b7">
+    <div class="glow" style="left:520px;top:140px;width:1360px;height:840px"></div>
+    <div class="panel" id="b7p" style="left:640px;top:170px;width:1160px"><img src="../assets/stage/c54-roster.png"></div>
+    <div class="label" id="b7l" style="position:absolute;left:120px;top:290px">天 赋</div>
+    <div class="mid" id="b7a" style="position:absolute;left:120px;top:336px;width:470px;font-size:40px">熬夜 ×1.25，<br>怯场 ×0.9。</div>
+    <div class="sub" id="b7b" style="position:absolute;left:124px;top:520px;font-size:24px">9 条正负天赋，散步能消掉负面的。</div>
+  </section>
+
+  <!-- 8 隐藏属性 -->
+  <section class="beat" id="b8">
+    <div class="label center" id="b8l" style="top:250px">看 不 见 的 部 分</div>
+    <div class="big center" id="b8a" style="top:300px;font-size:66px">学习能力、勤奋、上限、<br>退役倾向。</div>
+    <div class="sub center" id="b8b" style="top:520px;font-size:26px">只能从成绩和压力里，一点点猜。</div>
+  </section>
+
+  <!-- 9 模拟考 -->
+  <section class="beat" id="b9">
+    <div class="glow" style="left:560px;top:150px;width:1320px;height:820px"></div>
+    <div class="panel" id="b9p" style="left:620px;top:200px;width:1120px"><img src="../assets/stage/c6-run2-exam.png"></div>
+    <div class="label" id="b9l" style="position:absolute;left:120px;top:300px">每 月 一 次</div>
+    <div class="mid" id="b9a" style="position:absolute;left:120px;top:346px;width:450px;font-size:42px">模拟考。</div>
+    <div class="sub" id="b9b" style="position:absolute;left:124px;top:440px;font-size:24px">达标发 ¥100，优秀 ¥250；<br>不达标不罚钱。</div>
+  </section>
+
+  <!-- 10 市预赛 -->
+  <section class="beat" id="b10">
+    <div class="glow" style="left:520px;top:200px;width:1360px;height:780px"></div>
+    <div class="label center" id="b10l" style="top:200px">第 一 关</div>
+    <div class="mid center" id="b10a" style="top:246px;font-size:46px">市预赛，<span class="red">96</span> 分及格。</div>
+    <div class="sub center" id="b10b" style="top:330px;font-size:24px">正常培养基本全员过——高三是例外。</div>
+    <div class="strip" id="b10p" style="top:430px;width:1200px"><img src="../assets/stage/c6-run2-contest.png"></div>
+  </section>
+
+  <!-- 11 省复赛 -->
+  <section class="beat" id="b11">
+    <div class="glow" style="left:520px;top:150px;width:1360px;height:820px"></div>
+    <div class="panel" id="b11p" style="left:640px;top:170px;width:1140px"><img src="../assets/stage/c30-run2-contest.png"></div>
+    <div class="label" id="b11l" style="position:absolute;left:120px;top:270px">第 二 关</div>
+    <div class="mid" id="b11a" style="position:absolute;left:120px;top:316px;width:470px;font-size:42px">省复赛，<br>1,204 人。</div>
+    <div class="mid" id="b11b" style="position:absolute;left:120px;top:470px;font-size:44px">省队取 <span class="red">2.5%</span>。</div>
+    <div class="sub" id="b11c" style="position:absolute;left:124px;top:560px;font-size:22px">省一前 10% · 省二前 25%</div>
+  </section>
+
+  <!-- 12 决赛 -->
+  <section class="beat" id="b12">
+    <div class="glow" style="left:500px;top:200px;width:1400px;height:780px"></div>
+    <div class="label center" id="b12l" style="top:180px">第 三 关 · 全 国 决 赛</div>
+    <div class="mid center" id="b12a" style="top:226px;font-size:44px">600 人：金 <span class="red">30%</span> · 银 43% · 铜 27%</div>
+    <div class="sub center" id="b12b" style="top:310px;font-size:24px">集训队取前 6%。</div>
+    <div class="strip" id="b12p" style="top:400px;width:1240px"><img src="../assets/stage/c57-run2-contest.png"></div>
+  </section>
+
+  <!-- 13 高三淘汰 -->
+  <section class="beat" id="b13">
+    <div class="glow" style="left:560px;top:140px;width:1320px;height:840px"></div>
+    <div class="panel" id="b13p" style="left:620px;top:160px;width:1180px;height:860px"><img src="../assets/stage/c54-roster.png"></div>
+    <div class="label" id="b13l" style="position:absolute;left:120px;top:280px">退 役 判 定</div>
+    <div class="mid" id="b13a" style="position:absolute;left:120px;top:326px;width:460px;font-size:38px">高二落榜，<br>还有三次谈话。</div>
+    <div class="mid" id="b13b" style="position:absolute;left:120px;top:500px;font-size:38px">高三，<span class="red">当天退役</span>。</div>
+    <div class="sub" id="b13c" style="position:absolute;left:124px;top:620px;font-size:22px">概率 = 基础率 × 退役倾向 ± 心态天赋</div>
+  </section>
+
+  <!-- 14 经费 -->
+  <section class="beat" id="b14">
+    <div class="glow" style="left:560px;top:140px;width:1320px;height:840px"></div>
+    <div class="panel" id="b14p" style="left:600px;top:120px;width:1240px"><img src="../assets/stage/admin-viewport.png"></div>
+    <div class="label" id="b14l" style="position:absolute;left:120px;top:250px">经 费 与 设 施</div>
+    <div class="mid" id="b14a" style="position:absolute;left:120px;top:296px;width:470px;font-size:34px">学费 = 60 + 14 × 团队积分</div>
+    <div class="mid" id="b14b" style="position:absolute;left:120px;top:470px;width:470px;font-size:34px">开局 5 人全 D：<span class="red">每周亏 90</span></div>
+  </section>
+
+  <!-- 15 名声 -->
+  <section class="beat" id="b15">
+    <div class="label center" id="b15l" style="top:280px">名 声</div>
+    <div class="big center" id="b15a" style="top:324px;font-size:62px"><span id="b15n" class="num">0</span> → 200</div>
+    <div class="sub center" id="b15b" style="top:440px;font-size:26px">无名之辈 → 小有名气 → 市级名师 → 省内知名 → 全国知名 → 传奇教练</div>
+    <div class="sub center" id="b15c" style="top:510px;font-size:22px">只增不减。模拟考不加名声。</div>
+  </section>
+
+  <!-- 16 落版 -->
+  <section class="beat" id="b16">
+    <div class="center" id="b16line" style="top:430px;height:1px;background:var(--line);width:0;margin:0 auto"></div>
+    <div class="big center" id="b16a" style="top:458px;font-size:62px;letter-spacing:.06em">三年。九张榜。一届人。</div>
+    <div class="center" id="b16b" style="top:600px;font-size:30px;font-weight:600;letter-spacing:.12em">物理竞赛教练模拟器</div>
+    <div class="sub center" id="b16c" style="top:656px;font-size:18px;letter-spacing:.2em">一局三年 · 网页即开即玩</div>
+  </section>
+</div>
+
+<script>
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < 0.5 ? 2*x*x : 1 - Math.pow(-2*x+2, 2)/2;
+
+// 每 4 秒一个镜头，共 15 格；最后落版 2 秒
+const BEATS = [
+  { id:'b1',  t0:0.0,  t1:4.0  },
+  { id:'b2',  t0:4.0,  t1:8.0  },
+  { id:'b3',  t0:8.0,  t1:12.0 },
+  { id:'b4',  t0:12.0, t1:16.0 },
+  { id:'b5',  t0:16.0, t1:20.0 },
+  { id:'b6',  t0:20.0, t1:24.0 },
+  { id:'b7',  t0:24.0, t1:28.0 },
+  { id:'b8',  t0:28.0, t1:32.0 },
+  { id:'b9',  t0:32.0, t1:36.0 },
+  { id:'b10', t0:36.0, t1:40.0 },
+  { id:'b11', t0:40.0, t1:44.0 },
+  { id:'b12', t0:44.0, t1:48.0 },
+  { id:'b13', t0:48.0, t1:52.0 },
+  { id:'b14', t0:52.0, t1:55.0 },
+  { id:'b15', t0:55.0, t1:58.0 },
+  { id:'b16', t0:58.0, t1:60.0 },
+];
+
+function fade(t, t0, t1, fin = 0.26, fout = 0.2) {
+  return Math.min(easeOut(clamp01((t - t0) / fin)), easeOut(clamp01((t1 - t) / fout)));
+}
+function set(el, { o, y, s }) {
+  if (!el) return;
+  if (o !== undefined) el.style.opacity = o;
+  const p = [];
+  if (y !== undefined) p.push(`translateY(${y}px)`);
+  if (s !== undefined) p.push(`scale(${s})`);
+  if (p.length) el.style.transform = p.join(' ');
+}
+function line(el, t, t0, t1, rise = 16) {
+  set(el, { o: fade(t, t0, t1), y: (1 - easeOut(clamp01((t - t0) / 0.34))) * rise });
+}
+function pop(el, t, t0, t1) {
+  const p = fade(t, t0, t1);
+  set(el, { o: p, s: 0.985 + 0.015 * easeOut(clamp01((t - t0) / 0.5)) });
+}
+function pan(imgId, t, t0, t1, boxH, amount = 0.8) {
+  const img = document.getElementById(imgId);
+  if (!img || !img.naturalWidth) return;
+  const scale = img.parentElement.clientWidth / img.naturalWidth;
+  const maxPan = Math.max(0, img.naturalHeight * scale - boxH);
+  const p = clamp01((t - t0 - 0.4) / (t1 - t0 - 0.8));
+  img.style.transform = `translateY(${-maxPan * amount * easeInOut(p)}px)`;
+}
+
+window.seek = function (t) {
+  for (const b of BEATS) document.getElementById(b.id).style.opacity = fade(t, b.t0, b.t1, 0.22, 0.18);
+
+  const g = id => document.getElementById(id);
+
+  // 1
+  line(g('b1l'), t, 0.1, 4.0, 8);
+  line(g('b1a'), t, 0.2, 4.0, 18);
+  line(g('b1b'), t, 0.9, 4.0, 10);
+
+  // 2
+  line(g('b2l'), t, 4.05, 8.0, 8);
+  line(g('b2a'), t, 4.15, 8.0, 16);
+  line(g('b2b'), t, 4.9, 8.0, 10);
+  const p2 = clamp01((t - 4.1) / 0.5);
+  g('b2p').style.transform = `translateX(-50%) translateY(${(1 - easeOut(p2)) * 14}px)`;
+
+  // 3
+  const p3 = clamp01((t - 8.0) / 0.5);
+  g('b3p').style.transform = `translateY(${(1 - easeOut(p3)) * 18}px) scale(${1.0 + 0.012 * clamp01((t - 8) / 4)})`;
+  line(g('b3l'), t, 8.05, 12.0, 8);
+  line(g('b3a'), t, 8.15, 12.0, 16);
+  line(g('b3b'), t, 9.6, 12.0, 14);
+
+  // 4
+  const p4 = clamp01((t - 12.0) / 0.5);
+  g('b4p').style.transform = `translateY(${(1 - easeOut(p4)) * 18}px)`;
+  pan('b4img', t, 12.2, 16.0, 920, 0.55);
+  line(g('b4l'), t, 12.05, 16.0, 8);
+  line(g('b4a'), t, 12.15, 16.0, 14);
+  line(g('b4b'), t, 12.9, 16.0, 10);
+  line(g('b4c'), t, 13.5, 16.0, 10);
+  line(g('b4d'), t, 14.4, 16.0, 8);
+
+  // 5
+  line(g('b5l'), t, 16.05, 20.0, 8);
+  line(g('b5a'), t, 16.2, 20.0, 16);
+  line(g('b5b'), t, 17.2, 20.0, 10);
+
+  // 6
+  const p6 = clamp01((t - 20.0) / 0.5);
+  g('b6p').style.transform = `translateY(${(1 - easeOut(p6)) * 18}px)`;
+  line(g('b6l'), t, 20.05, 24.0, 8);
+  line(g('b6a'), t, 20.15, 24.0, 14);
+  line(g('b6b'), t, 21.3, 24.0, 14);
+  line(g('b6c'), t, 22.6, 24.0, 8);
+
+  // 7
+  const p7 = clamp01((t - 24.0) / 0.5);
+  g('b7p').style.transform = `translateY(${(1 - easeOut(p7)) * 18}px)`;
+  line(g('b7l'), t, 24.05, 28.0, 8);
+  line(g('b7a'), t, 24.15, 28.0, 14);
+  line(g('b7b'), t, 25.6, 28.0, 10);
+
+  // 8
+  line(g('b8l'), t, 28.05, 32.0, 8);
+  line(g('b8a'), t, 28.2, 32.0, 18);
+  line(g('b8b'), t, 29.6, 32.0, 10);
+
+  // 9
+  const p9 = clamp01((t - 32.0) / 0.5);
+  g('b9p').style.transform = `translateY(${(1 - easeOut(p9)) * 18}px)`;
+  line(g('b9l'), t, 32.05, 36.0, 8);
+  line(g('b9a'), t, 32.15, 36.0, 14);
+  line(g('b9b'), t, 33.4, 36.0, 10);
+
+  // 10
+  const p10 = clamp01((t - 36.0) / 0.5);
+  g('b10p').style.transform = `translateX(-50%) translateY(${(1 - easeOut(p10)) * 16}px)`;
+  line(g('b10l'), t, 36.05, 40.0, 8);
+  line(g('b10a'), t, 36.15, 40.0, 16);
+  line(g('b10b'), t, 37.2, 40.0, 10);
+
+  // 11
+  const p11 = clamp01((t - 40.0) / 0.5);
+  g('b11p').style.transform = `translateY(${(1 - easeOut(p11)) * 18}px)`;
+  line(g('b11l'), t, 40.05, 44.0, 8);
+  line(g('b11a'), t, 40.15, 44.0, 14);
+  line(g('b11b'), t, 41.4, 44.0, 14);
+  line(g('b11c'), t, 42.4, 44.0, 8);
+
+  // 12
+  const p12 = clamp01((t - 44.0) / 0.5);
+  g('b12p').style.transform = `translateX(-50%) translateY(${(1 - easeOut(p12)) * 16}px)`;
+  line(g('b12l'), t, 44.05, 48.0, 8);
+  line(g('b12a'), t, 44.15, 48.0, 16);
+  line(g('b12b'), t, 45.2, 48.0, 10);
+
+  // 13
+  const p13 = clamp01((t - 48.0) / 0.5);
+  g('b13p').style.transform = `translateY(${(1 - easeOut(p13)) * 18}px)`;
+  line(g('b13l'), t, 48.05, 52.0, 8);
+  line(g('b13a'), t, 48.15, 52.0, 14);
+  line(g('b13b'), t, 49.5, 52.0, 14);
+  line(g('b13c'), t, 50.6, 52.0, 8);
+
+  // 14
+  const p14 = clamp01((t - 52.0) / 0.5);
+  g('b14p').style.transform = `translateY(${(1 - easeOut(p14)) * 18}px)`;
+  line(g('b14l'), t, 52.05, 55.0, 8);
+  line(g('b14a'), t, 52.15, 55.0, 14);
+  line(g('b14b'), t, 53.4, 55.0, 12);
+
+  // 15
+  line(g('b15l'), t, 55.05, 58.0, 8);
+  line(g('b15a'), t, 55.2, 58.0, 16);
+  line(g('b15b'), t, 55.9, 58.0, 10);
+  line(g('b15c'), t, 56.6, 58.0, 8);
+  const n = Math.round(easeOut(clamp01((t - 55.2) / 1.8)) * 200);
+  g('b15n').textContent = String(n);
+
+  // 16
+  const p16 = clamp01((t - 58.0) / 0.5);
+  g('b16line').style.width = `${easeOut(p16) * 680}px`;
+  line(g('b16a'), t, 58.05, 60.0, 20);
+  line(g('b16b'), t, 58.35, 60.0, 14);
+  line(g('b16c'), t, 58.7, 60.0, 10);
+};
+window.seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>15s proof</title>
+<style>
+  :root{
+    --bg:#0a0d11; --fg:#f3f5f8; --muted:#8b95a3; --red:#e5484d; --line:#252b34;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);overflow:hidden}
+  #stage{
+    position:relative;width:1920px;height:1080px;background:var(--bg);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--fg);overflow:hidden;
+  }
+  .vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 45%, rgba(0,0,0,0) 35%, rgba(0,0,0,.55) 100%);}
+  .beat{position:absolute;inset:0;opacity:0;will-change:opacity,transform}
+  .label{font-size:15px;letter-spacing:.32em;color:var(--muted);font-weight:500}
+  .big{font-size:76px;font-weight:600;letter-spacing:.02em;line-height:1.28}
+  .mid{font-size:56px;font-weight:600;letter-spacing:.02em;line-height:1.3}
+  .sub{font-size:26px;color:var(--muted);letter-spacing:.04em;font-weight:400}
+  .red{color:var(--red)}
+  .panel{position:absolute;left:690px;top:118px;width:1090px;border-radius:20px;overflow:hidden;
+    box-shadow:0 60px 130px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.07);
+    transform-origin:center;will-change:transform}
+  .panel img{display:block;width:100%;height:auto}
+  .glow{position:absolute;left:600px;top:40px;width:1300px;height:920px;
+    background:radial-gradient(55% 58% at 50% 45%, rgba(64,124,255,.30), rgba(64,124,255,0) 72%);
+    filter:blur(24px);pointer-events:none}
+  .shade{position:absolute;inset:0;background:linear-gradient(90deg, rgba(10,13,17,.92) 0%, rgba(10,13,17,.55) 42%, rgba(10,13,17,.15) 70%, rgba(10,13,17,.45) 100%)}
+  .strip{
+    position:absolute;left:50%;transform:translateX(-50%);
+    border-radius:14px;overflow:hidden;
+    box-shadow:0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06);
+    background:#fff;
+  }
+  .strip img{display:block;width:100%;height:auto}
+  .center{position:absolute;left:0;right:0;text-align:center}
+  .left{position:absolute;left:150px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="vignette"></div>
+
+  <!-- B1 96 / 95 -->
+  <section class="beat" id="b1">
+    <div class="label" id="b1label" style="position:absolute;left:150px;top:300px">第 3 年 · 9 月 · 市预赛</div>
+    <div class="big" id="b1a" style="position:absolute;left:150px;top:360px">96 分及格。</div>
+    <div class="big" id="b1b" style="position:absolute;left:150px;top:500px">他考了 <span class="red">95</span>。</div>
+  </section>
+
+  <!-- B2 退役 -->
+  <section class="beat" id="b2">
+    <div class="mid center" id="b2a" style="top:470px">高三，<span class="red">当天退役</span>。</div>
+    <div class="sub center" id="b2b" style="top:580px">没有第二次机会。</div>
+  </section>
+
+  <!-- B3 名单 -->
+  <section class="beat" id="b3">
+    <div class="glow"></div>
+    <div class="panel" id="b3panel"><img src="../assets/shots/04-contest.png" alt=""></div>
+    <div class="label" id="b3label" style="position:absolute;left:150px;top:392px">第 1 年 7 月 · 上半月</div>
+    <div class="mid" id="b3a" style="position:absolute;left:150px;top:436px;font-size:62px;line-height:1.36">五个学生，<br>全是 D。</div>
+  </section>
+
+  <!-- B4 体力 -->
+  <section class="beat" id="b4">
+    <div class="sub center" id="b4lab" style="top:300px;letter-spacing:.3em;font-size:15px">教练时间 · 全队共用</div>
+    <div class="mid center" id="b4a" style="top:340px">一周，三点体力。</div>
+    <div class="strip" id="b4img" style="top:505px;width:1560px"><img src="../assets/shots/02-stats.png" alt=""></div>
+  </section>
+
+  <!-- B5 压力 -->
+  <section class="beat" id="b5">
+    <div class="mid center" id="b5a" style="top:318px">压力过 100，<span class="red">下周他病倒</span>。</div>
+    <div class="strip" id="b5img" style="top:492px;width:1460px"><img src="../assets/shots/07-row-critical.png" alt=""></div>
+  </section>
+
+  <!-- B6 落版 -->
+  <section class="beat" id="b6">
+    <div class="center" id="b6line" style="top:452px;height:1px;background:var(--line);width:0;margin:0 auto"></div>
+    <div class="big center" id="b6a" style="top:480px;font-size:68px;letter-spacing:.06em">三年。九张榜。一届人。</div>
+    <div class="center" id="b6b" style="top:640px;font-size:34px;font-weight:600;letter-spacing:.12em">物理竞赛教练模拟器</div>
+    <div class="sub center" id="b6c" style="top:700px;font-size:19px;letter-spacing:.22em">一局三年 · 网页即开即玩</div>
+  </section>
+</div>
+
+<script>
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < 0.5 ? 2*x*x : 1 - Math.pow(-2*x+2, 2)/2;
+
+// 每段：进入时间、退出时间
+const BEATS = [
+  { id:'b1', t0:0.05, t1:2.40 },
+  { id:'b2', t0:2.55, t1:4.30 },
+  { id:'b3', t0:4.50, t1:7.30 },
+  { id:'b4', t0:7.50, t1:10.30 },
+  { id:'b5', t0:10.50, t1:12.75 },
+  { id:'b6', t0:12.95, t1:15.00 },
+];
+
+function fade(t, t0, t1, fin = 0.38, fout = 0.30) {
+  const inP = clamp01((t - t0) / fin);
+  const outP = clamp01((t1 - t) / fout);
+  return Math.min(easeOut(inP), easeOut(outP));
+}
+
+function set(el, { o, y, s }) {
+  if (!el) return;
+  if (o !== undefined) el.style.opacity = o;
+  const parts = [];
+  if (y !== undefined) parts.push(`translateY(${y}px)`);
+  if (s !== undefined) parts.push(`scale(${s})`);
+  if (parts.length) el.style.transform = parts.join(' ');
+}
+
+function line(el, t, t0, t1, rise = 22) {
+  const p = fade(t, t0, t1);
+  set(el, { o: p, y: (1 - easeOut(clamp01((t - t0) / 0.5))) * rise });
+}
+
+window.seek = function (t) {
+  for (const b of BEATS) {
+    const el = document.getElementById(b.id);
+    el.style.opacity = fade(t, b.t0, b.t1, 0.30, 0.26);
+  }
+  // B1：两行递进
+  line(document.getElementById('b1label'), t, 0.05, 2.40, 14);
+  line(document.getElementById('b1a'), t, 0.12, 2.40, 24);
+  line(document.getElementById('b1b'), t, 1.05, 2.40, 24);
+
+  // B2：落定
+  const p2 = clamp01((t - 2.55) / 0.5);
+  set(document.getElementById('b2a'), { o: easeOut(p2), y: (1 - easeOut(p2)) * 16 });
+  line(document.getElementById('b2b'), t, 3.05, 4.30, 10);
+
+  // B3：界面面板缓推
+  const p3 = clamp01((t - 4.50) / 2.80);
+  const in3 = easeOut(clamp01((t - 4.50) / 0.75));
+  document.getElementById('b3panel').style.transform =
+    `translateY(${(1 - in3) * 22}px) scale(${1.012 + 0.035 * easeInOut(p3)})`;
+  line(document.getElementById('b3label'), t, 4.60, 7.30, 12);
+  line(document.getElementById('b3a'), t, 4.78, 7.30, 26);
+
+  // B4：卡片上浮
+  const p4 = clamp01((t - 7.50) / 0.7);
+  document.getElementById('b4img').style.transform =
+    `translateX(-50%) translateY(${(1 - easeOut(p4)) * 26}px)`;
+  line(document.getElementById('b4lab'), t, 7.50, 10.30, 10);
+  line(document.getElementById('b4a'), t, 7.62, 10.30, 22);
+
+  // B5：预警
+  const p5 = clamp01((t - 10.50) / 0.7);
+  document.getElementById('b5img').style.transform =
+    `translateX(-50%) translateY(${(1 - easeOut(p5)) * 22}px)`;
+  line(document.getElementById('b5a'), t, 10.56, 12.75, 20);
+
+  // B6：落版
+  const p6 = clamp01((t - 12.95) / 0.55);
+  document.getElementById('b6line').style.width = `${easeOut(p6) * 720}px`;
+  line(document.getElementById('b6a'), t, 13.02, 15.00, 24);
+  line(document.getElementById('b6b'), t, 13.30, 15.00, 18);
+  line(document.getElementById('b6c'), t, 13.55, 15.00, 14);
+};
+window.seek(0);
+</script>
+</body>
+</html>

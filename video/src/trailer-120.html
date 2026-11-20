@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>120s proof</title>
+<style>
+  :root{ --bg:#0a0d11; --fg:#f3f5f8; --muted:#8b95a3; --red:#e5484d; --blue:#3f7cff; --line:#232a34; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px;background:var(--bg);overflow:hidden;
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;color:var(--fg)}
+  .vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(115% 90% at 50% 42%, rgba(0,0,0,0) 38%, rgba(0,0,0,.6) 100%)}
+  .beat{position:absolute;inset:0;opacity:0;will-change:opacity,transform}
+  .label{font-size:15px;letter-spacing:.32em;color:var(--muted);font-weight:500}
+  .big{font-size:80px;font-weight:600;letter-spacing:.02em;line-height:1.24}
+  .mid{font-size:54px;font-weight:600;letter-spacing:.02em;line-height:1.34}
+  .sub{font-size:25px;color:var(--muted);letter-spacing:.05em}
+  .red{color:var(--red)}
+  .glow{position:absolute;border-radius:50%;filter:blur(26px);pointer-events:none;
+    background:radial-gradient(50% 50% at 50% 50%, rgba(63,124,255,.26), rgba(63,124,255,0) 72%)}
+  .panel{position:absolute;border-radius:20px;overflow:hidden;background:#fff;
+    box-shadow:0 60px 130px rgba(0,0,0,.62), 0 0 0 1px rgba(255,255,255,.07);transform-origin:center}
+  .panel img{display:block;width:100%;height:auto}
+  .strip{position:absolute;left:50%;transform:translateX(-50%);border-radius:16px;overflow:hidden;background:#fff;
+    box-shadow:0 40px 100px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06)}
+  .strip img{display:block;width:100%;height:auto}
+  .center{position:absolute;left:0;right:0;text-align:center}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="vignette"></div>
+
+  <!-- B1 开场 -->
+  <section class="beat" id="b1">
+    <div class="label" id="b1l" style="position:absolute;left:150px;top:336px">第 1 年 · 9 月 · 省复赛</div>
+    <div class="big" id="b1a" style="position:absolute;left:150px;top:388px">四个人。</div>
+    <div class="sub" id="b1b" style="position:absolute;left:154px;top:520px;font-size:28px">第一次省赛。</div>
+  </section>
+
+  <!-- B2 第一年榜单 -->
+  <section class="beat" id="b2">
+    <div class="glow" style="left:560px;top:80px;width:1320px;height:900px"></div>
+    <div class="panel" id="b2p" style="left:600px;top:170px;width:1240px"><img src="../assets/stage/c6-run2-contest.png"></div>
+    <div class="label" id="b2l" style="position:absolute;left:120px;top:300px">第 1 年 · 9 月 · 省复赛</div>
+    <div class="mid" id="b2a" style="position:absolute;left:120px;top:348px;width:420px">第 <span class="red">191</span> 名。</div>
+    <div class="mid" id="b2b" style="position:absolute;left:120px;top:452px;width:430px;font-size:40px">四张卷子，<br>两张省二。</div>
+    <div class="mid" id="b2c" style="position:absolute;left:120px;top:622px;font-size:40px">省队：<span class="red">0 人</span>。</div>
+  </section>
+
+  <!-- B3 第二年 -->
+  <section class="beat" id="b3">
+    <div class="glow" style="left:560px;top:80px;width:1320px;height:900px"></div>
+    <div class="panel" id="b3p" style="left:600px;top:150px;width:1240px;height:800px"><img id="b3img" src="../assets/stage/c30-run2-contest.png"></div>
+    <div class="label" id="b3l" style="position:absolute;left:120px;top:286px">第 2 年 · 9 月 · 省复赛</div>
+    <div class="mid" id="b3a" style="position:absolute;left:120px;top:334px;width:430px;font-size:46px">第二年，<br>八个人。</div>
+    <div class="mid" id="b3b" style="position:absolute;left:120px;top:498px;width:430px;font-size:38px">省二 4 张，<br>省一 0 张。</div>
+    <div class="mid" id="b3c" style="position:absolute;left:120px;top:650px;font-size:38px">晋级：<span class="red">0 人</span>。</div>
+  </section>
+
+  <!-- B3b 退役 -->
+  <section class="beat" id="b3r">
+    <div class="mid center" id="b3ba" style="top:452px">那个月，<span class="red">顾雨桐退了</span>。</div>
+    <div class="sub center" id="b3bb" style="top:560px">高二。他没有等到第三年。</div>
+  </section>
+
+  <!-- B4 第三年省复赛 -->
+  <section class="beat" id="b4">
+    <div class="glow" style="left:560px;top:80px;width:1320px;height:900px"></div>
+    <div class="panel" id="b4p" style="left:600px;top:150px;width:1240px;height:800px"><img id="b4img" src="../assets/stage/c54-run2-contest.png"></div>
+    <div class="label" id="b4l" style="position:absolute;left:120px;top:250px">第 3 年 · 9 月 · 省复赛</div>
+    <div class="mid" id="b4a" style="position:absolute;left:120px;top:298px;width:440px;font-size:38px">江未晞 <span class="red">133</span> 分，<br>第 29 名。</div>
+    <div class="mid" id="b4b" style="position:absolute;left:120px;top:452px;font-size:38px">进省队。</div>
+    <div class="mid" id="b4c" style="position:absolute;left:120px;top:552px;width:440px;font-size:34px">谢青禾 124 分，一等，<br>第 70 名。</div>
+    <div class="mid" id="b4d" style="position:absolute;left:120px;top:700px;font-size:34px">高三，<span class="red">当天退役</span>。</div>
+  </section>
+
+  <!-- B5 决赛 -->
+  <section class="beat" id="b5">
+    <div class="glow" style="left:520px;top:220px;width:1400px;height:760px"></div>
+    <div class="strip" id="b5p" style="top:560px;width:1300px"><img src="../assets/stage/c57-run2-contest.png"></div>
+    <div class="label" id="b5l" style="position:absolute;left:0;right:0;top:190px;text-align:center">第 3 年 · 11 月 · 全国决赛</div>
+    <div class="mid center" id="b5a" style="top:238px;font-size:40px">全国 601 人。</div>
+    <div class="mid center" id="b5b" style="top:330px">111 分，第 <span class="red">50</span> 名。</div>
+    <div class="mid center" id="b5c" style="top:430px;font-size:64px">金牌。</div>
+  </section>
+
+  <!-- B5b 差一点 -->
+  <section class="beat" id="b5r">
+    <div class="mid center" id="b5ba" style="top:430px;font-size:44px">集训队取前 36 名。</div>
+    <div class="mid center" id="b5bb" style="top:540px;font-size:44px">他在第 <span class="red">50</span>。</div>
+  </section>
+
+  <!-- B6 三年后 -->
+  <section class="beat" id="b6">
+    <div class="glow" style="left:560px;top:120px;width:1320px;height:860px"></div>
+    <div class="panel" id="b6p" style="left:660px;top:170px;width:1120px"><img src="../assets/stage/y3-58-run2-roster.png"></div>
+    <div class="label" id="b6l" style="position:absolute;left:120px;top:330px">第 3 年 · 第 58 回合</div>
+    <div class="mid" id="b6a" style="position:absolute;left:120px;top:378px;width:470px;font-size:42px">三年，<br>从 C 到 S。</div>
+    <div class="mid" id="b6b" style="position:absolute;left:120px;top:560px;font-size:40px">名声 <span class="red">127</span>。</div>
+    <div class="sub" id="b6c" style="position:absolute;left:124px;top:640px;font-size:26px">全国知名。</div>
+  </section>
+
+  <!-- B7 落版 -->
+  <section class="beat" id="b7">
+    <div class="center" id="b7line" style="top:452px;height:1px;background:var(--line);width:0;margin:0 auto"></div>
+    <div class="big center" id="b7a" style="top:480px;font-size:68px;letter-spacing:.06em">三年。九张榜。一届人。</div>
+    <div class="center" id="b7b" style="top:640px;font-size:34px;font-weight:600;letter-spacing:.12em">物理竞赛教练模拟器</div>
+    <div class="sub center" id="b7c" style="top:700px;font-size:19px;letter-spacing:.22em">一局三年 · 网页即开即玩</div>
+  </section>
+</div>
+
+<script>
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const easeOut = x => 1 - Math.pow(1 - x, 3);
+const easeInOut = x => x < 0.5 ? 2*x*x : 1 - Math.pow(-2*x+2, 2)/2;
+
+const BEATS = [
+  { id:'b1',  t0:0.3,   t1:11.6 },
+  { id:'b2',  t0:12.0,  t1:31.4 },
+  { id:'b3',  t0:31.8,  t1:46.0 },
+  { id:'b3r', t0:46.3,  t1:52.0 },
+  { id:'b4',  t0:52.3,  t1:73.4 },
+  { id:'b5',  t0:73.8,  t1:90.6 },
+  { id:'b5r', t0:90.9,  t1:96.0 },
+  { id:'b6',  t0:96.3,  t1:111.6 },
+  { id:'b7',  t0:111.9, t1:120.0 },
+];
+
+function fade(t, t0, t1, fin = 0.38, fout = 0.32) {
+  const inP = clamp01((t - t0) / fin);
+  const outP = clamp01((t1 - t) / fout);
+  return Math.min(easeOut(inP), easeOut(outP));
+}
+function set(el, { o, y, s }) {
+  if (!el) return;
+  if (o !== undefined) el.style.opacity = o;
+  const p = [];
+  if (y !== undefined) p.push(`translateY(${y}px)`);
+  if (s !== undefined) p.push(`scale(${s})`);
+  if (p.length) el.style.transform = p.join(' ');
+}
+function line(el, t, t0, t1, rise = 20) {
+  const p = fade(t, t0, t1);
+  set(el, { o: p, y: (1 - easeOut(clamp01((t - t0) / 0.5))) * rise });
+}
+function pan(imgId, t, t0, t1, boxH, hold = 0.55) {
+  const img = document.getElementById(imgId);
+  if (!img || !img.naturalWidth) return;
+  const scale = img.parentElement.clientWidth / img.naturalWidth;
+  const maxPan = Math.max(0, img.naturalHeight * scale - boxH);
+  const p = clamp01((t - t0) / (t1 - t0 - 0.8));
+  const eased = Math.min(1, easeInOut(Math.min(1, p / hold)));
+  img.style.transform = `translateY(${-maxPan * eased}px)`;
+}
+
+window.seek = function (t) {
+  for (const b of BEATS) {
+    document.getElementById(b.id).style.opacity = fade(t, b.t0, b.t1, 0.32, 0.28);
+  }
+  // B1
+  line(document.getElementById('b1l'), t, 0.4, 11.6, 12);
+  line(document.getElementById('b1a'), t, 1.0, 11.6, 26);
+  line(document.getElementById('b1b'), t, 6.4, 11.6, 12);
+
+  // B2 第一年
+  const p2 = clamp01((t - 12.0) / 0.8);
+  document.getElementById('b2p').style.transform =
+    `translateY(${(1 - easeOut(p2)) * 26}px) scale(${1.01 + 0.02 * clamp01((t - 12) / 19)})`;
+  line(document.getElementById('b2l'), t, 12.1, 31.4, 10);
+  line(document.getElementById('b2a'), t, 12.4, 31.4, 24);
+  line(document.getElementById('b2b'), t, 18.6, 31.4, 20);
+  line(document.getElementById('b2c'), t, 23.6, 31.4, 18);
+
+  // B3 第二年（长榜单，缓慢下移）
+  const p3 = clamp01((t - 31.8) / 0.8);
+  const b3p = document.getElementById('b3p');
+  b3p.style.transform = `translateY(${(1 - easeOut(p3)) * 24}px)`;
+  pan('b3img', t, 32.6, 46.0, 800);
+  line(document.getElementById('b3l'), t, 31.9, 46.0, 10);
+  line(document.getElementById('b3a'), t, 32.2, 46.0, 22);
+  line(document.getElementById('b3b'), t, 37.4, 46.0, 18);
+  line(document.getElementById('b3c'), t, 42.0, 46.0, 16);
+
+  // B3b 退役
+  line(document.getElementById('b3ba'), t, 46.4, 52.0, 18);
+  line(document.getElementById('b3bb'), t, 48.6, 52.0, 12);
+
+  // B4 第三年
+  const p4 = clamp01((t - 52.3) / 0.8);
+  document.getElementById('b4p').style.transform = `translateY(${(1 - easeOut(p4)) * 24}px)`;
+  pan('b4img', t, 53.0, 73.4, 800);
+  line(document.getElementById('b4l'), t, 52.4, 73.4, 10);
+  line(document.getElementById('b4a'), t, 52.7, 73.4, 22);
+  line(document.getElementById('b4b'), t, 57.4, 73.4, 14);
+  line(document.getElementById('b4c'), t, 61.2, 73.4, 18);
+  line(document.getElementById('b4d'), t, 66.4, 73.4, 18);
+
+  // B5 决赛
+  const p5 = clamp01((t - 73.8) / 0.75);
+  document.getElementById('b5p').style.transform =
+    `translateX(-50%) translateY(${(1 - easeOut(p5)) * 24}px)`;
+  line(document.getElementById('b5l'), t, 73.9, 90.6, 10);
+  line(document.getElementById('b5a'), t, 74.2, 90.6, 18);
+  line(document.getElementById('b5b'), t, 79.0, 90.6, 22);
+  line(document.getElementById('b5c'), t, 83.2, 90.6, 26);
+
+  // B5b 差 14 名
+  line(document.getElementById('b5ba'), t, 91.0, 96.0, 18);
+  line(document.getElementById('b5bb'), t, 92.6, 96.0, 18);
+
+  // B6 三年后
+  const p6 = clamp01((t - 96.3) / 0.8);
+  document.getElementById('b6p').style.transform =
+    `translateY(${(1 - easeOut(p6)) * 26}px) scale(${1.005 + 0.018 * clamp01((t - 96.3) / 15)})`;
+  line(document.getElementById('b6l'), t, 96.4, 111.6, 10);
+  line(document.getElementById('b6a'), t, 96.8, 111.6, 24);
+  line(document.getElementById('b6b'), t, 102.4, 111.6, 18);
+  line(document.getElementById('b6c'), t, 105.8, 111.6, 12);
+
+  // B7 落版
+  const p7 = clamp01((t - 111.9) / 0.6);
+  document.getElementById('b7line').style.width = `${easeOut(p7) * 720}px`;
+  line(document.getElementById('b7a'), t, 112.0, 120.0, 24);
+  line(document.getElementById('b7b'), t, 112.5, 120.0, 18);
+  line(document.getElementById('b7c'), t, 113.1, 120.0, 14);
+};
+window.seek(0);
+</script>
+</body>
+</html>
