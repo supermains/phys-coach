@@ -608,3 +608,14 @@
 .cmp.up{background:#e9f6f1;color:#0b7a5b}
 .cmp.down{background:#fdf0ee;color:#b42318}
 .btn-contract{font-size:11.5px;padding:5px 9px}
+
+/* 招生签约候选 */
+.cand-list{display:flex;flex-direction:column;gap:8px;padding:12px 14px}
+.cand-row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.cand-row.signed{opacity:.62;background:#f8f9fb}
+.cand-main{min-width:0}
+.cand-name{font-size:13px;font-weight:650}
+.cand-tier{font-size:10.5px;padding:1px 6px;border-radius:5px;background:#eef3fe;color:#2f6fed;margin-left:4px}
+.cand-stars{color:#d97706;letter-spacing:1px;margin-left:6px;font-size:12px}
+.cand-talents{margin-top:4px}
+.cand-action{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:none}
