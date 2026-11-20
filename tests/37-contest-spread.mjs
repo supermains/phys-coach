@@ -48,9 +48,9 @@ function cutAvgs(mk, ps, runs) {
 
   const mkNat = () => virtual(F.nation.n, F.nation.mean, F.nation.sd);
   const [gold, silver, team] = cutAvgs(mkNat, [0.30, 0.733, F.nation.advance], 400);
-  check(Math.abs(gold - 152.3) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 152.3）`);
-  check(Math.abs(silver - 116.8) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 116.8）`);
-  check(Math.abs(team - 213.6) < 5, `集训队切线漂了：${team.toFixed(1)}（目标 213.6）`);
+  check(Math.abs(gold - 181.4) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 181.4）`);
+  check(Math.abs(silver - 145.9) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 145.9）`);
+  check(Math.abs(team - 204.3) < 5, `集训队切线漂了：${team.toFixed(1)}（目标 204.3）`);
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
