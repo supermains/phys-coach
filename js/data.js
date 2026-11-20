@@ -82,7 +82,7 @@ const CAMP_UNLOCK_REP = 35;
 
 // 招生签约：候选池与星级溢价（县级免溢价）
 const RECRUIT_POOL_CAP = 12;
-const RECRUIT_PREMIUM = [0, 0, 300, 800, 1500, 2500];   // 按星级 1~5；仅市/省/全国
+const RECRUIT_PREMIUM = [0, 0, 200, 600, 1200, 2000];   // 按星级 1~5；仅市/省/全国
 const SCOUT_STAR_NOISE = 0.35;
 const SCOUT_EARLY_STAR_BONUS = 1;                      // 早熟生球探报告高看一档
 
