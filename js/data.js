@@ -123,7 +123,7 @@ const MOCK_SWING_MIN = 16;     // 模拟考“超常/失常”的最小判定带
 const CURVE_SPLIT_WEEK = 16;        // 前 16 周算“前期”
 const CURVES = { early: 0.3, normal: 0.4, late: 0.3 };
 
-const CEIL_SOFT = 0.35;    // 触到上限后，学习收益只剩 35%
+const CEIL_SOFT = 0.2;     // 触到上限后，学习收益只剩 20%
 const CEIL_WEIGHTS = [['B', 0.30], ['A', 0.45], ['S', 0.25]];
 
 const APT_MIN = 0.5;      // 学习能力下限
@@ -202,7 +202,7 @@ const FACILITIES = {
       { cost: 3500, bonus: 0.18, soft: 0.10 },
       { cost: 5000, bonus: 0.25, soft: 0.25 }
     ],
-    effect: v => `${v.bonus ? '+' : ''}${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((0.35 + (v.soft || 0)) * 100)}%`,
+    effect: v => `${v.bonus ? '+' : ''}${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((CEIL_SOFT + (v.soft || 0)) * 100)}%`,
     step: v => v.bonus ? `+${Math.round(v.bonus * 100)}%` : '—'
   },
   bank: {
