@@ -36,6 +36,138 @@
     return (state.coachList || []).find(c => c.groupId === gid) || null;
   }
 
+  function contractorById(id) {
+    return CONTRACTORS.find(c => c.id === id) || null;
+  }
+  function currentContractor() {
+    return state.contract ? contractorById(state.contract.id) : null;
+  }
+  function contractorCampMul(diffId) {
+    const c = currentContractor();
+    return c ? (c.campMul[diffId] || 1) : 1;
+  }
+  function contractorCoachGrowth() {
+    const c = currentContractor();
+    return c ? c.coachGrowth : 1;
+  }
+  function contractorCoachCostMul() {
+    const c = currentContractor();
+    return c ? c.coachCostMul : 1;
+  }
+  function giftCoachOf() {
+    return (state.coachList || []).find(c => c.gifted) || null;
+  }
+  function makeGiftCoach(ct) {
+    const free = state.groups.find(g => !(state.coachList || []).some(c => c.groupId === g.id));
+    return {
+      id: 'gift-' + ct.id, name: ct.giftCoach.name, level: ct.giftCoach.level,
+      groupId: free ? free.id : null, training: null, degraded: false,
+      gifted: true, contractorId: ct.id
+    };
+  }
+  /** 让赠教练与当前机构一致：换机构换人，解约离队 */
+  function syncGiftCoach() {
+    const ct = currentContractor();
+    const def = ct && ct.giftCoach;
+    const gifts = (state.coachList || []).filter(c => c.gifted);
+    if (!def) {
+      state.coachList = (state.coachList || []).filter(c => !c.gifted);
+      return;
+    }
+    let keep = gifts.find(c => c.contractorId === ct.id) || null;
+    state.coachList = (state.coachList || []).filter(c => !c.gifted);
+    if (!keep) keep = makeGiftCoach(ct);
+    state.coachList.push(keep);
+  }
+
+  function unlockCamp() {
+    if (state.campUnlocked) { setMsg('外培资质已经解锁。', 'ok'); render(); return false; }
+    if (state.reputation < CAMP_UNLOCK_REP) {
+      setMsg(`关系点不足：解锁外培需要 ${CAMP_UNLOCK_REP} 点（当前 ${state.reputation}）。`, 'bad');
+      render();
+      return false;
+    }
+    state.reputation -= CAMP_UNLOCK_REP;
+    state.campUnlocked = true;
+    pushLog(`<b>行政楼</b>：用 ${CAMP_UNLOCK_REP} 点关系点解锁了外培资质。`);
+    setMsg('外培资质已解锁。', 'ok');
+    save();
+    render();
+    return true;
+  }
+
+  function terminateContract(reason) {
+    const ct = currentContractor();
+    if (!ct) return;
+    state.contract = null;
+    syncGiftCoach();
+    pushLog(`<b>竞赛机构</b>：${ct.name} 合同结束（${reason}）。`);
+    save();
+    render();
+  }
+
+  function signContractor(id) {
+    const ct = contractorById(id);
+    if (!ct) return false;
+    const cur = state.contract;
+    if (cur && cur.id === id) { setMsg(`已经签约 ${ct.name}。`, 'ok'); render(); return false; }
+    if (cur && state.week - (cur.lastSwitchWeek || 0) < CONTRACT_SWITCH_CD) {
+      setMsg(`换约冷却中：还需 ${CONTRACT_SWITCH_CD - (state.week - (cur.lastSwitchWeek || 0))} 回合。`, 'bad');
+      render();
+      return false;
+    }
+    if (ct.fameReq && state.fame < ct.fameReq) {
+      setMsg(`名声不足：${ct.name} 需要 ${ct.fameReq} 点名声（当前 ${state.fame}）。`, 'bad');
+      render();
+      return false;
+    }
+    if (state.money < ct.annualFee) {
+      setMsg(`经费不足：${ct.name} 年费 ¥${ct.annualFee}（当前 ¥${state.money}）。`, 'bad');
+      render();
+      return false;
+    }
+    state.money -= ct.annualFee;
+    state.contract = { id, dueWeek: state.week + 24, lastSwitchWeek: state.week, graceLeft: 0 };
+    syncGiftCoach();
+    pushLog(`<b>竞赛机构</b>：签约 <b>${ct.name}</b>，年费 ¥${ct.annualFee}，下次续费第 ${state.contract.dueWeek} 回合。`);
+    setMsg(`已签约 ${ct.name}。`, 'ok');
+    save();
+    render();
+    return true;
+  }
+
+  /** 每年续费；经费不够进入 6 回合宽限，宽限结束仍未缴费则解约 */
+  function processContract() {
+    const c = state.contract;
+    if (!c) return;
+    const ct = contractorById(c.id);
+    if (!ct) { terminateContract('机构不存在'); return; }
+    const fee = ct.annualFee;
+    if (c.graceLeft > 0) {
+      if (state.money >= fee) {
+        state.money -= fee;
+        c.graceLeft = 0;
+        c.dueWeek = state.week + 24;
+        pushLog(`<b>竞赛机构</b>：补缴 ${ct.name} 年费 ¥${fee}，恢复正常。`);
+      } else {
+        c.graceLeft -= 1;
+        if (c.graceLeft <= 0) terminateContract('宽限期结束仍未缴费');
+        else pushLog(`<b>竞赛机构</b>：${ct.name} 年费还差 ¥${fee - state.money}，宽限期剩 ${c.graceLeft} 回合。`);
+      }
+      return;
+    }
+    if (state.week >= c.dueWeek) {
+      if (state.money >= fee) {
+        state.money -= fee;
+        c.dueWeek = state.week + 24;
+        pushLog(`<b>竞赛机构</b>：续费 ${ct.name} ¥${fee}，下次第 ${c.dueWeek} 回合。`);
+      } else {
+        c.graceLeft = CONTRACT_GRACE_WEEKS;
+        pushLog(`<b>竞赛机构</b>：${ct.name} 年费 ¥${fee} 不足，进入 ${CONTRACT_GRACE_WEEKS} 回合宽限期。`);
+      }
+    }
+  }
+
   function coachLevelFor(stu) {
     const c = coachOfGroup(stu && stu.groupId);
     return c ? c.level : 0;
@@ -111,7 +243,7 @@
 
   function lv3Count() {
     let n = 0;
-    (state.coachList || []).forEach(c => { if (c.level === 3) n += 1; });
+    (state.coachList || []).forEach(c => { if (c.level === 3 && !c.gifted) n += 1; });
     ['bank', 'room', 'dorm'].forEach(k => { if ((state.facilities[k] || 0) === 3) n += 1; });
     return n;
   }
@@ -624,6 +756,8 @@
       v: SAVE_VERSION,
       week: 1,
       money: 2400,
+      campUnlocked: !!neutral,
+      contract: null,
       groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
       coaches: 0,
       source: 0,
@@ -736,7 +870,7 @@
   }
 
   function coachSalary() {
-    return (state.coachList || []).reduce((n, c) => n + (COACH_SALARY[c.level] || 0), 0);
+    return (state.coachList || []).filter(c => !c.gifted).reduce((n, c) => n + (COACH_SALARY[c.level] || 0), 0);
   }
 
   function weeklyCost() {
@@ -785,6 +919,7 @@
       if (a.campDiff) {
         const gap = nominal - tierIndex(stu.xp[m]);
         base *= (CAMP_GAP_MULT[String(gap)] || 0.15);
+        base *= contractorCampMul(state.ui.campDiff);
         if (allMod) base *= CAMP_ALL_SHARE;
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
@@ -1431,6 +1566,11 @@
     if (state.ended) return false;
     const a = ACTS[actId];
     if (!a) return false;
+    if (a.id === 'camp' && !state.campUnlocked) {
+      setMsg('外培需要先在行政楼解锁外培资质（20 关系点）。', 'bad');
+      render();
+      return false;
+    }
     const allModule = (a.id === 'camp' || a.id === 'self') && mod === CAMP_ALL_MODULE;
     if (mod === CAMP_ALL_MODULE && !allModule) mod = MODULES[0];
     if (!allModule && !MODULES.includes(mod)) mod = MODULES[0];
@@ -1546,6 +1686,7 @@
           if (a.campDiff) {
             const gap = TIERS.indexOf(campActual) - TIERS.indexOf(tierLabel(s.xp[m]));
             base *= (CAMP_GAP_MULT[String(gap)] || 0.15);
+            base *= contractorCampMul(state.ui.campDiff);
             if (isAllMod) base *= CAMP_ALL_SHARE;
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
@@ -1850,6 +1991,7 @@
 
     state.week += 1;
     if (state.week === NEWBIE_SUBSIDY.weeks + 1) pushLog('教育局生均补贴结束，之后按正常学费结算。');
+    processContract();
 
     // 退役判定：比赛后第三回合结算（只处理到期批次）
     if (state.retire && state.retire.list.some(x => x.due === state.week)) {
@@ -1874,7 +2016,7 @@
     // Lv3 设施维护：每 4 回合扣关系点，付不起的降档
     if (state.week % REP_UPKEEP_EVERY === 0) {
       const items = [];
-      (state.coachList || []).forEach(c => { if (c.level === 3) items.push({ kind: 'coach', ref: c, label: c.name }); });
+      (state.coachList || []).forEach(c => { if (c.level === 3 && !c.gifted) items.push({ kind: 'coach', ref: c, label: c.name }); });
       ['bank', 'room', 'dorm'].forEach(k => { if (facLevelOf(k) === 3) items.push({ kind: 'fac', key: k, label: FACILITIES[k].name }); });
       const degradedFac = {};
       let paid = 0;
@@ -1899,7 +2041,7 @@
     // 教练培训进度
     (state.coachList || []).forEach(c => {
       if (!c.training) return;
-      c.training.left -= 1;
+      c.training.left -= contractorCoachGrowth();
       if (c.training.left <= 0) {
         c.level = c.training.to;
         c.training = null;
@@ -2127,7 +2269,7 @@
             obj.coachList.push({ id: 'co' + (++ci), name: '旧教练' + ci, level: lv, groupId: g ? g.id : null, training: null, degraded: false });
           }
         }
-        obj.coachList = obj.coachList.slice(0, 3);
+        obj.coachList = obj.coachList.slice(0, MAX_GROUPS);
         delete obj.facilities.coach;
       }
       if (!Array.isArray(obj.coachList)) obj.coachList = [];
@@ -2135,6 +2277,20 @@
       obj.method.learn = Math.max(0, Number(obj.method.learn) || 0);
       obj.method.select = Math.max(0, Number(obj.method.select) || 0);
       if (typeof obj.source !== 'number') obj.source = 0;
+      // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
+      if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
+      if (!obj.contract || typeof obj.contract !== 'object') {
+        obj.contract = null;
+      } else {
+        const ct = contractorById(obj.contract.id);
+        if (!ct) obj.contract = null;
+        else obj.contract = {
+          id: ct.id,
+          dueWeek: Math.max(obj.week, Number(obj.contract.dueWeek) || obj.week + 24),
+          lastSwitchWeek: Number(obj.contract.lastSwitchWeek) || obj.week,
+          graceLeft: Math.max(0, Math.min(CONTRACT_GRACE_WEEKS, Number(obj.contract.graceLeft) || 0))
+        };
+      }
       // 档位不设上限：保留已买到的档数，缺失/非法时按该级起始档补齐
       if (!Array.isArray(obj.scout) || obj.scout.length !== SOURCE_TIERS.length) {
         obj.scout = SOURCE_TIERS.map(t => t.startStep || 0);
@@ -2142,13 +2298,15 @@
       obj.scout = SOURCE_TIERS.map((t, i) => Math.max(t.startStep || 0, Math.floor(Number(obj.scout[i]) || 0)));
       obj.recruitPending = !!obj.recruitPending;
       obj.source = Math.max(0, Math.min(SOURCE_TIERS.length - 1, obj.source));
-      obj.coachList = obj.coachList.slice(0, 3).map((c, i) => ({
+      obj.coachList = obj.coachList.slice(0, MAX_GROUPS).map((c, i) => ({
         id: c.id || ('co' + (i + 1)),
         name: c.name || ('教练' + (i + 1)),
         level: Math.max(1, Math.min(3, c.level || 1)),
         groupId: c.groupId || null,
-        training: c.training && c.training.to ? { to: c.training.to, left: c.training.left || 1 } : null,
-        degraded: !!c.degraded
+        training: c.training && c.training.to ? { to: c.training.to, left: Math.max(0.1, Number(c.training.left) || 1) } : null,
+        degraded: !!c.degraded,
+        gifted: !!c.gifted,
+        contractorId: c.contractorId || null
       }));
       ['bank', 'room', 'dorm'].forEach(k => { if (typeof obj.facilities[k] !== 'number') obj.facilities[k] = 0; });
       if (obj.retire && obj.retire.week && Array.isArray(obj.retire.list)) {

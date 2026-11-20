@@ -453,20 +453,79 @@
     render();
   }
 
+  function renderContractCard() {
+    const ct = currentContractor();
+    const c = state.contract;
+    const campOpen = state.campUnlocked;
+    const muls = x => TIERS.map(t => {
+      const v = x.campMul[t];
+      return `<span class="cmp ${v > 1 ? 'up' : v < 1 ? 'down' : ''}">${t} ${v.toFixed(2)}×</span>`;
+    }).join('');
+    const cur = ct ? `
+      <div class="contract-current">
+        <div>
+          <b>${ct.name}</b> <span class="fac-lv">${ct.tier}级机构</span>
+          ${c.graceLeft > 0
+            ? `<span class="coach-tag bad">宽限期剩 ${c.graceLeft} 回合 · 还差 ¥${(ct.annualFee - state.money).toLocaleString('zh-CN')}</span>`
+            : `<span class="fac-maint">下次续费：第 ${c.dueWeek} 回合（还剩 ${Math.max(0, c.dueWeek - state.week)} 回合）</span>`}
+        </div>
+        <button class="btn-ghost btn-coach" data-contract-terminate="1" type="button">解约</button>
+      </div>` : '';
+    const rows = CONTRACTORS.map(x => {
+      const isCur = !!(c && c.id === x.id);
+      const fameOk = !x.fameReq || state.fame >= x.fameReq;
+      const moneyOk = state.money >= x.annualFee;
+      const cd = c && !isCur ? Math.max(0, CONTRACT_SWITCH_CD - (state.week - (c.lastSwitchWeek || 0))) : 0;
+      const can = !isCur && fameOk && moneyOk && !cd;
+      const reason = isCur ? '' : (!fameOk ? `名声还差 ${x.fameReq - state.fame}` : (!moneyOk ? `还差 ¥${(x.annualFee - state.money).toLocaleString('zh-CN')}` : (cd ? `换约冷却 ${cd} 回合` : '')));
+      return `
+        <div class="contract-row ${isCur ? 'on' : ''}">
+          <div class="contract-main">
+            <div class="contract-name">${x.name} <span class="fac-lv">${x.tier}级</span>${isCur ? '<span class="coach-tag">当前</span>' : ''}</div>
+            <div class="scout-sub">年费 ¥${x.annualFee.toLocaleString('zh-CN')}${x.fameReq ? ` · 名声 ≥${x.fameReq}` : ''} · 教练成长 ×${x.coachGrowth}${x.coachCostMul !== 1 ? ` · 培训费 ×${x.coachCostMul}` : ''}${x.giftCoach ? ` · 赠 Lv${x.giftCoach.level} 教练` : ''}</div>
+            <div class="camp-muls">${muls(x)}</div>
+          </div>
+          <div class="contract-action">
+            ${isCur ? '<span class="fac-max">当前机构</span>' : `<button class="btn-primary btn-contract" data-contract="${x.id}" type="button" ${can ? '' : 'disabled'}>${c ? '换约' : '签约'} · ¥${x.annualFee.toLocaleString('zh-CN')}</button>`}
+            ${reason ? `<div class="fac-maint bad">${reason}</div>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">竞赛机构</span>
+          <span class="card-note">外培资质 · 年费 · 教练成长 · 赠教练</span>
+        </div>
+        <div class="camp-unlock">
+          <div>
+            <div class="contract-name">外培资质 ${campOpen ? '<span class="coach-tag">已解锁</span>' : '<span class="coach-tag bad">未解锁</span>'}</div>
+            <div class="scout-sub">花 ${CAMP_UNLOCK_REP} 关系点永久解锁；机构只提升外培收益，不强制绑定。</div>
+          </div>
+          ${campOpen ? '' : `<button class="btn-primary" data-camp-unlock="1" type="button" ${state.reputation >= CAMP_UNLOCK_REP ? '' : 'disabled'}>解锁 · ${CAMP_UNLOCK_REP} 关系点</button>${state.reputation < CAMP_UNLOCK_REP ? `<div class="fac-maint bad">还差 ${CAMP_UNLOCK_REP - state.reputation} 关系点</div>` : ''}`}
+        </div>
+        ${cur}
+        <div class="contract-list">${rows}</div>
+        <div class="fac-note">年费每年（24 回合）自动续费；经费不足进入 ${CONTRACT_GRACE_WEEKS} 回合宽限，仍未缴费则解约（赠教练离队，已聘教练保留）。换约后 ${CONTRACT_SWITCH_CD} 回合内不能再换。</div>
+      </div>`;
+  }
+
   function renderCoachCard() {
     const coaches = state.coachList || [];
     const full = coaches.length >= state.groups.length;
     const rows = coaches.map(c => {
       const v = facValues(FACILITIES.coach, c.level, c.degraded);
       const next = c.level < 3 ? COACH_TRAIN[c.level + 1] : null;
+      const trainMoney = next ? Math.round(next.money * contractorCoachCostMul()) : 0;
       const status = c.training
-        ? `<span class="coach-tag">培训中 · 剩 ${c.training.left} 回合</span>`
+        ? `<span class="coach-tag">培训中 · 剩 ${Math.ceil(c.training.left)} 回合</span>`
         : (c.degraded ? '<span class="coach-tag bad">关系点不足 · 降档中</span>' : '');
+      const giftTag = c.gifted ? '<span class="coach-tag">机构派驻 · 薪水由机构承担</span>' : '';
       return `
         <div class="coach-row">
           <div class="coach-main">
-            <div class="coach-name">${esc(c.name)} <span class="fac-lv">Lv.${c.level}</span> ${status}</div>
-            <div class="coach-sub">+${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((CEIL_SOFT + (v.soft || 0)) * 100)}% · 薪水 ¥${COACH_SALARY[c.level]}/周</div>
+            <div class="coach-name">${esc(c.name)} <span class="fac-lv">Lv.${c.level}</span> ${giftTag} ${status}</div>
+            <div class="coach-sub">+${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((CEIL_SOFT + (v.soft || 0)) * 100)}% · ${c.gifted ? '薪水由机构承担' : `薪水 ¥${COACH_SALARY[c.level]}/周`}</div>
           </div>
           <div class="coach-actions">
             <select class="gsel" data-coachgroup="${c.id}" ${c.training ? '' : ''}>
@@ -474,9 +533,9 @@
               ${state.groups.map(g => `<option value="${g.id}"${g.id === c.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}
             </select>
             ${next && !c.training
-              ? `<button class="btn-ghost btn-coach" data-train-coach="${c.id}" type="button" ${state.money >= next.money && state.reputation >= next.rep ? '' : 'disabled'}>培训 Lv.${c.level + 1} · ¥${next.money} · 关系点 ${next.rep}</button>${state.money < next.money || state.reputation < next.rep ? `<span class="short">${shortfallText(next.money, next.rep)}</span>` : ''}`
+              ? `<button class="btn-ghost btn-coach" data-train-coach="${c.id}" type="button" ${state.money >= trainMoney && state.reputation >= next.rep ? '' : 'disabled'}>培训 Lv.${c.level + 1} · ¥${trainMoney} · 关系点 ${next.rep}</button>${state.money < trainMoney || state.reputation < next.rep ? `<span class="short">${shortfallText(trainMoney, next.rep)}</span>` : ''}`
               : ''}
-            <button class="btn-ghost btn-coach bad" data-fire-coach="${c.id}" type="button">解雇</button>
+            ${c.gifted ? '<span class="fac-maint">随机构更换</span>' : `<button class="btn-ghost btn-coach bad" data-fire-coach="${c.id}" type="button">解雇</button>`}
           </div>
         </div>`;
     }).join('');
@@ -491,7 +550,7 @@
           ${rows || '<div class="roster-empty">还没有外校教练。招募后可以分配到组，只提升该组学生。</div>'}
           <button class="btn-primary" data-hire-coach="1" type="button" ${full || state.money < COACH_HIRE_COST ? 'disabled' : ''}>招募外校教练 · ¥${COACH_HIRE_COST}</button>
           ${!full && state.money < COACH_HIRE_COST ? `<div class="fac-maint bad">还差 ¥${(COACH_HIRE_COST - state.money).toLocaleString('zh-CN')}</div>` : ''}
-          ${full ? '<div class="fac-note">每个分组最多配 1 名教练；先开组或解雇现有的。</div>' : ''}
+          ${full ? '<div class="fac-note">每个分组最多配 1 名教练；先开新组（机构派驻教练不可解雇）。</div>' : ''}
         </div>
       </div>`;
   }
@@ -687,6 +746,7 @@
         </div>
         <div class="col">
           ${renderTrainingCard()}
+          ${renderContractCard()}
           ${renderCoachCard()}
           <div class="card">
             <div class="card-head">
@@ -921,6 +981,8 @@
 
       if (a.campDiff) {
         lines.push(`标称 <b>${state.ui.campDiff}</b> 级训练，实际难度会在上下浮动一档`);
+        if (!state.campUnlocked) lines.push('<span class="warn">外培未解锁：先到行政楼花 20 关系点解锁外培资质</span>');
+        else if (currentContractor()) lines.push(`机构加成：<b>×${contractorCampMul(state.ui.campDiff).toFixed(2)}</b>（${currentContractor().name}）`);
       }
 
       if (all) {
@@ -996,6 +1058,7 @@
     const needsModule = a.kind === 'study' || a.exam === 'module';
     const sel = findStudent(state.ui.sid);
     const ok = state.stamina >= a.stamina && state.money >= actionMoney(a) &&
+      (a.id !== 'camp' || state.campUnlocked) &&
       (a.target === 'all' ? healthyStudents().length > 0 : !!sel && !sel.sick);
 
     return `
@@ -1367,7 +1430,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-restart]')
       : null;
 
     if (el) {
@@ -1444,6 +1507,14 @@
         const pick = document.querySelector('[data-train-mod="' + sid + '"]');
         const mod = (pick && pick.value) || MODULES[0];
         startTraining(sid, mod);
+        return;
+      }
+      if (el.dataset.campUnlock) { unlockCamp(); return; }
+      if (el.dataset.contract) { signContractor(el.dataset.contract); return; }
+      if (el.dataset.contractTerminate) {
+        const ct = currentContractor();
+        const yes = typeof confirm === 'function' ? confirm(`确定与 ${ct ? ct.name : '机构'} 解约吗？赠教练会离队，已聘教练保留。`) : true;
+        if (yes) terminateContract('主动解约');
         return;
       }
       if (el.dataset.hireCoach) { hireCoach(); return; }

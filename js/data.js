@@ -77,6 +77,33 @@ const GENIUS_MAJOR_CHANCE = 0.005;   // 大天才
 // 重点培养计划：花钱临时拔高一名学生的潜力上限
 const TRAIN_PROGRAM = { cost: 40000, turns: 4, maxPerTurn: 2 };
 
+// 外培资质：用关系点在行政楼一次性解锁
+const CAMP_UNLOCK_REP = 20;
+
+// 竞赛机构：外培倍率（按标称难度）、教练成长/培训费、赠送教练、年费
+const CONTRACT_GRACE_WEEKS = 6;     // 续费宽限 6 回合（约 3 个月）
+const CONTRACT_SWITCH_CD = 4;       // 换约冷却
+const CONTRACTORS = [
+  { id: 'qiming', name: '启明物理', tier: '县', annualFee: 4000, fameReq: 0,
+    campMul: { D: 1.20, C: 1.15, B: 1.00, A: 0.85, S: 0.70 },
+    coachGrowth: 1.0, coachCostMul: 1.0, giftCoach: null,
+    desc: '基础班起家，D/C 级外培便宜好用，冲高难度反而拖后腿。' },
+  { id: 'gezhi', name: '格致竞赛', tier: '市', annualFee: 12000, fameReq: 30,
+    campMul: { D: 1.05, C: 1.15, B: 1.25, A: 1.05, S: 0.85 },
+    coachGrowth: 1.2, coachCostMul: 1.0, giftCoach: null,
+    desc: '均衡型机构，B 级外培最强，教练培训略快。' },
+  { id: 'saixiansheng', name: '赛先生', tier: '省', annualFee: 30000, fameReq: 60,
+    campMul: { D: 0.95, C: 1.05, B: 1.15, A: 1.35, S: 1.15 },
+    coachGrowth: 1.5, coachCostMul: 0.9,
+    giftCoach: { level: 2, name: '赛先生驻校教练' },
+    desc: '冲 A 级，训练提速，签约即送一名 Lv2 教练（薪水由机构承担）。' },
+  { id: 'jinpai', name: '金牌集训营', tier: '全国', annualFee: 70000, fameReq: 120,
+    campMul: { D: 0.85, C: 0.95, B: 1.05, A: 1.20, S: 1.45 },
+    coachGrowth: 2.0, coachCostMul: 0.75,
+    giftCoach: { level: 3, name: '金牌驻校教练' },
+    desc: '冲 S/决赛，训练最快，签约即送一名 Lv3 教练（薪水由机构承担）。' }
+];
+
 // 方法论：关系点持续投入（不可撤回）
 const METHOD = {
   learn: { perPoint: 0.001, cap: 0.20 },   // 每点 +0.1% 学习 XP，上限 +20%

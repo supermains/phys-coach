@@ -17,6 +17,8 @@ const maxGroups = Math.max(1, Number(opt('max-groups', 6)));
 const maxActions = Math.max(1, Number(opt('actions', 3)));
 const bare = argv.includes('--bare');   // 不买任何设施/教练/生源/分组，只用初始配置
 const eliteGroup = argv.includes('--elite');   // 激进策略：把分数最高的学生单独放一组特调
+const contractorMode = argv.includes('--contractor');   // 签约机构 + 使用外培
+const campMode = argv.includes('--camp') || contractorMode;   // 解锁并使用外培
 const quiet = argv.includes('--quiet');
 const detailIdx = argv.indexOf('--detail');
 const detail = detailIdx >= 0 ? (Number(argv[detailIdx + 1]) === 2 ? 2 : 1) : 0;
@@ -51,6 +53,7 @@ function boot(seed) {
   vm.createContext(sb); vm.runInContext(code, sb);
   const G = sb.window.PhysCoach;
   G.reset();
+  if (campMode) G.getState().campUnlocked = true;
   // 模拟不需要 DOM 渲染与存档写入，替换掉以提速
   sb.render = () => {};
   sb.save = () => {};
@@ -68,8 +71,31 @@ function run(seed) {
   const st = () => G.getState();
   const countIn = gid => st().students.filter(x => x.groupId === gid).length;
 
+  function pickContractor(s) {
+    let avgT = 0, n = 0;
+    s.students.forEach(x => MODS.forEach(m => { avgT += tierOf(x.xp[m]); n += 1; }));
+    avgT = n ? avgT / n : 0;
+    const order = avgT >= 3.4 ? ['jinpai', 'saixiansheng', 'gezhi', 'qiming']
+      : avgT >= 2.4 ? ['saixiansheng', 'gezhi', 'qiming']
+      : avgT >= 1.4 ? ['gezhi', 'qiming'] : ['qiming'];
+    for (const id of order) {
+      const c = C.CONTRACTORS.find(x => x.id === id);
+      if (!c) continue;
+      if (c.fameReq && s.fame < c.fameReq) continue;
+      if (s.money < c.annualFee + 5000) continue;
+      return id;
+    }
+    return null;
+  }
+
   function manage() {
     const s = st();
+    if (contractorMode) {
+      const cur = s.contract && s.contract.id;
+      const target = pickContractor(s);
+      const cdOk = !s.contract || (s.week - (s.contract.lastSwitchWeek || 0)) >= 4;
+      if (target && target !== cur && cdOk) G.signContractor(target);
+    }
     for (const key of ['bank', 'room', 'dorm']) {
       const lv = s.facilities[key] || 0;
       if (lv >= 3) continue;
@@ -143,6 +169,15 @@ function run(seed) {
       if (stressAvg >= 62 || stressed >= Math.ceil(members.length / 2)) { G.act('sport', '力学'); continue; }
       const mod = weakestMod(members);
       const tAvg = avg(members.map(x => tierOf(x.xp[mod])));
+      if (campMode && G.getState().campUnlocked && G.getState().stamina >= 2) {
+        const campCost = 220 * members.length;
+        if (G.getState().money > campCost + 3000 && tAvg >= 1) {
+          const nominal = C.TIERS[Math.min(4, Math.round(tAvg) + 1)];
+          G.getState().ui.campDiff = nominal;
+          G.act('camp', mod, members[0].id);
+          continue;
+        }
+      }
       if (tAvg >= 3) G.act('self', mod); else G.act('class', mod);
     }
   }
