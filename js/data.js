@@ -78,7 +78,7 @@ const GENIUS_MAJOR_CHANCE = 0.005;   // 大天才
 const TRAIN_PROGRAM = { cost: 40000, turns: 4, maxPerTurn: 2 };
 
 // 外培资质：用关系点在行政楼一次性解锁
-const CAMP_UNLOCK_REP = 20;
+const CAMP_UNLOCK_REP = 35;
 
 // 竞赛机构：外培倍率（按标称难度）、教练成长/培训费、赠送教练、年费
 const CONTRACT_GRACE_WEEKS = 6;     // 续费宽限 6 回合（约 3 个月）
@@ -327,7 +327,7 @@ const ACTS = {
   },
   camp: {
     id: 'camp', kind: 'study', name: '外出培训', stamina: 2, money: 0, target: 'all',
-    levelGain: { D: 98, C: 120, B: 142, A: 161, S: 176 },
+    levelGain: { D: 74, C: 90, B: 107, A: 121, S: 132 },
     campDiff: true,
     spread: 0.18, stress: 40, stressSpread: 7,
     desc: '全组集训，按人数收费；难度与水平越匹配越有效'

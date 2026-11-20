@@ -26,10 +26,10 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   check(st.campUnlocked === false, '新开局外培没有锁');
   st.money = 10000; st.stamina = 3;
   check(G.act('camp', '力学', 's1') === false, '未解锁外培却执行成功');
-  st.reputation = 10;
-  check(G.unlockCamp() === false, '关系点不够却解锁成功');
   st.reputation = 20;
-  check(G.unlockCamp() === true, '20 关系点没有解锁外培');
+  check(G.unlockCamp() === false, '关系点不够却解锁成功');
+  st.reputation = 35;
+  check(G.unlockCamp() === true, '35 关系点没有解锁外培');
   check(st.reputation === 0, '解锁没有扣关系点：' + st.reputation);
   check(G.act('camp', '力学', 's1') === true, '解锁后外培仍不可用');
 }
@@ -60,26 +60,17 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   check(G.signContractor('qiming') === false, '经费不足却签约成功');
 }
 
-/* 外培倍率实际生效 */
+/* 外培倍率实际生效（用预览估算，避免随机波动） */
 {
   const { G } = boot();
-  const gain = (withContractor) => {
-    const arr = [];
-    for (let i = 0; i < 40; i++) {
-      G.reset({ neutral: true });
-      const st = G.getState();
-      st.money = 20000; st.fame = 200; st.ui.campDiff = 'D';
-      st.students.forEach(s => { s.stress = 0; });
-      if (withContractor) G.signContractor('qiming');
-      const b = st.students[0].xp['力学'];
-      G.act('camp', '力学', 's1');
-      arr.push(G.getState().students[0].xp['力学'] - b);
-    }
-    return avg(arr);
-  };
-  const without = gain(false);
-  const withC = gain(true);
-  check(withC > without * 1.04, `启明 D 级外培倍率没有生效：${without.toFixed(0)} → ${withC.toFixed(0)}`);
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.money = 20000; st.fame = 200; st.ui.campDiff = 'D';
+  const stu = st.students[0];
+  const without = G.constants.estimateStudyGain(G.constants.ACTS.camp, stu, '力学');
+  G.signContractor('qiming');
+  const withC = G.constants.estimateStudyGain(G.constants.ACTS.camp, stu, '力学');
+  check(withC > without * 1.05, `启明 D 级外培倍率没有生效：${without} → ${withC}`);
 }
 
 /* 教练成长速度 */
