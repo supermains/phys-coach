@@ -41,9 +41,9 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const st = G.getState();
   st.money = 100000; st.fame = 200;
   check(G.signContractor('qiming') === true, '启明签约失败');
-  check(st.money === 96000, '签约没有扣年费：' + st.money);
+  check(st.money === 98000, '签约没有扣年费：' + st.money);
   check(st.contract && st.contract.id === 'qiming' && st.contract.dueWeek === 25, '合同字段不对');
-  check(G.constants.contractorCampMul('D') === 1.2, '启明 D 倍率不对');
+  check(G.constants.contractorCampMul('D') === 1.1, '启明 D 倍率不对');
   check(G.signContractor('gezhi') === false, '换约冷却没有生效');
   st.week = 5;
   check(G.signContractor('gezhi') === true, '冷却结束后换约失败');
@@ -65,7 +65,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const { G } = boot();
   const gain = (withContractor) => {
     const arr = [];
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 40; i++) {
       G.reset({ neutral: true });
       const st = G.getState();
       st.money = 20000; st.fame = 200; st.ui.campDiff = 'D';
@@ -79,7 +79,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   };
   const without = gain(false);
   const withC = gain(true);
-  check(withC > without * 1.08, `启明 D 级外培倍率没有生效：${without.toFixed(0)} → ${withC.toFixed(0)}`);
+  check(withC > without * 1.04, `启明 D 级外培倍率没有生效：${without.toFixed(0)} → ${withC.toFixed(0)}`);
 }
 
 /* 教练成长速度 */

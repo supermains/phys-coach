@@ -84,24 +84,24 @@ const CAMP_UNLOCK_REP = 20;
 const CONTRACT_GRACE_WEEKS = 6;     // 续费宽限 6 回合（约 3 个月）
 const CONTRACT_SWITCH_CD = 4;       // 换约冷却
 const CONTRACTORS = [
-  { id: 'qiming', name: '启明物理', tier: '县', annualFee: 4000, fameReq: 0,
-    campMul: { D: 1.20, C: 1.15, B: 1.00, A: 0.85, S: 0.70 },
+  { id: 'qiming', name: '启明物理', tier: '县', annualFee: 2000, fameReq: 0,
+    campMul: { D: 1.10, C: 1.05, B: 0.95, A: 0.85, S: 0.75 }, campCostMul: 1.0,
     coachGrowth: 1.0, coachCostMul: 1.0, giftCoach: null,
     desc: '基础班起家，D/C 级外培便宜好用，冲高难度反而拖后腿。' },
-  { id: 'gezhi', name: '格致竞赛', tier: '市', annualFee: 12000, fameReq: 30,
-    campMul: { D: 1.05, C: 1.15, B: 1.25, A: 1.05, S: 0.85 },
+  { id: 'gezhi', name: '格致竞赛', tier: '市', annualFee: 6000, fameReq: 30,
+    campMul: { D: 1.00, C: 1.10, B: 1.30, A: 1.10, S: 0.90 }, campCostMul: 0.95,
     coachGrowth: 1.2, coachCostMul: 1.0, giftCoach: null,
-    desc: '均衡型机构，B 级外培最强，教练培训略快。' },
-  { id: 'saixiansheng', name: '赛先生', tier: '省', annualFee: 30000, fameReq: 60,
-    campMul: { D: 0.95, C: 1.05, B: 1.15, A: 1.35, S: 1.15 },
+    desc: '均衡型机构，B 级外培最强，教练培训略快，外培费 95 折。' },
+  { id: 'saixiansheng', name: '赛先生', tier: '省', annualFee: 15000, fameReq: 60,
+    campMul: { D: 0.90, C: 1.00, B: 1.15, A: 1.50, S: 1.25 }, campCostMul: 0.90,
     coachGrowth: 1.5, coachCostMul: 0.9,
     giftCoach: { level: 2, name: '赛先生驻校教练' },
-    desc: '冲 A 级，训练提速，签约即送一名 Lv2 教练（薪水由机构承担）。' },
-  { id: 'jinpai', name: '金牌集训营', tier: '全国', annualFee: 70000, fameReq: 120,
-    campMul: { D: 0.85, C: 0.95, B: 1.05, A: 1.20, S: 1.45 },
+    desc: '冲 A 级，训练提速，外培费 9 折，签约即送一名 Lv2 教练。' },
+  { id: 'jinpai', name: '金牌集训营', tier: '全国', annualFee: 35000, fameReq: 120,
+    campMul: { D: 0.85, C: 0.95, B: 1.05, A: 1.25, S: 1.80 }, campCostMul: 0.85,
     coachGrowth: 2.0, coachCostMul: 0.75,
     giftCoach: { level: 3, name: '金牌驻校教练' },
-    desc: '冲 S/决赛，训练最快，签约即送一名 Lv3 教练（薪水由机构承担）。' }
+    desc: '冲 S/决赛，训练最快，外培费 85 折，签约即送一名 Lv3 教练。' }
 ];
 
 // 方法论：关系点持续投入（不可撤回）
@@ -327,7 +327,7 @@ const ACTS = {
   },
   camp: {
     id: 'camp', kind: 'study', name: '外出培训', stamina: 2, money: 0, target: 'all',
-    levelGain: { D: 150, C: 184, B: 219, A: 247, S: 270 },
+    levelGain: { D: 98, C: 120, B: 142, A: 161, S: 176 },
     campDiff: true,
     spread: 0.18, stress: 40, stressSpread: 7,
     desc: '全组集训，按人数收费；难度与水平越匹配越有效'

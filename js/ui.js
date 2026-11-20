@@ -482,7 +482,7 @@
         <div class="contract-row ${isCur ? 'on' : ''}">
           <div class="contract-main">
             <div class="contract-name">${x.name} <span class="fac-lv">${x.tier}级</span>${isCur ? '<span class="coach-tag">当前</span>' : ''}</div>
-            <div class="scout-sub">年费 ¥${x.annualFee.toLocaleString('zh-CN')}${x.fameReq ? ` · 名声 ≥${x.fameReq}` : ''} · 教练成长 ×${x.coachGrowth}${x.coachCostMul !== 1 ? ` · 培训费 ×${x.coachCostMul}` : ''}${x.giftCoach ? ` · 赠 Lv${x.giftCoach.level} 教练` : ''}</div>
+            <div class="scout-sub">年费 ¥${x.annualFee.toLocaleString('zh-CN')}${x.fameReq ? ` · 名声 ≥${x.fameReq}` : ''} · 教练成长 ×${x.coachGrowth}${x.coachCostMul !== 1 ? ` · 培训费 ×${x.coachCostMul}` : ''}${x.giftCoach ? ` · 赠 Lv${x.giftCoach.level} 教练` : ''}${x.campCostMul !== 1 ? ` · 外培费 ×${x.campCostMul}` : ''}</div>
             <div class="camp-muls">${muls(x)}</div>
           </div>
           <div class="contract-action">

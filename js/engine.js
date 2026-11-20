@@ -54,6 +54,10 @@
     const c = currentContractor();
     return c ? c.coachCostMul : 1;
   }
+  function contractorCampCostMul() {
+    const c = currentContractor();
+    return c ? (c.campCostMul || 1) : 1;
+  }
   function giftCoachOf() {
     return (state.coachList || []).find(c => c.gifted) || null;
   }
@@ -296,7 +300,7 @@
   // 外培难度：标称 ±1 浮动，实际难度与学生水平的差距决定效果
 
   function campMoney() {
-    return CAMP_PER_STUDENT * Math.max(1, groupMembers().length);
+    return Math.round(CAMP_PER_STUDENT * Math.max(1, groupMembers().length) * contractorCampCostMul());
   }
 
 
