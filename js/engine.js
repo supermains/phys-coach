@@ -1459,23 +1459,25 @@
       return true;
     }
 
-    const campActual = a.campDiff ? rollCampActual(state.ui.campDiff) : null;
-
-    const parts = targets.map(s => {
-      s.weekActs = (s.weekActs || 0) + 1;
-
-      if (a.kind === 'persuade') {
+    if (a.kind === 'persuade') {
+      const target = targets[0];
       const item = state.retire.list.find(x => x.sid === sid);
+      target.weekActs = (target.weekActs || 0) + 1;
       if (a.id === 'visit') { persuade(item, 0.7); item.visited = true; }
       else { persuade(item, 0.35); item.talked = true; }
-      pushLog(`和 <b>${targets[0].name}</b> 谈了谈，退役概率降到 <b>${Math.round(item.chance * 100)}%</b>。`);
-      setMsg(`已和 ${targets[0].name} 谈过，退役概率 ${Math.round(item.chance * 100)}%。`, 'ok');
+      pushLog(`和 <b>${target.name}</b> 谈了谈，退役概率降到 <b>${Math.round(item.chance * 100)}%</b>。`);
+      setMsg(`已和 ${target.name} 谈过，退役概率 ${Math.round(item.chance * 100)}%。`, 'ok');
       save();
       render();
       return true;
     }
 
-    if (a.kind === 'study') {
+    const campActual = a.campDiff ? rollCampActual(state.ui.campDiff) : null;
+
+    const parts = targets.map(s => {
+      s.weekActs = (s.weekActs || 0) + 1;
+
+      if (a.kind === 'study') {
         const high = s.stress >= STRESS_HIGH;
         const isAllMod = allModule;
         const mods = isAllMod ? MODULES : [mod];

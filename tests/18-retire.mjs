@@ -42,9 +42,18 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   const item = list.list[0];
   const before = item.chance;
   G.getState().stamina = 3;
+  const logStart = G.getState().log.length;
   G.act('talk', '力学', item.sid);
   const after = G.getState().retire.list.find(x => x.sid === item.sid).chance;
   check(after < before, `谈话没有降低概率：${before} -> ${after}`);
+
+  // 只应产生一条“谈话”日志，且界面提示保留具体概率
+  const talkLogs = G.getState().log.slice(logStart).map(l => l.text);
+  check(talkLogs.length === 1, '退役谈话产生了多余日志：' + JSON.stringify(talkLogs));
+  check(talkLogs[0].includes('退役概率'), '谈话日志没有写出概率：' + talkLogs[0]);
+  const talkHtml = els.get('app').innerHTML;
+  check(talkHtml.includes('退役概率'), '界面提示没有显示退役概率');
+  check(!talkHtml.includes('退役谈话 true'), '界面仍出现“退役谈话 true”');
 
   // 推进到判定周，强制全部退役
   const pendingIds = G.getState().retire.list.filter(x => x.due === 32).map(x => x.sid);
