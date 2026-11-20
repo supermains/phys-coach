@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（33 个 Node 测试，必须全过）
+# 规则测试（34 个 Node 测试，必须全过）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -29,7 +29,8 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 33 个 Node 测试 + 5 个浏览器测试 |
+| `tests/` | 34 个 Node 测试 + 5 个浏览器测试 |
+| `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 | `preview.png` | 最近一次界面截图 |
 
 ## 3. 当前系统清单
@@ -94,14 +95,16 @@ e5d046a 方案B：全局学习×1.5、升级费用×0.7……
 ```
 
 - 早培制度**已彻底移除**（不要再加回来，除非用户明确要求）。
-- 当前 10 年模拟：省一 24~80，首次省队 2~6 年，学生 12~25 人。
+- 旧的参考跑法：省一 24~80，首次省队 2~6 年，学生 12~25 人。
+- **注意**：`tools/sim.mjs` 的满编策略会打穿（全员 S、省一 240+），说明成长节奏偏快，见待办 5。
 
 ## 6. 已知问题 / 待办
 
 1. **方差仍偏大**：省一 24~80，主要来自“招生吞吐 → 经费 → 容量”的正反馈，已通过容量 8 缓解一部分。
 2. **集训队偏少**：10 年内平均 1~2 个，通常要 12 年以上才稳定。
 3. **经费后期仍会通胀**：20 年局可能到几十万，奖金已回调到 1.25。
-4. 模拟脚本（`/tmp/sim*.mjs`）不在仓库里，需要重新写；测试没有覆盖模拟策略。
+4. ~~模拟脚本不在仓库~~：已补 `tools/sim.mjs`（`--seeds` / `--max-groups` / `--js`）；测试没有覆盖模拟策略。
+5. **成长速度过快**：约 10 次行动就能 D→S，10 年局全员 S，省一/集训队远超旧参考值；需要单独校准节奏或提高 S 线。
 
 ## 7. 新会话开场建议
 

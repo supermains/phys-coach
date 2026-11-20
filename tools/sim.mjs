@@ -1,0 +1,180 @@
+// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10]
+// 固定策略：按组上课/自习、压力高就体育、按钱升级设施与生源、教室满了扩建或开组。
+// 用于比较改数值前后的长期平衡，不参与 run-all。
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const argv = process.argv.slice(2);
+const opt = (name, def) => {
+  const i = argv.indexOf('--' + name);
+  return i >= 0 && argv[i + 1] ? argv[i + 1] : def;
+};
+const jsDir = path.resolve(opt('js', new URL('../js/', import.meta.url).pathname));
+const seedCount = Number(opt('seeds', 5));
+const years = Number(opt('years', 10));
+const maxGroups = Math.max(1, Number(opt('max-groups', 6)));
+const quiet = argv.includes('--quiet');
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function boot(seed) {
+  const code = ['data', 'engine', 'ui', 'main']
+    .map(f => fs.readFileSync(path.join(jsDir, f + '.js'), 'utf8')).join('\n');
+  const els = new Map();
+  const document = {
+    getElementById(id) { if (!els.has(id)) els.set(id, { innerHTML: '', textContent: '', style: {} }); return els.get(id); },
+    addEventListener() {},
+    querySelector() { return null; }
+  };
+  const store = new Map();
+  const M = Object.create(Math);
+  M.random = mulberry32(seed);
+  const sb = {
+    document,
+    localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
+    confirm: () => true, console, Math: M
+  };
+  sb.window = sb; sb.globalThis = sb;
+  vm.createContext(sb); vm.runInContext(code, sb);
+  const G = sb.window.PhysCoach;
+  G.reset();
+  // 模拟不需要 DOM 渲染与存档写入，替换掉以提速
+  sb.render = () => {};
+  sb.save = () => {};
+  return G;
+}
+
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+function run(seed) {
+  const G = boot(seed);
+  const C = G.constants;
+  const MODS = C.MODULES;
+  const TIER_XP = C.TIER_XP;
+  const tierOf = xp => { let i = 0; for (let k = 0; k < TIER_XP.length; k++) if (xp >= TIER_XP[k]) i = k; return i; };
+  const st = () => G.getState();
+  const countIn = gid => st().students.filter(x => x.groupId === gid).length;
+
+  function manage() {
+    const s = st();
+    for (const key of ['bank', 'room', 'dorm']) {
+      const lv = s.facilities[key] || 0;
+      if (lv >= 3) continue;
+      const cost = C.FACILITIES[key].levels[lv + 1].cost;
+      if (s.money > cost + 2500) G.upgrade(key);
+    }
+    if ((s.coachList || []).length < s.groups.length && s.money > C.COACH_HIRE_COST + 5000) G.hireCoach();
+    if (s.money > 20000 && s.scout[1] < 6) G.scout(1);
+    else if (s.money > 80000 && s.scout[1] >= 4 && s.scout[2] < 4) G.scout(2);
+    const spaces = s.groups.reduce((n, g) => n + (s.capacity - countIn(g.id)), 0);
+    if (spaces <= 0) {
+      if (s.capacity < C.GROUP_CAP_MAX) {
+        const expansions = Math.round((s.capacity - C.GROUP_CAP_BASE) / C.GROUP_CAP_STEP);
+        const cost = C.CLASSROOM_COST_PER_HEAD * s.students.length * Math.pow(1.6, expansions);
+        if (s.money > cost + 3000 && s.reputation >= 2) G.classroom();
+      } else if (s.groups.length < maxGroups) {
+        const cost = C.ASSIST_COSTS[s.groups.length] || 1e9;
+        if (s.money > cost + 3000) G.recruit();
+      }
+    }
+  }
+
+  function weakestMod(members) {
+    let best = MODS[0], bestV = Infinity;
+    for (const m of MODS) {
+      const v = avg(members.map(x => tierOf(x.xp[m])));
+      if (v < bestV - 1e-9) { bestV = v; best = m; }
+    }
+    return best;
+  }
+
+  function actGroup(gid) {
+    G.switchGroup(gid);
+    let guard = 0;
+    while (G.getState().stamina > 0 && guard++ < 4) {
+      const s = G.getState();
+      const members = s.students.filter(x => x.groupId === gid && !x.sick);
+      if (!members.length) break;
+      const stressAvg = avg(members.map(x => x.stress));
+      const stressed = members.filter(x => x.stress >= 85).length;
+      if (stressAvg >= 62 || stressed >= Math.ceil(members.length / 2)) { G.act('sport', '力学'); continue; }
+      const mod = weakestMod(members);
+      const tAvg = avg(members.map(x => tierOf(x.xp[mod])));
+      if (tAvg >= 3) G.act('self', mod); else G.act('class', mod);
+    }
+  }
+
+  const acc = {
+    省一: 0, 省二: 0, 省队: 0, 金牌: 0, 银牌: 0, 铜牌: 0, 集训队: 0,
+    firstTeamWeek: null, contests: 0
+  };
+  const seen = new Set();
+  function collect() {
+    const lc = st().lastContest;
+    if (!lc) return;
+    const key = lc.week + ':' + lc.id;
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (lc.empty) return;
+    acc.contests++;
+    if (lc.id === 'prov') {
+      acc.省一 += (lc.awards && lc.awards['一等'] || []).length;
+      acc.省二 += (lc.awards && lc.awards['二等'] || []).length;
+      const q = (lc.qualifiedIds || []).length;
+      acc.省队 += q;
+      if (q && acc.firstTeamWeek === null) acc.firstTeamWeek = lc.week;
+    } else if (lc.id === 'nation') {
+      acc.金牌 += (lc.awards && lc.awards['金牌'] || []).length;
+      acc.银牌 += (lc.awards && lc.awards['银牌'] || []).length;
+      acc.铜牌 += (lc.awards && lc.awards['铜牌'] || []).length;
+      acc.集训队 += (lc.teamIds || []).length;
+    }
+  }
+
+  const weeks = years * 24;
+  for (let w = 0; w < weeks; w++) {
+    manage();
+    for (const g of st().groups.slice()) {
+      if (!st().groups.some(x => x.id === g.id)) continue;
+      actGroup(g.id);
+    }
+    G.advance();
+    collect();
+  }
+
+  const s = st();
+  const tierCount = { S: 0, A: 0, B: 0, C: 0, D: 0 };
+  s.students.forEach(x => MODS.forEach(m => { tierCount[C.TIERS[tierOf(x.xp[m])]] += 1; }));
+  return {
+    seed,
+    省一: acc.省一, 省二: acc.省二, 省队: acc.省队,
+    首次省队: acc.firstTeamWeek ? Math.ceil(acc.firstTeamWeek / 24) : null,
+    金牌: acc.金牌, 银牌: acc.银牌, 铜牌: acc.铜牌, 集训队: acc.集训队,
+    经费: s.money, 学生: s.students.length, 组: s.groups.length, 名声: s.fame, 退役: s.retired || 0,
+    评级: `S${tierCount.S}/A${tierCount.A}/B${tierCount.B}/C${tierCount.C}/D${tierCount.D}`
+  };
+}
+
+const rows = [];
+for (let seed = 1; seed <= seedCount; seed++) {
+  const r = run(seed);
+  rows.push(r);
+  if (!quiet) {
+    console.log(`seed ${seed}: 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役}`);
+  }
+}
+
+const cols = ['省一', '省二', '省队', '金牌', '银牌', '铜牌', '集训队', '经费', '学生', '组', '名声', '退役'];
+const summary = {};
+for (const c of cols) summary[c] = avg(rows.map(r => Number(r[c]) || 0));
+const firsts = rows.map(r => r.首次省队).filter(x => x != null);
+console.log('\n均值: ' + cols.map(c => `${c} ${c === '经费' ? '¥' + Math.round(summary[c]) : summary[c].toFixed(1)}`).join(' · '));
+console.log(`首次省队: ${firsts.length ? (firsts.reduce((a, b) => a + b, 0) / firsts.length).toFixed(1) : '—'} 年（${firsts.length}/${rows.length} 次进过省队）`);

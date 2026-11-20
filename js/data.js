@@ -207,9 +207,14 @@ const FACILITIES = {
 const CONTEST_REWARD = { 一等: 3600, 二等: 1700, 金牌: 10000, 银牌: 4800, 铜牌: 2200, 集训队: 20000 };
 
 const CONTEST_FIELDS = {
-  prov:   { n: 1000, mean: 68, sd: 18, elite: { n: 200, mean: 118, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.025 },
-  nation: { n: 600, mean: 87,  sd: 30, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.06 }
+  // 省/全国赛场：sd 是实际标准差（virtualScores 按此标定，不再乘 0.577）
+  // 均值经过重标定，使省一/省二/省队、金银/集训队切线与原平衡一致（省队除外，见 NOTES）
+  prov:   { n: 1000, mean: 58.5, sd: 18, elite: { n: 200, mean: 120, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.025 },
+  nation: { n: 600, mean: 87,  sd: 17.7, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.06 }
 };
+
+// 4 个均匀随机数取平均，sd 是 1/√48；乘 4√3 才能得到 sd = 标称值
+const FIELD_BELL_SCALE = 4 * Math.sqrt(3);
 
 const DIFFS = {
   prelim: { id: 'prelim', name: '预赛', tiers: ['D', 'C'],       base: 60,  stress: 14, desc: 'D–C 难度' },

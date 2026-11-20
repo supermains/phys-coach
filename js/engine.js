@@ -58,7 +58,7 @@
     const arr = [];
     for (let i = 0; i < n; i++) {
       const bell = (Math.random() + Math.random() + Math.random() + Math.random()) / 4 - 0.5;
-      arr.push(Math.max(0, Math.min(EXAM_MAX, Math.round(mean + bell * sd * 4))));
+      arr.push(Math.max(0, Math.min(EXAM_MAX, Math.round(mean + bell * sd * FIELD_BELL_SCALE))));
     }
     return arr;
   }
