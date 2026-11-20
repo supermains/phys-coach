@@ -1,4 +1,4 @@
-// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10] [--max-groups 6] [--actions 3] [--bare]
+// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10] [--max-groups 6] [--actions 3] [--bare] [--detail]
 // 固定策略：按组上课/自习、压力高就体育、按钱升级设施与生源、教室满了扩建或开组。
 // 用于比较改数值前后的长期平衡，不参与 run-all。
 import fs from 'node:fs';
@@ -17,6 +17,7 @@ const maxGroups = Math.max(1, Number(opt('max-groups', 6)));
 const maxActions = Math.max(1, Number(opt('actions', 3)));
 const bare = argv.includes('--bare');   // 不买任何设施/教练/生源/分组，只用初始配置
 const quiet = argv.includes('--quiet');
+const detail = argv.includes('--detail');
 
 function mulberry32(a) {
   return function () {
@@ -118,6 +119,11 @@ function run(seed) {
     省一: 0, 省二: 0, 省队: 0, 金牌: 0, 银牌: 0, 铜牌: 0, 集训队: 0,
     firstTeamWeek: null, contests: 0
   };
+  const perYear = new Map();
+  const ensureYear = y => {
+    if (!perYear.has(y)) perYear.set(y, { year: y, 省一: 0, 省二: 0, 省队: 0, 金: 0, 银: 0, 铜: 0, 集训队: 0, provRacers: 0, provMax: 0, provSum: 0, provField: 0, natFinalists: 0, natField: 0, students: 0, money: 0, groups: 0 });
+    return perYear.get(y);
+  };
   const seen = new Set();
   function collect() {
     const lc = st().lastContest;
@@ -127,6 +133,23 @@ function run(seed) {
     seen.add(key);
     if (lc.empty) return;
     acc.contests++;
+    const y = Math.ceil(lc.week / 24);
+    const d = ensureYear(y);
+    if (lc.id === 'prov') {
+      d.provRacers += (lc.results || []).length;
+      d.provField = lc.fieldSize || 0;
+      (lc.results || []).forEach(r => { d.provMax = Math.max(d.provMax, r.total); d.provSum += r.total; });
+      d.省一 += (lc.awards && lc.awards['一等'] || []).length;
+      d.省二 += (lc.awards && lc.awards['二等'] || []).length;
+      d.省队 += (lc.qualifiedIds || []).length;
+    } else if (lc.id === 'nation') {
+      d.natFinalists += (lc.results || []).length;
+      d.natField = lc.fieldSize || 0;
+      d.金 += (lc.awards && lc.awards['金牌'] || []).length;
+      d.银 += (lc.awards && lc.awards['银牌'] || []).length;
+      d.铜 += (lc.awards && lc.awards['铜牌'] || []).length;
+      d.集训队 += (lc.teamIds || []).length;
+    }
     if (lc.id === 'prov') {
       acc.省一 += (lc.awards && lc.awards['一等'] || []).length;
       acc.省二 += (lc.awards && lc.awards['二等'] || []).length;
@@ -150,12 +173,29 @@ function run(seed) {
     }
     G.advance();
     collect();
+    const s2 = st();
+    if ((s2.week - 1) % 24 === 0) {
+      const y = Math.ceil((s2.week - 1) / 24);
+      const d = ensureYear(y);
+      d.students = s2.students.length;
+      d.money = s2.money;
+      d.groups = s2.groups.length;
+    }
   }
 
   const s = st();
   const allS = s.students.filter(x => MODS.every(m => x.xp[m] >= TIER_XP[TIER_XP.length - 1])).length;
   const tierCount = { S: 0, A: 0, B: 0, C: 0, D: 0 };
   s.students.forEach(x => MODS.forEach(m => { tierCount[C.TIERS[tierOf(x.xp[m])]] += 1; }));
+  if (detail) {
+    const rows = [...perYear.values()].sort((a, b) => a.year - b.year);
+    console.log(`\n--- seed ${seed} 逐年明细（正常策略）---`);
+    console.log('年 | 学生/组 | 经费 | 省赛: 参赛 最高分 省一 省二 省队 | 全国: 决赛人数 金 银 铜 集训队');
+    rows.forEach(d => {
+      const avgScore = d.provRacers ? (d.provSum / d.provRacers).toFixed(0) : '—';
+      console.log(`${String(d.year).padStart(2)} | ${d.students}/${d.groups} | ¥${d.money} | ${d.provRacers}人 最高${d.provMax} 均${avgScore} → ${d.省一}/${d.省二}/${d.省队} | ${d.natFinalists}人 → ${d.金}/${d.银}/${d.铜}/${d.集训队}`);
+    });
+  }
   return {
     seed,
     省一: acc.省一, 省二: acc.省二, 省队: acc.省队,
