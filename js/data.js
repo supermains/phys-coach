@@ -85,28 +85,28 @@ const CAMP_UNLOCK_REP = 35;
 const CONTRACT_GRACE_WEEKS = 6;     // 续费宽限 6 回合（约 3 个月）
 const CONTRACT_SWITCH_CD = 4;       // 换约冷却
 const CONTRACTORS = [
-  { id: 'tianli', name: '天立集团', level: 2, annualFee: 9000, fameReq: 25,
+  { id: 'tianli', handover: 3, name: '天立集团', level: 2, annualFee: 9000, fameReq: 25,
     campMul: { D: 1.35, C: 1.25, B: 1.10, A: 1.00, S: 1.00 },
     dailyMul: { D: 1.20, C: 1.16, B: 1.08, A: 1.00, S: 1.00 },
     campCostMul: 1.0, coachGrowth: 1.3, coachCostMul: 1.0, giftCoach: null,
     desc: '低难度倾斜：D/C 级外培与日常训练都强，冲 A/S 没有额外加成。' },
-  { id: 'aipeiyou', name: '爱培优', level: 2, annualFee: 10000, fameReq: 30,
+  { id: 'aipeiyou', handover: 5, name: '爱培优', level: 2, annualFee: 10000, fameReq: 30,
     campMul: { D: 1.14, C: 1.14, B: 1.14, A: 1.14, S: 1.14 },
     dailyMul: { D: 1.09, C: 1.09, B: 1.09, A: 1.09, S: 1.09 },
     campCostMul: 1.0, coachGrowth: 1.3, coachCostMul: 1.0, giftCoach: null,
     desc: '均衡型：所有难度都给一点加成，适合队伍等级混杂时。' },
-  { id: 'zhima', name: '芝麻物理', level: 2, annualFee: 11000, fameReq: 35,
+  { id: 'zhima', handover: 8, name: '芝麻物理', level: 2, annualFee: 11000, fameReq: 35,
     campMul: { D: 1.00, C: 1.00, B: 1.10, A: 1.28, S: 1.32 },
     dailyMul: { D: 1.00, C: 1.00, B: 1.08, A: 1.16, S: 1.20 },
     campCostMul: 1.0, coachGrowth: 1.3, coachCostMul: 1.0, giftCoach: null,
     desc: '高难度倾斜：A/S 级外培与日常训练强，D/C 没有额外加成。' },
-  { id: 'bozhihui', name: '博智汇', level: 3, annualFee: 35000, fameReq: 100,
+  { id: 'bozhihui', handover: 10, name: '博智汇', level: 3, annualFee: 35000, fameReq: 100,
     campMul: { D: 1.40, C: 1.40, B: 1.40, A: 1.40, S: 1.40 },
     dailyMul: { D: 1.15, C: 1.15, B: 1.15, A: 1.15, S: 1.15 },
     campCostMul: 0.93, coachGrowth: 1.7, coachCostMul: 0.85,
     giftCoach: { level: 3, name: '博智汇驻校教练' },
     desc: '全能型：全难度加成，教练成长快，签约送 Lv3 教练。' },
-  { id: 'sibokairui', name: '思博凯瑞', level: 3, annualFee: 60000, fameReq: 140,
+  { id: 'sibokairui', handover: 14, name: '思博凯瑞', level: 3, annualFee: 60000, fameReq: 140,
     campMul: { D: 1.50, C: 1.50, B: 1.50, A: 1.50, S: 1.50 },
     dailyMul: { D: 1.20, C: 1.20, B: 1.20, A: 1.20, S: 1.20 },
     campCostMul: 0.88, coachGrowth: 2.0, coachCostMul: 0.75,
@@ -179,6 +179,19 @@ const SCHOOL_CLASSES = [
   { level: 3, name: '拔尖班', learnMul: 1.05, pressureMul: 0.85, retireMul: 0.85,
     cost: { money: 150000, reputation: 90, fame: 100 }, desc: '学校重点支持，学生更稳定、训练更系统。' }
 ];
+
+// 高三冲刺 / 高考 / 自招
+const SPRINT_BASE = 20;
+const SPRINT_COMP = [0, 3, 6, 10, 15];       // 五科平均等级 D/C/B/A/S
+const AWARD_BONUS = { 金牌: 35, 银牌: 26, 铜牌: 20, 省队: 18, 省一: 10, 省二: 4 };
+const UNIVERSITY_LINES = [
+  { min: 690, name: 'top2' },
+  { min: 670, name: 'C9' },
+  { min: 650, name: '顶尖 985' },
+  { min: 620, name: '普通 985' },
+  { min: -Infinity, name: '211' }
+];
+const TOP2_REWARD = { money: 12000, reputation: 4, fame: 8, coachXp: 35 };
 
 // 学生事件
 const EVENT_CHANCE = 0.12;

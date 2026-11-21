@@ -1376,6 +1376,10 @@
               <span class="card-title">课内考试 <button class="help-dot" data-help-section="academic" type="button" title="查看课内帮助">?</button></span>
               <span class="card-note">每学年 4 次 · 下次：${nextW ? monthNumber(nextW) + ' 月上半月 · 第 ' + nextW + ' 回合' : '—'}</span>
             </div>
+            <div class="acad-tools">
+              <span>课内准备度：${Math.round(state.students.reduce((n, s) => n + (s.academicReady || 50), 0) / Math.max(1, state.students.length))}</span>
+              <button class="btn-ghost" data-academic-cram="1" type="button" ${state.stamina >= 1 ? '' : 'disabled'}>课内辅导 · 1 体力</button>
+            </div>
             ${ac ? `
               <div class="acad-summary">${ac.month} 月 · 全队平均 <b>${ac.avg}</b> 分${lag ? ` · <span class="down">${lag} 人偏低</span>` : ''}${ac.fund ? ` · 拨款 <span class="up">+¥${ac.fund}</span>` : ''}
                 ${ac.byGrade ? Object.keys(ac.byGrade).map(g => `<span class="acad-grade">${g} ${ac.byGrade[g].avg}/${ac.byGrade[g].target}${ac.byGrade[g].pass ? ' ✓' : ''}</span>`).join(' ') : ''}
@@ -1820,7 +1824,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-event-choice],[data-art-close],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1835,6 +1839,7 @@
       if (el.dataset.historyYear) { state.ui.historyYear = Number(el.dataset.historyYear); save(); render(); return; }
       if (el.dataset.artClose) { closeArt(); return; }
       if (el.dataset.eventChoice) { resolveEvent(el.dataset.eventChoice); return; }
+      if (el.dataset.academicCram) { if (!academicCram()) { setMsg('体力不足或没有学生。', 'bad'); render(); } return; }
       if (el.dataset.schoolClass) { if (!upgradeSchoolClass()) { setMsg('升级条件不足。', 'bad'); render(); } return; }
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }

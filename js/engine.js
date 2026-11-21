@@ -203,9 +203,87 @@
     return arr;
   }
 
+  function competitionRoute(stu) {
+    return Math.max(0, Math.min(1, (1.4 - (stu.disposition || 1)) / 1.2));
+  }
+  function academicSensitivity(stu) {
+    return 1.4 - 0.8 * competitionRoute(stu);
+  }
+  function academicReadyOf(stu) { return typeof stu.academicReady === 'number' ? stu.academicReady : 50; }
+  function studentBestAward(stu) {
+    const rank = { '省二': 1, '省一': 2, '省队': 3, '铜牌': 4, '银牌': 5, '金牌': 6, '集训队': 7 };
+    let best = null;
+    (stu.contestLog || []).forEach(l => {
+      const nation = l.id === 'nation';
+      if (nation && l.qualified && (!best || rank['集训队'] > rank[best])) best = '集训队';
+      if (!nation && l.team && (!best || rank['省队'] > rank[best])) best = '省队';
+      if (!nation && l.award === '一等' && (!best || rank['省一'] > rank[best])) best = '省一';
+      if (!nation && l.award === '二等' && (!best || rank['省二'] > rank[best])) best = '省二';
+      if (nation && ['金牌','银牌','铜牌'].includes(l.award) && (!best || rank[l.award] > rank[best])) best = l.award;
+    });
+    return best;
+  }
+  function high3AcademicAvg(stu) {
+    const scores = (stu.academicLog || []).slice(-4).map(l => l.score);
+    if (!scores.length) return 650;
+    return Math.round(scores.reduce((n, v) => n + v, 0) / scores.length);
+  }
+  function contractorHandover() {
+    if (!state.contract) return 0;
+    const ct = currentContractor();
+    if (!ct || !ct.handover) return 0;
+    const active = state.week - (state.contract.lastSwitchWeek || 0);
+    return active >= 8 ? ct.handover : 0;
+  }
+  function recordHigh3Outcome(stu) {
+    if (!stu || gradeLabel(stu) !== '高三' || stu.alumniRecorded) return null;
+    stu.alumniRecorded = true;
+    const avgTier = Math.round(MODULES.reduce((n, m) => n + tierIndex(stu.xp[m]), 0) / MODULES.length);
+    const compBonus = SPRINT_COMP[Math.max(0, Math.min(4, avgTier))] || 0;
+    const ready = academicReadyOf(stu);
+    const classBonus = [0, 0, 6, 10][state.schoolClass || 1] || 0;
+    const sprint = SPRINT_BASE + compBonus + Math.min(5, ready * 0.05) + classBonus;
+    const academicAvg = high3AcademicAvg(stu);
+    const finalAcademic = Math.round(academicAvg + sprint);
+    const award = studentBestAward(stu);
+    const awardBonus = award ? (AWARD_BONUS[award] || 0) : 0;
+    const handover = contractorHandover();
+    let selfAdmit = false;
+    if (award === '金牌' || award === '银牌') {
+      const base = award === '金牌' ? 0.45 : 0.25;
+      const orgBonus = handover * 0.012;
+      const acadBonus = Math.min(0.10, Math.max(0, finalAcademic - 650) * 0.0035);
+      const cap = award === '金牌' ? 0.90 : 0.75;
+      const p = Math.min(cap, base + orgBonus + acadBonus);
+      selfAdmit = Math.random() < p;
+    }
+    let university;
+    if (award === '集训队' || selfAdmit) university = 'top2';
+    else {
+      const score = finalAcademic + awardBonus + handover;
+      university = (UNIVERSITY_LINES.find(x => score >= x.min) || UNIVERSITY_LINES[UNIVERSITY_LINES.length - 1]).name;
+    }
+    const rec = {
+      season: seasonOf(state.week), week: state.week, name: stu.name, award: award || '无',
+      academicAvg, sprint, finalAcademic, awardBonus, handover,
+      selfAdmit, university, bond: stu.bond || 50
+    };
+    state.alumni = state.alumni || [];
+    state.alumni.push(rec);
+    if (university === 'top2') {
+      state.money += TOP2_REWARD.money;
+      state.reputation += TOP2_REWARD.reputation;
+      state.fame += TOP2_REWARD.fame;
+      gainCoachXp(TOP2_REWARD.coachXp, '带出 top2');
+      pushLog(`<b>杰出校友</b>：${stu.name} 升入 top2，学校奖励 ¥${TOP2_REWARD.money.toLocaleString('zh-CN')}、关系点 +${TOP2_REWARD.reputation}、名声 +${TOP2_REWARD.fame}。`);
+    }
+    pushLog(`<b>毕业去向</b>：${stu.name} · 高三均分 ${academicAvg} · 冲刺 +${Math.round(sprint)} → ${finalAcademic} · ${award ? award + ' +' + awardBonus : '无奖'} · 机构 +${handover} → ${university}${selfAdmit ? '（自招）' : ''}。`);
+    return rec;
+  }
   function retireStudent(id, reason) {
     const stu = state.students.find(s => s.id === id);
     if (!stu) return;
+    recordHigh3Outcome(stu);
     state.students = state.students.filter(s => s.id !== id);
     state.retired = (state.retired || 0) + 1;
     pushLog(`<b>${stu.name}</b> ${reason}，退队。`);
@@ -608,6 +686,8 @@
       talents,
       dil: neutral ? 1 : rndAptIn(t.apt),
       stress: stress,
+      leave: 0,
+      academicReady: 50,
       sick: false,
       weekActs: 0,
       joinSeason: 1,
@@ -976,6 +1056,7 @@
       tutorialDone: false,
       schoolClass: 1,
       yearly: [],
+      alumni: [],
       yearStart: { money: 2400, reputation: 0, fame: 0, retired: 0 },
       coach: { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 },
       eventsEnabled: typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document,
@@ -1108,11 +1189,11 @@
   function classPressureMul() { return schoolClassDef(state.schoolClass || 1).pressureMul; }
   function classRetireMul() { return schoolClassDef(state.schoolClass || 1).retireMul; }
   function academicAddStress(s, delta) {
-    const d = delta > 0 ? delta * coachStressMul() * classPressureMul() : delta;
+    const d = delta > 0 ? delta * coachStressMul() * classPressureMul() * academicSensitivity(s) : delta;
     s.stress = clampStress(s.stress + d);
   }
   function academicAddDisposition(s, delta) {
-    if (delta > 0) delta *= coachDispositionMul() * classPressureMul();
+    if (delta > 0) delta *= coachDispositionMul() * classPressureMul() * academicSensitivity(s);
     s.disposition = Math.max(0.2, Math.min(2, (s.disposition || 1) + delta));
   }
   function upgradeSchoolClass() {
@@ -2127,6 +2208,22 @@
     return true;
   }
 
+  function academicCram() {
+    if (state.ended || state.stamina < 1) return false;
+    const targets = healthyStudents();
+    if (!targets.length) return false;
+    state.stamina -= 1;
+    targets.forEach(s => {
+      const gain = 20 * (1.2 - 0.4 * competitionRoute(s));
+      s.academicReady = Math.min(100, academicReadyOf(s) + gain);
+      coachAddStress(s, -3);
+    });
+    pushLog(`<b>课内辅导</b>：全组课内准备度提升，压力 -3。`);
+    setMsg('已安排课内辅导。', 'ok');
+    save(); render();
+    return true;
+  }
+
   const ACADEMIC_MONTHS = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
 
   function monthPos(week) { return Math.floor(((week - 1) % SEASON_WEEKS) / 2); }
@@ -2154,7 +2251,10 @@
       const stressN = Math.max(0, Math.min(1, s.stress / 100));
       const q = W.apt * aptN + W.dili * dili + W.disp * (1 - dispN) + W.stress * (1 - stressN);
       const raw = (ACADEMIC.base + ACADEMIC.span * q) * (1 - ACADEMIC.noise + Math.random() * ACADEMIC.noise * 2);
-      return { sid: s.id, name: s.name, grade: gradeLabel(s), score: Math.min(750, Math.round(raw)), exempt: false };
+      const route = competitionRoute(s);
+      const readyAdj = (academicReadyOf(s) - 50) * 0.15;
+      const score = Math.max(0, Math.min(750, Math.round(raw * (1.02 - 0.04 * route) + readyAdj)));
+      return { sid: s.id, name: s.name, grade: gradeLabel(s), score, exempt: false };
     });
     const scored = entries.filter(e => !e.exempt);
     const byGrade = {};
@@ -2258,6 +2358,8 @@
   function advanceWeek() {
     state.weekPlan = [];
     state.students.forEach(s => {
+      const decay = 8 * (0.8 + 0.4 * (1 - competitionRoute(s)));
+      s.academicReady = Math.max(0, academicReadyOf(s) - decay);
       if (s.academicWeeks > 0) {
         s.academicWeeks -= 1;
         if (s.academicWeeks <= 0) { s.academicMul = 1; s.academicWeeks = 0; }
@@ -2658,6 +2760,7 @@
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
       if (typeof obj.schoolClass !== 'number' || obj.schoolClass < 1 || obj.schoolClass > 3) obj.schoolClass = 1;
       if (!Array.isArray(obj.yearly)) obj.yearly = [];
+      if (!Array.isArray(obj.alumni)) obj.alumni = [];
       if (!obj.yearStart || typeof obj.yearStart !== 'object') {
         obj.yearStart = { money: obj.money || 0, reputation: obj.reputation || 0, fame: obj.fame || 0, retired: obj.retired || 0 };
       }
@@ -2741,6 +2844,8 @@
         if (typeof s.academicWeeks !== 'number') s.academicWeeks = 0;
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
         if (typeof s.leave !== 'number') s.leave = 0;
+        if (typeof s.academicReady !== 'number') s.academicReady = 50;
+        if (typeof s.alumniRecorded !== 'boolean') s.alumniRecorded = false;
         s.sick = !!s.sick;
         s.weekActs = typeof s.weekActs === 'number' ? s.weekActs : 0;
         s.sickCount = typeof s.sickCount === 'number' ? s.sickCount : 0;

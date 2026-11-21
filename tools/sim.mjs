@@ -272,8 +272,12 @@ function run(seed) {
       console.log(`${String(d.year).padStart(2)} | ${d.students}/${d.groups} | ¥${d.money} | ${d.provRacers}人 最高${d.provMax} 均${avgScore} → ${d.省一}/${d.省二}/${d.省队} | ${d.natFinalists}人 → ${d.金}/${d.银}/${d.铜}/${d.集训队}`);
     });
   }
+  const alumni = s.alumni || [];
+  const top2 = alumni.filter(a => a.university === 'top2').length;
+  const c9 = alumni.filter(a => a.university === 'C9').length;
   return {
     seed,
+    top2, C9: c9,
     省一: acc.省一, 省二: acc.省二, 省队: acc.省队,
     首次省一: acc.firstProvWeek ? Math.ceil(acc.firstProvWeek / 24) : null,
     首次省队: acc.firstTeamWeek ? Math.ceil(acc.firstTeamWeek / 24) : null,
@@ -288,11 +292,11 @@ for (let seed = 1; seed <= seedCount; seed++) {
   const r = run(seed);
   rows.push(r);
   if (!quiet) {
-    console.log(`seed ${seed}: 首省一 ${r.首次省一 ?? '—'} 年 · 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 全S ${r.全S} 人 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役}`);
+    console.log(`seed ${seed}: 首省一 ${r.首次省一 ?? '—'} 年 · 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 全S ${r.全S} 人 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役} · top2 ${r.top2}`);
   }
 }
 
-const cols = ['省一', '省二', '省队', '金牌', '银牌', '铜牌', '集训队', '经费', '学生', '组', '全S', '名声', '退役'];
+const cols = ['省一', '省二', '省队', '金牌', '银牌', '铜牌', '集训队', 'top2', 'C9', '经费', '学生', '组', '全S', '名声', '退役'];
 const summary = {};
 for (const c of cols) summary[c] = avg(rows.map(r => Number(r[c]) || 0));
 const firsts = rows.map(r => r.首次省队).filter(x => x != null);

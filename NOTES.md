@@ -211,6 +211,14 @@ node tests/browser/exam.mjs
 - 弹窗处理，处理前不能推进；每个事件的较优选项都有代价（钱/体力/压力/请假），技能选项需要心理/管理/教学等级，并消耗体力或经费；体力从事件学生所在的分组扣，不去其他组。
 - 事件基础 +5 教练经验，技能选项额外 +10；心理技能会降低事件造成的压力/退役倾向，管理技能降低事件花费；请假学生 1 周内不能参加训练/考试。
 
+### 10.1.65 课内与高三出口
+
+- 学生增加 `academicReady`（0~100），每周自然衰减；教学楼「课内辅导」消耗 1 体力提升。
+- 课内考试加入路线修正（退役倾向低→竞赛倾向）与准备度修正；课内低分压力按课内敏感度放大。
+- 高三离队时计算：冲刺加成（基础 + 竞赛平均等级 + 准备度 + 班级）、高三课内均分、最高奖项加分、机构接手加成；集训队/金牌银牌自招可 top2；否则按折算分进入 top2/C9/顶尖985/普通985/211。
+- top2 奖励：¥12,000、关系点 +4、名声 +8、教练经验 +35（固定降低版）。
+- 机构接手需在学生离队前连续生效 ≥8 周。
+
 ### 10.1.7 年度报告 / 校史馆
 
 - 每年进入 7 月前自动记录上一学年快照到 `state.yearly`（最多 20 年）；
@@ -380,7 +388,7 @@ node tests/browser/exam.mjs
 
 Node（38 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
 
-`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）、`43-help`（帮助 / 5 步教程 / 目录 / 关闭重开）、`44-coach`（主教练经验/技能/重置）、`45-events`（学生事件 / 选项代价 / 技能门槛）、`46-art`（里程碑插画 / 队列 / 去重 / 无姓名）、`47-school-class`（竞赛班建制 / 一次性升级 / 三处倍率）、`48-history`（年度快照 / 校史馆 / 趋势图）。
+`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）、`43-help`（帮助 / 5 步教程 / 目录 / 关闭重开）、`44-coach`（主教练经验/技能/重置）、`45-events`（学生事件 / 选项代价 / 技能门槛）、`46-art`（里程碑插画 / 队列 / 去重 / 无姓名）、`47-school-class`（竞赛班建制 / 一次性升级 / 三处倍率）、`48-history`（年度快照 / 校史馆 / 趋势图）、`49-high3`（课内准备度 / 高三冲刺 / 大学档位 / top2 奖励）。
 
 教练：`20-facility` 覆盖招募/培训/解雇与按组加成。
 
