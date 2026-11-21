@@ -37,6 +37,10 @@
     move: (sid, gid) => moveStudent(sid, gid),
     train: (sid, mod) => startTraining(sid, mod),
     unlockCamp: () => unlockCamp(),
+    gainCoachXp: (n) => gainCoachXp(n, '调试'),
+    coachSkill: (id) => coachSkill(id),
+    allocateCoachSkill: (id) => allocateCoachSkill(id),
+    respecCoach: () => respecCoach(),
     openHelp: (section) => openHelp(section),
     closeHelp: () => closeHelp(),
     helpNext: () => helpNext(),
@@ -47,6 +51,6 @@
       MAX_GROUPS, ASSIST_BONUS, ASSIST_SALARY, ASSIST_COSTS, ASSIST_SALARIES, GROUP_CAP_BASE, GROUP_CAP_STEP, GROUP_CAP_MAX, CLASSROOM_COST_PER_HEAD,
       MODULES, TIERS, TIER_XP, ACTS, MAX_STAMINA, WEEKLY_COST_PER_STUDENT, TALENTS, SEASON_WEEKS,
       BASE_INCOME, INCOME_PER_POINT, STRESS_MAX, STRESS_HIGH, FACILITIES, MAINTENANCE, COACH_HIRE_COST, COACH_SALARY, SOURCE_TIERS, sourceTier, startXPForTier, COACH_TRAIN, COACH_FIRE, coachSalary, coachBonus, coachLevelFor, bankBonus, REP_MOCK_STEP, REP_AWARD, REP_GRADE_MULT, REP_FACILITY, REP_LV3_UPKEEP, REP_UPKEEP_EVERY, REP_TO_MONEY, MONEY_TO_REP, OFFSET_MAX_RATIO, METHOD, MAX_PLAN_ACTIONS, GENIUS_MINOR_CHANCE, GENIUS_MAJOR_CHANCE, learnMul, selectionQuantile, MOCK_LINES, MOCK_PASS, MOCK_EXCELLENT, MOCK_BONUS, MOCK_BONUS_EXCELLENT, MOCK_INTERVAL, MOCK_GRACE, roomCut, facilityMaintenance, fameTitle, FAME_AWARD, FAME_TITLES, FAME_DIMINISH, mockDiffByCount, MOCK_GRACE,
-      CONTEST_FIELDS, FIELD_BELL_SCALE, NEWBIE_SUBSIDY, newbieSubsidy, weeklyIncome, totalPoints, ELITE_GROUP_CAP, groupStaminaMax, TRAIN_PROGRAM, CONTRACTORS, CAMP_UNLOCK_REP, CONTRACT_GRACE_WEEKS, CONTRACT_SWITCH_CD, currentContractor, contractorCampMul, contractorDailyMul, contractorCoachGrowth, contractorCampCostMul, CONTRACTOR_ID_MAP, campMoney, estimateStudyGain, unlockCamp, signContractor
+      CONTEST_FIELDS, FIELD_BELL_SCALE, NEWBIE_SUBSIDY, newbieSubsidy, weeklyIncome, totalPoints, ELITE_GROUP_CAP, groupStaminaMax, TRAIN_PROGRAM, CONTRACTORS, CAMP_UNLOCK_REP, CONTRACT_GRACE_WEEKS, CONTRACT_SWITCH_CD, currentContractor, contractorCampMul, contractorDailyMul, contractorCoachGrowth, contractorCampCostMul, CONTRACTOR_ID_MAP, COACH_LEVEL_XP, COACH_SKILL_MAX, COACH_SKILLS, COACH_RESPEC, campMoney, estimateStudyGain, unlockCamp, signContractor
     }
   };

@@ -763,10 +763,11 @@
     if (adminTab === 'source') {
       body = `<div class="grid single"><div class="col">${renderSourceCard()}</div></div>`;
     } else if (adminTab === 'staff') {
-      body = `<div class="grid admin2">
-        <div class="col">${renderMethodCard()}${renderCoachCard()}</div>
-        <div class="col">${renderTrainingCard()}</div>
-      </div>`;
+      body = `${renderCoachProfileCard()}
+        <div class="grid admin2">
+          <div class="col">${renderMethodCard()}${renderCoachCard()}</div>
+          <div class="col">${renderTrainingCard()}</div>
+        </div>`;
     } else if (adminTab === 'facility') {
       body = renderFacilityCards();
     } else {
@@ -1497,6 +1498,50 @@
       </div>`;
   }
 
+
+  function renderCoachProfileCard() {
+    const c = state.coach || {};
+    const lv = c.level || 1;
+    const curXp = c.xp || 0;
+    const prev = COACH_LEVEL_XP[lv - 1] || 0;
+    const next = COACH_LEVEL_XP[lv] || null;
+    const pct = next ? Math.max(0, Math.min(100, Math.round((curXp - prev) / Math.max(1, next - prev) * 100))) : 100;
+    const eff = id => {
+      const p = (c.skills && c.skills[id]) || 0;
+      if (id === 'teaching') return `全队学习 +${p * 3 + (p >= COACH_SKILL_MAX ? 5 : 0)}%`;
+      if (id === 'psych') return `压力增长 -${p * 5}%${p >= COACH_SKILL_MAX ? ' · 每周减压 +1' : ''}`;
+      return `学生成本 -${p * 2}% · 设施维护 -${p * 4}%${p >= COACH_SKILL_MAX ? ' · 每 4 回合 +1 体力' : ''}`;
+    };
+    const rows = Object.keys(COACH_SKILLS).map(id => {
+      const p = (c.skills && c.skills[id]) || 0;
+      const can = (c.points || 0) > 0 && p < COACH_SKILL_MAX;
+      return `<div class="coach-skill-row">
+        <div class="coach-skill-main">
+          <b>${COACH_SKILLS[id].name}</b> <span class="fac-lv">${p} / ${COACH_SKILL_MAX}</span>
+          <div class="scout-sub">${eff(id)}</div>
+        </div>
+        <button class="btn-ghost btn-coach" data-coach-skill="${id}" type="button" ${can ? '' : 'disabled'}>+1</button>
+      </div>`;
+    }).join('');
+    const cd = COACH_RESPEC.cd - (state.week - (c.lastRespecWeek || -999));
+    const canRespec = lv >= 2 && (c.freeRespec || cd <= 0);
+    const respecText = c.freeRespec ? '重新规划（首次免费）' : `重新规划（¥${COACH_RESPEC.money.toLocaleString('zh-CN')} + ${COACH_RESPEC.rep} 关系点）`;
+    return `
+      <div class="card coach-profile">
+        <div class="card-head">
+          <span class="card-title">主教练</span>
+          <span class="card-note">Lv.${lv} · 已获得 ${c.earned || 0} 点 · 可用 ${c.points || 0} 点</span>
+        </div>
+        <div class="coach-xp"><div class="coach-xp-fill" style="width:${pct}%"></div></div>
+        <div class="scout-sub">${next ? `经验 ${curXp} / ${next}（再升 1 级得 1 点）` : '已满级'}${c.freeRespec ? '' : cd > 0 ? ` · 重置冷却 ${cd} 回合` : ''}</div>
+        <div class="coach-skills">${rows}</div>
+        <div class="coach-respec">
+          <button class="btn-ghost" data-coach-respec="1" type="button" ${canRespec ? '' : 'disabled'}>${respecText}</button>
+          <span class="fac-maint">重置会返还全部技能点；冷却 ${COACH_RESPEC.cd} 回合。</span>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -1597,7 +1642,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1607,6 +1652,8 @@
       if (el.dataset.helpSection) { openHelp(el.dataset.helpSection); return; }
       if (el.dataset.helpStep) { Number(el.dataset.helpStep) > 0 ? helpNext() : helpPrev(); return; }
       if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
+      if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
+      if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
       if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
       if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
       if (el.dataset.facility) { upgradeFacility(el.dataset.facility); return; }

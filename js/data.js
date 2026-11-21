@@ -159,6 +159,16 @@ const COACH_TRAIN = {
   3: { money: 3500, rep: 15, turns: 3 }
 };
 const COACH_FIRE = { money: 1000, rep: 5 };
+
+// 主教练成长
+const COACH_LEVEL_XP = [0, 300, 800, 1500, 2500];
+const COACH_SKILL_MAX = 5;
+const COACH_SKILLS = {
+  teaching: { name: '教学' },
+  psych:    { name: '心理' },
+  manage:   { name: '管理' }
+};
+const COACH_RESPEC = { money: 5000, rep: 3, cd: 12 };
 // 每周维护费：教练按年级计（每级一档）、题库按等级、教室按人数 × 等级
 // 声望：模拟考超过达标线就按超出幅度给 1~5 点；比赛按学生年级乘倍率
 const REP_MOCK_STEP = 10;        // 每高出达标线 10 分 +1 点，不封顶

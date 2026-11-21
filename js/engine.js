@@ -346,7 +346,7 @@
 
   function learnMul() {
     const pts = (state && state.method && state.method.learn) || 0;
-    return GLOBAL_LEARN_MUL * (1 + Math.min(METHOD.learn.cap, pts * METHOD.learn.perPoint));
+    return GLOBAL_LEARN_MUL * (1 + Math.min(METHOD.learn.cap, pts * METHOD.learn.perPoint)) * coachTeachingMul();
   }
 
   function selectionQuantile() {
@@ -766,6 +766,7 @@
       money: 2400,
       campUnlocked: !!neutral,
       tutorialDone: false,
+      coach: { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 },
       contract: null,
       groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
       coaches: 0,
@@ -882,11 +883,89 @@
     return (state.coachList || []).filter(c => !c.gifted).reduce((n, c) => n + (COACH_SALARY[c.level] || 0), 0);
   }
 
+  function coachSkill(id) {
+    return (state.coach && state.coach.skills && state.coach.skills[id]) || 0;
+  }
+  function coachLevelForXp(xp) {
+    let lv = 1;
+    for (let i = 1; i < COACH_LEVEL_XP.length; i++) if (xp >= COACH_LEVEL_XP[i]) lv = i + 1;
+    return lv;
+  }
+  function gainCoachXp(n, reason) {
+    if (!state.coach || !n || n <= 0) return;
+    const old = state.coach.level || 1;
+    state.coach.xp = (state.coach.xp || 0) + n;
+    const now = coachLevelForXp(state.coach.xp);
+    if (now > old) {
+      state.coach.level = now;
+      const add = now - old;
+      state.coach.earned = (state.coach.earned || 0) + add;
+      state.coach.points = (state.coach.points || 0) + add;
+      pushLog(`<b>教练升级</b>：Lv.${now}${state.coach.earned ? `，获得 ${add} 点技能点` : ''}${reason ? `（${reason}）` : ''}。`);
+    }
+  }
+  function coachMilestone(key, reason) {
+    if (!state.coach) return;
+    state.coach.milestones = state.coach.milestones || {};
+    if (state.coach.milestones[key]) return;
+    state.coach.milestones[key] = true;
+    state.coach.earned = (state.coach.earned || 0) + 1;
+    state.coach.points = (state.coach.points || 0) + 1;
+    pushLog(`<b>教练里程碑</b>：${reason}，获得 1 点技能点。`);
+  }
+  function coachTeachingMul() {
+    const p = coachSkill('teaching');
+    return 1 + 0.03 * p + (p >= COACH_SKILL_MAX ? 0.05 : 0);
+  }
+  function coachStressMul() { return Math.max(0, 1 - 0.05 * coachSkill('psych')); }
+  function coachDispositionMul() { return Math.max(0, 1 - 0.05 * coachSkill('psych')); }
+  function coachManageCostMul() { return Math.max(0, 1 - 0.02 * coachSkill('manage')); }
+  function coachManageMaintMul() { return Math.max(0, 1 - 0.04 * coachSkill('manage')); }
+  function coachAddStress(s, delta) {
+    const d = delta > 0 ? delta * coachStressMul() : delta;
+    s.stress = clampStress(s.stress + d);
+  }
+  function coachAddDisposition(s, delta) {
+    if (delta > 0) delta *= coachDispositionMul();
+    s.disposition = Math.max(0.2, Math.min(2, (s.disposition || 1) + delta));
+  }
+  function allocateCoachSkill(id) {
+    if (!COACH_SKILLS[id]) return false;
+    if (!state.coach || state.coach.points <= 0) return false;
+    if (coachSkill(id) >= COACH_SKILL_MAX) return false;
+    state.coach.points -= 1;
+    state.coach.skills[id] = coachSkill(id) + 1;
+    pushLog(`<b>教练技能</b>：${COACH_SKILLS[id].name} 提升到 ${state.coach.skills[id]} 级。`);
+    save();
+    render();
+    return true;
+  }
+  function respecCoach() {
+    if (!state.coach || state.coach.level < 2) return false;
+    const c = state.coach;
+    const free = !!c.freeRespec;
+    const cd = COACH_RESPEC.cd - (state.week - (c.lastRespecWeek || -999));
+    if (!free && cd > 0) return false;
+    if (!free) {
+      if (state.money < COACH_RESPEC.money || state.reputation < COACH_RESPEC.rep) return false;
+      state.money -= COACH_RESPEC.money;
+      state.reputation -= COACH_RESPEC.rep;
+    }
+    c.skills = { teaching: 0, psych: 0, manage: 0 };
+    c.points = c.earned || 0;
+    c.freeRespec = false;
+    c.lastRespecWeek = state.week;
+    pushLog(`<b>教练重新规划</b>：返还全部技能点${free ? '（首次免费）' : `（¥${COACH_RESPEC.money} + ${COACH_RESPEC.rep} 关系点）`}。`);
+    save();
+    render();
+    return true;
+  }
+
   function weeklyCost() {
-    return WEEKLY_COST_PER_STUDENT * state.students.length
+    return WEEKLY_COST_PER_STUDENT * state.students.length * coachManageCostMul()
       + (ASSIST_SALARIES[state.groups.length - 1] || 0)
       + coachSalary()
-      + facilityMaintenance();
+      + facilityMaintenance() * coachManageMaintMul();
   }
 
   /* ============================== 随机 ============================== */
@@ -1058,7 +1137,7 @@
       // 考得差压力大，考得好可以减压；考崩了额外加一层
       let stressDelta = Math.round(diff.stress - EXAM_STRESS_PER_SCORE * total);
       if (total / EXAM_MAX < EXAM_LOW_RATIO) stressDelta += EXAM_LOW_EXTRA_STRESS;
-      stu.stress = clampStress(stu.stress + stressDelta);
+      coachAddStress(stu, stressDelta);
       stu.weekActs = (stu.weekActs || 0) + 1;
 
       return {
@@ -1307,6 +1386,12 @@
     };
     state.contestHistory = state.contestHistory || [];
     state.contestHistory.push(state.lastContest);
+    const cAwards = rec.awards || {};
+    const cCount = k => (cAwards[k] || []).length;
+    gainCoachXp(cCount('省一') * 15 + cCount('省队') * 30 + cCount('集训队') * 60);
+    if (cCount('省一') > 0) coachMilestone('firstProvFirst', '首次省一');
+    if (cCount('省队') > 0) coachMilestone('firstTeam', '首次省队');
+    if (cCount('集训队') > 0) coachMilestone('firstCamp', '首次集训队');
     if (state.contestHistory.length > 12) state.contestHistory = state.contestHistory.slice(-12);
     // 只保留最近 3 个学年的比赛记录，避免存档无限膨胀
     const keepFrom = Math.max(1, seasonOf(state.week) - 2);
@@ -1653,7 +1738,7 @@
       const pressure = inRetireWeek ? 5 : 10;
       const cutPct = inRetireWeek ? 0 : 0.2;   // 退役周不扣学费
       retireStudent(stu.id, '被教练劝退');
-      state.students.forEach(x => { x.stress = clampStress(x.stress + pressure); });
+      state.students.forEach(x => { coachAddStress(x, pressure); });
       if (cutPct > 0) state.incomeCut = { pct: cutPct, weeks: 2 };
       if (state.retire && !inPending) {
         state.retire.list.forEach(x => { x.chance = Math.min(1, x.chance + 0.08); });
@@ -1712,7 +1797,7 @@
         });
 
         const sd = Math.max(1, Math.round(rollStress(a.stress, a.stressSpread) * talentStressMul(s) * (1 - roomCut()) / (s.dil || 1)));
-        s.stress = clampStress(s.stress + sd);
+        coachAddStress(s, sd);
         if (a.campDiff && Math.random() < 0.2) {
           const pool = positiveTalents().filter(id => !hasTalent(s, id));
           if (pool.length) {
@@ -1735,7 +1820,7 @@
       const isCrit = Math.random() < CRIT_CHANCE;
       const realDelta = isCrit ? Math.round(delta * CRIT_MULT) : delta;
       const before = s.stress;
-      s.stress = clampStress(s.stress + realDelta);
+      coachAddStress(s, realDelta);
       const drop = Math.round(before - s.stress);
       const critTag = isCrit ? '<span class="crit">格外舒畅</span>' : '';
       let cured = '';
@@ -1775,7 +1860,7 @@
             s.xp[pm] = clampXP(before + gain);
             total += s.xp[pm] - before;
           });
-          s.stress = clampStress(s.stress + Math.max(1, Math.round(rollStress(PASSIVE_STRESS, 1) * talentStressMul(s) * (1 - roomCut()) / (s.dil || 1))));
+          coachAddStress(s, Math.max(1, Math.round(rollStress(PASSIVE_STRESS, 1) * talentStressMul(s) * (1 - roomCut()) / (s.dil || 1))));
           s.weekActs = (s.weekActs || 0) + 1;
           passive.push(`${s.name} <span class="up">+${total}</span>`);
         });
@@ -1844,16 +1929,16 @@
         s.academicLog.push({ week: state.week, score: e.score, avg, target });
         if (s.academicLog.length > 6) s.academicLog = s.academicLog.slice(-6);
         if (e.score < target - ACADEMIC.majorGap) {
-          s.stress = clampStress(s.stress + ACADEMIC.majorStress);
-          s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.majorDisp);
+          coachAddStress(s, ACADEMIC.majorStress);
+          coachAddDisposition(s, ACADEMIC.majorDisp);
           e.state = '落后';
         } else if (e.score < target - ACADEMIC.minorGap) {
-          s.stress = clampStress(s.stress + ACADEMIC.minorStress);
-          s.disposition = Math.min(2, (s.disposition || 1) + ACADEMIC.minorDisp);
+          coachAddStress(s, ACADEMIC.minorStress);
+          coachAddDisposition(s, ACADEMIC.minorDisp);
           e.state = '偏低';
         } else if (e.score >= target + ACADEMIC.excellentGap) {
-          s.stress = clampStress(s.stress + ACADEMIC.excellentStress);
-          s.disposition = Math.max(0.2, (s.disposition || 1) + ACADEMIC.excellentDisp);
+          coachAddStress(s, ACADEMIC.excellentStress);
+          coachAddDisposition(s, ACADEMIC.excellentDisp);
           e.state = '优秀';
         } else {
           e.state = '达标';
@@ -1862,6 +1947,7 @@
     });
     entries.filter(e => e.exempt).forEach(e => { e.state = '免考'; });
     if (fund > 0) state.money += fund;
+    gainCoachXp(Object.keys(summary).filter(g => summary[g].pass).length * 10);
     const avg = Math.round(scored.reduce((n, e) => n + e.score, 0) / Math.max(1, scored.length));
     state.lastAcademic = { week: state.week, month, entries, avg, byGrade: summary, fund };
     const lag = scored.filter(e => e.state === '落后' || e.state === '偏低').length;
@@ -1961,6 +2047,8 @@
       pushLog(`结算：学费 <span class="up">+¥${income}</span>，支出 <span class="down">-¥${cost}</span>${state.groups.length > 1 ? `（含 ${state.groups.length - 1} 名助理教练薪资）` : ''}`);
     }
 
+    gainCoachXp(4);
+
     // 每 4 周一次模拟考（在本周结束时按当前水平出分）
     if (state.week % MOCK_INTERVAL === 0) {
       runMockExam();
@@ -1975,7 +2063,12 @@
     if ((state.week - 1) % SEASON_WEEKS === 8) {
       const grads = state.students.filter(x => gradeLabel(x) === '高三');
       if (grads.length) {
-        grads.forEach(x => retireStudent(x.id, '高三赛季结束，毕业离队'));
+        grads.forEach(x => {
+          const tiers = MODULES.map(m => tierIndex(x.xp[m]));
+          if (tiers.every(i => i >= 4)) gainCoachXp(50);
+          else if (tiers.every(i => i >= 3)) gainCoachXp(20);
+          retireStudent(x.id, '高三赛季结束，毕业离队');
+        });
         pushLog(`<b>毕业</b>：高三赛季结束，${grads.length} 名学生离队。`);
       }
     }
@@ -1997,6 +2090,9 @@
     const dormHeal = dormCut();
     if (dormHeal > 0) {
       state.students.forEach(x => { x.stress = clampStress(x.stress - dormHeal); });
+    }
+    if (coachSkill('psych') >= COACH_SKILL_MAX) {
+      state.students.forEach(x => { x.stress = clampStress(x.stress - 1); });
     }
 
     // 2) 压力过载的人病倒
@@ -2071,7 +2167,8 @@
       }
     });
 
-    state.groups.forEach(g => { g.stamina = groupStaminaMax(g); });
+    const coachStaminaBonus = coachSkill('manage') >= COACH_SKILL_MAX && state.week % 4 === 0 ? 1 : 0;
+    state.groups.forEach(g => { g.stamina = groupStaminaMax(g) + coachStaminaBonus; });
     state.students.forEach(s => { s.weekActs = 0; });
 
     const selNow = findStudent(state.ui.sid);
@@ -2301,6 +2398,18 @@
       // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
+      if (!obj.coach || typeof obj.coach !== 'object') {
+        obj.coach = { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 };
+      } else {
+        obj.coach.skills = Object.assign({ teaching: 0, psych: 0, manage: 0 }, obj.coach.skills || {});
+        obj.coach.milestones = obj.coach.milestones || {};
+        if (typeof obj.coach.xp !== 'number') obj.coach.xp = 0;
+        if (typeof obj.coach.level !== 'number') obj.coach.level = coachLevelForXp(obj.coach.xp);
+        if (typeof obj.coach.points !== 'number') obj.coach.points = 0;
+        if (typeof obj.coach.earned !== 'number') obj.coach.earned = 0;
+        if (typeof obj.coach.freeRespec !== 'boolean') obj.coach.freeRespec = true;
+        if (typeof obj.coach.lastRespecWeek !== 'number') obj.coach.lastRespecWeek = -999;
+      }
       obj.ui = obj.ui || {};
       if (typeof obj.ui.helpOpen !== 'boolean') obj.ui.helpOpen = false;
       if (typeof obj.ui.helpSection !== 'string') obj.ui.helpSection = 'quickstart';

@@ -669,3 +669,13 @@
 .help-dot{border:1px solid var(--line);background:#fff;color:var(--muted);width:18px;height:18px;border-radius:50%;font:11px/1 inherit;cursor:pointer;vertical-align:middle;position:relative;top:-1px;margin-left:5px;padding:0}
 .help-dot:hover{color:#2f6fed;border-color:#bcd0f7;background:#f2f6fe}
 .help-empty{padding:12px 10px;font-size:12px;color:var(--muted)}
+
+/* 主教练档案 */
+.coach-profile{padding-bottom:14px}
+.coach-xp{height:8px;border-radius:5px;background:#eef1f6;overflow:hidden;margin:10px 16px 6px}
+.coach-xp-fill{height:100%;background:linear-gradient(90deg,#4f8ef7,#7aa8ff);border-radius:5px;transition:width .2s}
+.coach-profile>.scout-sub{padding:0 16px}
+.coach-skills{margin:10px 16px 0;border-top:1px solid var(--line)}
+.coach-skill-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eef0f4}
+.coach-skill-main{min-width:0}
+.coach-respec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px 0}
