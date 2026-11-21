@@ -13,6 +13,7 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 
 G.reset({ neutral: true });
 let st = G.getState();
+st.schoolClass = 2;
 check(st.coach && st.coach.level === 1 && st.coach.xp === 0, '初始教练状态不对');
 G.gainCoachXp(300);
 st = G.getState();

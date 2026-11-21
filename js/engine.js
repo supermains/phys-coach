@@ -346,7 +346,7 @@
 
   function learnMul() {
     const pts = (state && state.method && state.method.learn) || 0;
-    return GLOBAL_LEARN_MUL * (1 + Math.min(METHOD.learn.cap, pts * METHOD.learn.perPoint)) * coachTeachingMul();
+    return GLOBAL_LEARN_MUL * (1 + Math.min(METHOD.learn.cap, pts * METHOD.learn.perPoint)) * coachTeachingMul() * classLearnMul();
   }
 
   function selectionQuantile() {
@@ -919,6 +919,7 @@
       money: 2400,
       campUnlocked: !!neutral,
       tutorialDone: false,
+      schoolClass: 1,
       coach: { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 },
       eventsEnabled: typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document,
       events: { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 },
@@ -1042,6 +1043,34 @@
 
   function coachSkill(id) {
     return (state.coach && state.coach.skills && state.coach.skills[id]) || 0;
+  }
+  function schoolClassDef(level) {
+    return SCHOOL_CLASSES.find(x => x.level === level) || SCHOOL_CLASSES[0];
+  }
+  function classLearnMul() { return schoolClassDef(state.schoolClass || 1).learnMul; }
+  function classPressureMul() { return schoolClassDef(state.schoolClass || 1).pressureMul; }
+  function classRetireMul() { return schoolClassDef(state.schoolClass || 1).retireMul; }
+  function academicAddStress(s, delta) {
+    const d = delta > 0 ? delta * coachStressMul() * classPressureMul() : delta;
+    s.stress = clampStress(s.stress + d);
+  }
+  function academicAddDisposition(s, delta) {
+    if (delta > 0) delta *= coachDispositionMul() * classPressureMul();
+    s.disposition = Math.max(0.2, Math.min(2, (s.disposition || 1) + delta));
+  }
+  function upgradeSchoolClass() {
+    const cur = state.schoolClass || 1;
+    const next = SCHOOL_CLASSES.find(x => x.level === cur + 1);
+    if (!next || !next.cost) return false;
+    const c = next.cost;
+    if (state.money < c.money || state.reputation < c.reputation || state.fame < (c.fame || 0)) return false;
+    state.money -= c.money;
+    state.reputation -= c.reputation;
+    state.schoolClass = next.level;
+    pushLog(`<b>学校支持升级</b>：${next.name}成立（一次性投入 ¥${c.money.toLocaleString('zh-CN')} + ${c.reputation} 关系点）。`);
+    save();
+    render();
+    return true;
   }
   function coachLevelForXp(xp) {
     let lv = 1;
@@ -1339,7 +1368,7 @@
     if (hasTalent(stu, 'depression')) p += 0.06;
     if (hasTalent(stu, 'optimist')) p -= 0.06;
     p = Math.max(0.03, p) * (stu.disposition || 1);
-    p = Math.max(0.02, Math.min(0.98, p));
+    p = Math.max(0.02, Math.min(0.98, p * classRetireMul()));
     if (p < AUTO_STAY) return 0;      // 太低：直接留队
     if (p > AUTO_RETIRE) return 1;    // 太高：直接退役
     return p;
@@ -2092,16 +2121,16 @@
         s.academicLog.push({ week: state.week, score: e.score, avg, target });
         if (s.academicLog.length > 6) s.academicLog = s.academicLog.slice(-6);
         if (e.score < target - ACADEMIC.majorGap) {
-          coachAddStress(s, ACADEMIC.majorStress);
-          coachAddDisposition(s, ACADEMIC.majorDisp);
+          academicAddStress(s, ACADEMIC.majorStress);
+          academicAddDisposition(s, ACADEMIC.majorDisp);
           e.state = '落后';
         } else if (e.score < target - ACADEMIC.minorGap) {
-          coachAddStress(s, ACADEMIC.minorStress);
-          coachAddDisposition(s, ACADEMIC.minorDisp);
+          academicAddStress(s, ACADEMIC.minorStress);
+          academicAddDisposition(s, ACADEMIC.minorDisp);
           e.state = '偏低';
         } else if (e.score >= target + ACADEMIC.excellentGap) {
-          coachAddStress(s, ACADEMIC.excellentStress);
-          coachAddDisposition(s, ACADEMIC.excellentDisp);
+          academicAddStress(s, ACADEMIC.excellentStress);
+          academicAddDisposition(s, ACADEMIC.excellentDisp);
           e.state = '优秀';
         } else {
           e.state = '达标';
@@ -2569,6 +2598,7 @@
       // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
+      if (typeof obj.schoolClass !== 'number' || obj.schoolClass < 1 || obj.schoolClass > 3) obj.schoolClass = 1;
       if (!obj.events || typeof obj.events !== 'object') {
         obj.events = { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 };
       } else {

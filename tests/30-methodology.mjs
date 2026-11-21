@@ -16,6 +16,7 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 {
   G.reset({ neutral: true });
   const st = G.getState();
+  st.schoolClass = 2;   // 方法论测试排除竞赛班学习倍率
   st.reputation = 500;
   G.invest('learn', 50);
   check(Math.abs(C.learnMul() - 2.1) < 1e-9, '投 50 点学习加成不是 5%×1.5：' + C.learnMul());

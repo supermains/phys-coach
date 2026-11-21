@@ -170,6 +170,16 @@ const COACH_SKILLS = {
 };
 const COACH_RESPEC = { money: 5000, rep: 3, cd: 12 };
 
+// 学校支持 / 竞赛班建制：开局兴趣小组，逐级一次性升级
+const SCHOOL_CLASSES = [
+  { level: 1, name: '兴趣小组', learnMul: 0.94, pressureMul: 1.20, retireMul: 1.05,
+    cost: null, desc: '零散训练，课内仍是主要任务。' },
+  { level: 2, name: '竞赛班', learnMul: 1.00, pressureMul: 1.00, retireMul: 1.00,
+    cost: { money: 45000, reputation: 35, fame: 40 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解。' },
+  { level: 3, name: '拔尖班', learnMul: 1.05, pressureMul: 0.85, retireMul: 0.85,
+    cost: { money: 150000, reputation: 90, fame: 100 }, desc: '学校重点支持，学生更稳定、训练更系统。' }
+];
+
 // 学生事件
 const EVENT_CHANCE = 0.12;
 const EVENT_MIN_GAP = 3;

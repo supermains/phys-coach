@@ -685,6 +685,47 @@
       </div>`;
   }
 
+
+  function renderSchoolClassCard() {
+    const cur = schoolClassDef(state.schoolClass || 1);
+    const next = SCHOOL_CLASSES.find(x => x.level === cur.level + 1);
+    const cost = next && next.cost;
+    const reason = cost
+      ? (state.money < cost.money ? `还差 ¥${(cost.money - state.money).toLocaleString('zh-CN')}`
+        : state.reputation < cost.reputation ? `关系点还差 ${cost.reputation - state.reputation}`
+        : state.fame < (cost.fame || 0) ? `名声还差 ${(cost.fame || 0) - state.fame}` : '')
+      : '';
+    const can = !!cost && !reason;
+    const effect = x => `<span class="class-eff">学习 ×${x.learnMul.toFixed(2)}</span><span class="class-eff">课内压力 ×${x.pressureMul.toFixed(2)}</span><span class="class-eff">退役概率 ×${x.retireMul.toFixed(2)}</span>`;
+    return `
+      <div class="card school-class">
+        <div class="card-head">
+          <span class="card-title">学校支持 · 竞赛班建制</span>
+          <span class="card-note">一次性投入，无年费</span>
+        </div>
+        <div class="school-class-row">
+          <div>
+            <div class="school-class-name">${cur.name}</div>
+            <div class="school-class-effects">${effect(cur)}</div>
+            <div class="scout-sub">${cur.desc}</div>
+          </div>
+          <span class="coach-tag">当前</span>
+        </div>
+        ${next ? `<div class="school-class-row next">
+          <div>
+            <div class="school-class-name">${next.name} <span class="fac-lv">升级后</span></div>
+            <div class="school-class-effects">${effect(next)}</div>
+            <div class="scout-sub">${next.desc}</div>
+          </div>
+          <div class="class-action">
+            <button class="btn-primary" data-school-class="1" type="button" ${can ? '' : 'disabled'}>升级 · ¥${cost.money.toLocaleString('zh-CN')} · ${cost.reputation} 关系点${cost.fame ? ` · 名声 ${cost.fame}` : ''}</button>
+            ${reason ? `<div class="fac-maint bad">${reason}</div>` : ''}
+          </div>
+        </div>` : '<div class="school-class-row"><span class="fac-max">已到最高档</span></div>'}
+        <div class="fac-note">竞赛班影响全队学习、课内低分带来的压力/退役倾向，以及学生退役概率；升级后永久生效。</div>
+      </div>`;
+  }
+
   function renderFacilityCards() {
     const cards = [];
     const addCard = (key, f, title, lv) => {
@@ -772,7 +813,7 @@
           <div class="col">${renderTrainingCard()}</div>
         </div>`;
     } else if (adminTab === 'facility') {
-      body = renderFacilityCards();
+      body = `${renderSchoolClassCard()}${renderFacilityCards()}`;
     } else {
       body = `<div class="grid single"><div class="col">${renderContractCard()}</div></div>`;
     }
@@ -1710,7 +1751,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-event-choice],[data-art-close],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-event-choice],[data-art-close],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1722,6 +1763,7 @@
       if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
       if (el.dataset.artClose) { closeArt(); return; }
       if (el.dataset.eventChoice) { resolveEvent(el.dataset.eventChoice); return; }
+      if (el.dataset.schoolClass) { if (!upgradeSchoolClass()) { setMsg('升级条件不足。', 'bad'); render(); } return; }
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
       if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
