@@ -192,7 +192,7 @@ const UNIVERSITY_LINES = [
   { min: -Infinity, name: '211' }
 ];
 const TOP2_REWARD = { money: 12000, reputation: 4, fame: 8, coachXp: 35 };
-const UNIVERSITY_SCORE_SCALE = 0.90;
+const UNIVERSITY_SCORE_SCALE = 0.93;
 
 // 学生事件
 const EVENT_CHANCE = 0.12;
