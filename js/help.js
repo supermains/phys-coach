@@ -111,6 +111,18 @@ window.HELP_SECTIONS = [
       <div class="help-tip"><b>常见误区：</b>外培不是难度越高越好，难度比学生高 1 档左右收益最高；机构年费每年自动续，签字前先看现金流。</div>`
   },
   {
+    id: 'school', group: '系统', title: '竞赛班建制', keywords: ['竞赛班','兴趣小组','拔尖班','学校支持','课内','退役倾向'],
+    render: () => `
+      <h2>竞赛班建制</h2>
+      <p class="help-lead">学校越支持竞赛，学生训练越系统、课内干扰越小、越不容易退役；升级是一次性投入，没有年费。</p>
+      <table class="help-table">
+        <tr><th>档位</th><th>学习</th><th>课内压力</th><th>退役概率</th><th>一次性投入</th></tr>
+        ${SCHOOL_CLASSES.map(c => `<tr><td>${c.name}</td><td>×${c.learnMul.toFixed(2)}</td><td>×${c.pressureMul.toFixed(2)}</td><td>×${c.retireMul.toFixed(2)}</td><td>${c.cost ? `¥${c.cost.money.toLocaleString('zh-CN')} + ${c.cost.reputation} 关系点${c.cost.fame ? ` + 名声 ${c.cost.fame}` : ''}` : '开局自带'}</td></tr>`).join('')}
+      </table>
+      <p>开局是兴趣小组，逐级升级到竞赛班、拔尖班。升级后永久生效，没有年费或维护费。</p>
+      <div class="help-tip"><b>常见误区：</b>没有竞赛班不是不能参赛，而是训练效率低、课内低分时压力更大、学生更容易退役；先升竞赛班，再考虑拔尖班。</div>`
+  },
+  {
     id: 'academic', group: '系统', title: '课内考试', keywords: ['课内','考试','目标线','拨款','压力','退役倾向'],
     render: () => `
       <h2>课内考试</h2>

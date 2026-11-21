@@ -38,7 +38,11 @@ G.openHelp('student');
 html = els.get('app').innerHTML;
 check(html.includes('学生与成长') && html.includes('潜力上限'), '学生章节内容不完整');
 G.closeHelp();
-check(sb.window.HELP_SECTIONS.length === 7, '章节数量不是 7：' + sb.window.HELP_SECTIONS.length);
+G.openHelp('school');
+html = els.get('app').innerHTML;
+check(html.includes('竞赛班建制') && html.includes('拔尖班'), '竞赛班帮助章节不完整');
+G.closeHelp();
+check(sb.window.HELP_SECTIONS.length === 8, '章节数量不是 8：' + sb.window.HELP_SECTIONS.length);
 
 
 /* P1：搜索过滤 + 上下文帮助按钮 */
