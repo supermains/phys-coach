@@ -23,7 +23,7 @@ check(st.artQueue.length === 4, '队列数量不对：' + st.artQueue.length);
 sb.render();
 let html = els.get('app').innerHTML;
 check(html.includes('art-overlay') && html.includes('首次集训队'), '插画弹窗没有渲染');
-check(html.includes('assets/art/first-camp.svg'), '插画路径不对');
+check(html.includes('assets/art/first-camp.webp'), '插画路径不对');
 
 check(G.closeArt() === true, '关闭插画失败');
 st = G.getState();
