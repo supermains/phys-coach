@@ -882,7 +882,7 @@
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
-          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
+          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
           ${renderTalents(s)}${renderRetireRisk(s)}
@@ -940,6 +940,8 @@
             ? '<span class="cost stress-up">压力 视得分</span>'
             : a.kind === 'persuade'
               ? '<span class="cost stress-down">降退役概率</span>'
+              : a.kind === 'heart'
+                ? '<span class="cost stress-down">关系 +8</span>'
               : a.kind === 'expel'
                 ? '<span class="cost stress-up">全队 +10</span>'
                 : `<span class="cost stress-up">压力 +${a.stress}</span>`;
@@ -998,6 +1000,13 @@
       lines.push(inRetireWeek
         ? '退役周：全队压力 <b>+5</b>，<b>不扣学费</b>（代价减半）'
         : '代价：全队压力 <b>+10</b>，学费 <b>−20%</b> 两周');
+      lines.push('消耗：体力 1 · 免费');
+      return `<div class="preview">${lines.join('<br>')}</div>`;
+    }
+
+    if (a.kind === 'heart') {
+      lines.push(`目标：<b>${esc(stu.name)}</b> · 当前关系「${bondLabel(stu.bond || 50)}」`);
+      lines.push('效果：师生关系 +8，压力 -5；同一学生 4 回合冷却');
       lines.push('消耗：体力 1 · 免费');
       return `<div class="preview">${lines.join('<br>')}</div>`;
     }

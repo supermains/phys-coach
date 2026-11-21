@@ -922,3 +922,9 @@ body{
 .uni-badge.nine85{background:#f5fdf9;border-color:#c9f0df;color:#137a55}
 .uni-note{font-size:9.5px;color:#94a3b8}
 @media (max-width:560px){.alumni-overlay{padding:0}.alumni-panel{width:100%;height:100%;max-height:100vh;border-radius:0;border:0}.alumni-row{flex-wrap:wrap}.alumni-score{flex-basis:100%;order:3}}
+
+/* 师生关系标签 */
+.bond-tag{display:inline-block;margin-left:4px;font-size:9.5px;line-height:1.4;padding:1px 5px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;color:#94a3b8;vertical-align:1px}
+.bond-tag.b1{background:#eef4ff;border-color:#bfdbfe;color:#2563eb}
+.bond-tag.b2{background:#fff7d6;border-color:#f3e19a;color:#8a6500}
+.bond-tag.b0{background:#fff1f0;border-color:#ffd6d0;color:#c2410c}

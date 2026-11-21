@@ -34,7 +34,7 @@ const after=G.getState();
 check(after.alumni.length===1,'没有写入校友记录');
 const a=after.alumni[0];
 check(a.university==='top2','集训队没有保送 top2：'+a.university);
-check(after.money===112000,'top2 经费奖励不对：'+after.money);
+check(after.money===113000,'top2 经费奖励+校友捐赠不对：'+after.money);
 check(after.reputation===14 && after.fame===18,'top2 关系点/名声奖励不对');
 check(after.coach.xp>=35,'top2 没有给教练经验');
 

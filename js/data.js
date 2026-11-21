@@ -403,6 +403,10 @@ const ACTS = {
     id: 'expel', kind: 'expel', name: '劝退', stamina: 1, money: 0, target: 'one',
     desc: '让这名学生离队：全队压力 +10、学费 −20% 两周；退役周只扣压力'
   },
+  heartTalk: {
+    id: 'heartTalk', kind: 'heart', name: '谈心', stamina: 1, money: 0, target: 'one',
+    desc: '师生关系 +8、压力 -5；同一学生 4 回合冷却'
+  },
   talk: {
     id: 'talk', kind: 'persuade', name: '退役谈话', stamina: 1, money: 0, target: 'one',
     desc: '免费谈心，降低退役概率 45%'
@@ -427,7 +431,7 @@ const ACT_GROUPS = [
   { title: '学习安排', ids: ['self', 'class', 'camp'] },
   { title: '考核安排', ids: ['moduleExam', 'fullExam'] },
   { title: '安抚学生', ids: ['talk', 'visit'], onlyWhenRetire: true },
-  { title: '学生管理', ids: ['expel'] },
+  { title: '学生管理', ids: ['expel', 'heartTalk'] },
   { title: '放松安排', ids: ['walk', 'sport', 'meal'] }
 ];
 

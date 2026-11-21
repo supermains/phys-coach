@@ -270,6 +270,12 @@
     };
     state.alumni = state.alumni || [];
     state.alumni.push(rec);
+    const donation = (rec.bond >= 80) ? 12000 : (rec.bond >= 60) ? 5000 : (rec.bond >= 30) ? 1000 : 0;
+    if (donation > 0) {
+      state.money += donation;
+      if (rec.bond >= 80) state.reputation += 2;
+      pushLog(`<b>校友回馈</b>：${stu.name} 毕业捐赠 ¥${donation.toLocaleString('zh-CN')}${rec.bond >= 80 ? '、关系点 +2' : ''}。`);
+    }
     if (university === 'top2') {
       state.money += TOP2_REWARD.money;
       state.reputation += TOP2_REWARD.reputation;
@@ -687,6 +693,7 @@
       dil: neutral ? 1 : rndAptIn(t.apt),
       stress: stress,
       leave: 0,
+      bond: 50,
       academicReady: 50,
       sick: false,
       weekActs: 0,
@@ -816,6 +823,7 @@
         s.xp[m] = clampXP(s.xp[m] + effects.xpWeak);
       }
       if (effects.leave) s.leave = Math.max(s.leave || 0, effects.leave);
+      if (effects.bond) s.bond = Math.max(0, Math.min(100, (s.bond || 50) + effects.bond));
     });
     if (effects.teamStress) state.students.forEach(s => coachAddStress(s, effects.teamStress));
     if (effects.reputation) state.reputation = Math.max(0, state.reputation + effects.reputation);
@@ -1500,13 +1508,27 @@
     return 'final';
   }
 
+  function bondRetireMul(stu) {
+    const b = typeof stu.bond === 'number' ? stu.bond : 50;
+    if (b >= 80) return 0.85;
+    if (b >= 60) return 0.92;
+    if (b >= 30) return 1.0;
+    return 1.15;
+  }
+  function bondAcademicMul(stu) {
+    const b = typeof stu.bond === 'number' ? stu.bond : 50;
+    return b >= 80 ? 1.10 : b >= 60 ? 1.05 : b >= 30 ? 1.0 : 0.90;
+  }
+  function bondLabel(b) {
+    return b >= 80 ? '亦师亦友' : b >= 60 ? '信任' : b >= 30 ? '普通' : '疏远';
+  }
   /** 每 4 周一次的模拟考：全队综合卷，按平均分发奖励 */
   function retireChance(stu, kind) {
     let p = RETIRE_BASE[kind] || 0.3;
     if (hasTalent(stu, 'depression')) p += 0.06;
     if (hasTalent(stu, 'optimist')) p -= 0.06;
     p = Math.max(0.03, p) * (stu.disposition || 1);
-    p = Math.max(0.02, Math.min(0.98, p * classRetireMul()));
+    p = Math.max(0.02, Math.min(0.98, p * classRetireMul() * bondRetireMul(stu)));
     if (p < AUTO_STAY) return 0;      // 太低：直接留队
     if (p > AUTO_RETIRE) return 1;    // 太高：直接退役
     return p;
@@ -2044,6 +2066,13 @@
       if (!it) { setMsg('现在没有需要考虑退役的学生。', 'bad'); render(); return false; }
       if (it.visited) { setMsg('这名学生已经谈过了。', 'bad'); render(); return false; }
     }
+    if (a.kind === 'heart') {
+      const t = targets[0];
+      if (!t) { setMsg('先选择一名学生。', 'bad'); render(); return false; }
+      if (state.week - (t.lastTalkWeek || -99) < 4) {
+        setMsg(`${t.name} 最近刚谈过，4 回合后再谈。`, 'bad'); render(); return false;
+      }
+    }
     state.stamina -= a.stamina;
     state.money -= cost;
     state.weekPlan = state.weekPlan || [];
@@ -2089,6 +2118,18 @@
       setMsg(`已和 ${target.name} 谈过，退役概率 ${Math.round(item.chance * 100)}%。`, 'ok');
       save();
       render();
+      return true;
+    }
+
+    if (a.kind === 'heart') {
+      const t = targets[0];
+      const gain = t.disposition >= 1.2 ? 10 : t.disposition < 0.8 ? 6 : 8;
+      t.bond = Math.max(0, Math.min(100, (t.bond || 50) + gain));
+      t.lastTalkWeek = state.week;
+      coachAddStress(t, -5);
+      pushLog(`<b>谈心</b>：和 ${t.name} 聊了聊，师生关系提升到「${bondLabel(t.bond)}」。`);
+      setMsg(`和 ${t.name} 谈过心，关系提升。`, 'ok');
+      save(); render();
       return true;
     }
 
@@ -2214,7 +2255,7 @@
     if (!targets.length) return false;
     state.stamina -= 1;
     targets.forEach(s => {
-      const gain = 20 * (1.2 - 0.4 * competitionRoute(s));
+      const gain = 20 * (1.2 - 0.4 * competitionRoute(s)) * bondAcademicMul(s);
       s.academicReady = Math.min(100, academicReadyOf(s) + gain);
       coachAddStress(s, -3);
     });
@@ -2847,6 +2888,8 @@
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
         if (typeof s.leave !== 'number') s.leave = 0;
         if (typeof s.academicReady !== 'number') s.academicReady = 50;
+        if (typeof s.bond !== 'number') s.bond = 50;
+        if (typeof s.lastTalkWeek !== 'number') s.lastTalkWeek = -99;
         if (typeof s.alumniRecorded !== 'boolean') s.alumniRecorded = false;
         s.sick = !!s.sick;
         s.weekActs = typeof s.weekActs === 'number' ? s.weekActs : 0;

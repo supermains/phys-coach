@@ -219,6 +219,14 @@ node tests/browser/exam.mjs
 - top2 奖励：¥12,000、关系点 +4、名声 +8、教练经验 +35（固定降低版）。
 - 机构接手需在学生离队前连续生效 ≥8 周。
 
+### 10.1.64 师生关系
+
+- 学生 `bond` 0~100，初始 50；等级：疏远/普通/信任/亦师亦友。
+- 退役概率乘 bond 倍率（0.85~1.15）；课内辅导准备度乘 0.90~1.10。
+- 「谈心」行动：1 体力，bond +8、压力 -5，同一学生 4 回合冷却。
+- 6 个学生事件加入 bond 变化；名单显示关系标签。
+- 毕业时按 bond 发放校友捐赠：≥80 ¥12,000+2 关系点、60~79 ¥5,000、30~59 ¥1,000。
+
 ### 10.1.65 校友 UI
 
 - 顶栏「校友」打开校友面板；
@@ -395,7 +403,7 @@ node tests/browser/exam.mjs
 
 Node（38 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
 
-`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）、`43-help`（帮助 / 5 步教程 / 目录 / 关闭重开）、`44-coach`（主教练经验/技能/重置）、`45-events`（学生事件 / 选项代价 / 技能门槛）、`46-art`（里程碑插画 / 队列 / 去重 / 无姓名）、`47-school-class`（竞赛班建制 / 一次性升级 / 三处倍率）、`48-history`（年度快照 / 校史馆 / 趋势图）、`49-high3`（课内准备度 / 高三冲刺 / 大学档位 / top2 奖励）、`50-alumni`（校友统计 / 筛选 / 名单）。
+`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）、`43-help`（帮助 / 5 步教程 / 目录 / 关闭重开）、`44-coach`（主教练经验/技能/重置）、`45-events`（学生事件 / 选项代价 / 技能门槛）、`46-art`（里程碑插画 / 队列 / 去重 / 无姓名）、`47-school-class`（竞赛班建制 / 一次性升级 / 三处倍率）、`48-history`（年度快照 / 校史馆 / 趋势图）、`49-high3`（课内准备度 / 高三冲刺 / 大学档位 / top2 奖励）、`50-alumni`（校友统计 / 筛选 / 名单）、`51-bond`（谈心 / 事件关系 / 课内辅导 / 毕业捐赠）。
 
 教练：`20-facility` 覆盖招募/培训/解雇与按组加成。
 
