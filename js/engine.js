@@ -631,6 +631,11 @@
     const s = state.students.find(x => x.id === pending.sid);
     return s ? [s] : [];
   }
+  function eventStaminaGroups(targets) {
+    const ids = [...new Set((targets || []).map(s => s.groupId).filter(Boolean))];
+    const groups = state.groups.filter(g => ids.includes(g.id));
+    return groups.length ? groups : [currentGroup()];
+  }
   function eventSkillLevel(skill) { return coachSkill(skill); }
   function eventChoiceLock(choice) {
     if (choice.require) {
@@ -640,7 +645,11 @@
     const cost = choice.cost || {};
     if (cost.money && state.money < cost.money) return `还差 ¥${(cost.money - state.money).toLocaleString('zh-CN')}`;
     if (cost.reputation && state.reputation < cost.reputation) return `关系点还差 ${cost.reputation - state.reputation}`;
-    if (cost.stamina && state.groups.every(g => g.stamina < cost.stamina)) return '体力不足';
+    if (cost.stamina) {
+      const groups = eventStaminaGroups(eventTargets(state.events && state.events.pending));
+      const low = groups.find(g => g.stamina < cost.stamina);
+      if (low) return `「${low.name}」体力不足`;
+    }
     return '';
   }
   function eventApplyEffects(targets, effects) {
@@ -657,7 +666,7 @@
         const m = MODULES.slice().sort((a, b) => s.xp[a] - s.xp[b])[0];
         s.xp[m] = clampXP(s.xp[m] + effects.xpWeak);
       }
-      if (effects.leave && state.students.length > 1) retireStudent(s.id, '因事件离队');
+      if (effects.leave) s.leave = Math.max(s.leave || 0, effects.leave);
     });
     if (effects.teamStress) state.students.forEach(s => coachAddStress(s, effects.teamStress));
     if (effects.reputation) state.reputation = Math.max(0, state.reputation + effects.reputation);
@@ -678,7 +687,7 @@
     const cost = choice.cost || {};
     if (cost.money) state.money -= cost.money;
     if (cost.reputation) state.reputation -= cost.reputation;
-    if (cost.stamina) state.groups.forEach(g => { g.stamina = Math.max(0, g.stamina - cost.stamina); });
+    if (cost.stamina) eventStaminaGroups(targets).forEach(g => { g.stamina = Math.max(0, g.stamina - cost.stamina); });
     let resultText = choice.desc || '';
     if (choice.chance) {
       const ok = Math.random() < choice.chance.p;
@@ -994,7 +1003,7 @@
   }
 
   function healthyStudents() {
-    return groupMembers().filter(s => !s.sick);
+    return groupMembers().filter(s => !s.sick && !s.leave);
   }
 
   function findStudent(id) {
@@ -1358,7 +1367,7 @@
     const prevOf = (cid) => prev[season + ':' + cid] || {};
 
     let pool;
-    if (id === 'city') pool = state.students.filter(s => !s.sick && ['高一', '高二', '高三'].includes(gradeLabel(s)));
+    if (id === 'city') pool = state.students.filter(s => !s.sick && !s.leave && ['高一', '高二', '高三'].includes(gradeLabel(s)));
     else if (id === 'prov') pool = state.students.filter(s => (prevOf('city').passedIds || []).includes(s.id));
     else pool = state.students.filter(s => (prevOf('prov').qualifiedIds || []).includes(s.id));
 
@@ -1538,7 +1547,7 @@
 
 
   function runMockExam() {
-    const eligible = state.students.filter(s => !s.sick && (state.week - (s.joinWeek || 1)) >= MOCK_GRACE && ['高一', '高二', '高三'].includes(gradeLabel(s)));
+    const eligible = state.students.filter(s => !s.sick && !s.leave && (state.week - (s.joinWeek || 1)) >= MOCK_GRACE && ['高一', '高二', '高三'].includes(gradeLabel(s)));
     if (!eligible.length) {
       pushLog('模拟考：没有可参加的学生，本次取消。');
       return;
@@ -1813,6 +1822,11 @@
       render();
       return false;
     }
+    if (a.target === 'one' && targets[0].leave) {
+      setMsg(`${targets[0].name} 正在请假，本周不参加安排。`, 'bad');
+      render();
+      return false;
+    }
     if (targets.length === 0) {
       setMsg(groupMembers().length === 0 ? '这一组还没有学生。' : '这一组的学生都在病假中，这周只能休息了。', 'bad');
       render();
@@ -2024,7 +2038,7 @@
     const prov = state.contests[season + ':prov'];
     const finalists = new Set((prov && prov.qualifiedIds) || []);
     const month = monthNumber(state.week);
-    const students = state.students.filter(s => !s.sick && ['高一', '高二', '高三'].includes(gradeLabel(s)));
+    const students = state.students.filter(s => !s.sick && !s.leave && ['高一', '高二', '高三'].includes(gradeLabel(s)));
     if (!students.length) { pushLog('课内考试：没有可参加的学生，本次取消。'); return; }
     const W = ACADEMIC.weights;
     const entries = students.map(s => {
@@ -2296,6 +2310,13 @@
         c.training = null;
         c.degraded = false;
         pushLog(`<b>${c.name}</b> 完成培训，升到 Lv.${c.level}。`);
+      }
+    });
+
+    state.students.forEach(s => {
+      if (s.leave > 0) {
+        s.leave -= 1;
+        if (s.leave <= 0) pushLog(`<b>${s.name}</b> 请假结束，归队训练。`);
       }
     });
 
@@ -2606,6 +2627,7 @@
         if (typeof s.academicMul !== 'number') s.academicMul = 1;
         if (typeof s.academicWeeks !== 'number') s.academicWeeks = 0;
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
+        if (typeof s.leave !== 'number') s.leave = 0;
         s.sick = !!s.sick;
         s.weekActs = typeof s.weekActs === 'number' ? s.weekActs : 0;
         s.sickCount = typeof s.sickCount === 'number' ? s.sickCount : 0;

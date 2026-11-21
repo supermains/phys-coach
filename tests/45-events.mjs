@@ -35,14 +35,27 @@ st.eventsEnabled = true;
 st.coach.level = 2; st.coach.points = 2; st.coach.skills.psych = 2;
 st.events.pending = { id: 'insomnia', sid: st.students[0].id, targetType: 'student', week: st.week };
 st.students[0].stress = 90;
-const staminaBefore = st.groups.map(g => g.stamina);
+st.groups.push({ id: 'g2', name: '2 组', stamina: 3 });
+st.students[0].groupId = 'g1';
+const g1Before = st.groups.find(g => g.id === 'g1').stamina;
+const g2Before = st.groups.find(g => g.id === 'g2').stamina;
 check(G.resolveEvent('psych') === true, '心理技能选项结算失败');
 st = G.getState();
-check(st.groups.every((g, i) => g.stamina <= staminaBefore[i]), '技能选项没有消耗体力');
+check(st.groups.find(g => g.id === 'g1').stamina === g1Before - 1, '没有扣目标学生所在组的体力');
+check(st.groups.find(g => g.id === 'g2').stamina === g2Before, '误扣了其他组的体力');
 check(st.coach.xp >= 10, '事件没有给教练经验：' + st.coach.xp);
 
 html = els.get('app').innerHTML;
 check(!html.includes('event-overlay'), '处理完事件后弹窗没有关闭');
+
+/* XP 惩罚改为请假：休息一周 → 请假 1 周 */
+G.reset({ neutral: true });
+st = G.getState();
+st.eventsEnabled = true;
+st.events.pending = { id: 'insomnia', sid: st.students[0].id, targetType: 'student', week: st.week };
+st.students[0].stress = 90;
+check(G.resolveEvent('rest') === true, '休息一周结算失败');
+check(G.getState().students[0].leave === 1, '休息一周没有设置请假状态');
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
 console.log('PASS: 学生事件（弹窗 / 选项代价 / 技能门槛 / 教练经验 / 关闭）');

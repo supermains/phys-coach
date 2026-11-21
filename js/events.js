@@ -6,7 +6,7 @@ window.STUDENT_EVENTS = [
     text: '{name} 家里最近出了点状况，家长希望他回去几天，或者需要一笔钱。',
     choices: [
       { id: 'aid', label: '资助 ¥1,500', desc: '压力 -10，退役倾向 -0.15', cost: { money: 1500 }, effects: { stress: -10, disposition: -0.15 } },
-      { id: 'leave', label: '批假一周', desc: '压力 -8，随机一科 XP -80', effects: { stress: -8, disposition: -0.05, xpRandom: -80 } },
+      { id: 'leave', label: '批假一周', desc: '压力 -8，该生请假 1 周', effects: { stress: -8, disposition: -0.05, leave: 1 } },
       { id: 'ignore', label: '让他自己扛', desc: '压力 +8，退役倾向 +0.15', effects: { stress: 8, disposition: 0.15 } },
       { id: 'psych', label: '长期跟进', desc: '压力 -15，退役倾向 -0.2；教练经验 +10', cost: { stamina: 1 }, require: { skill: 'psych', level: 2 }, effects: { stress: -15, disposition: -0.2, coachXp: 10 } }
     ]
@@ -16,7 +16,7 @@ window.STUDENT_EVENTS = [
     when: (s, st) => (s.stress || 0) >= 65,
     text: '连续几天睡不着，{name} 训练时注意力明显下降。',
     choices: [
-      { id: 'rest', label: '休息一周', desc: '压力 -25，随机一科 XP -100', effects: { stress: -25, xpRandom: -100 } },
+      { id: 'rest', label: '休息一周', desc: '压力 -25，该生请假 1 周', effects: { stress: -25, leave: 1 } },
       { id: 'doctor', label: '请心理老师 ¥600', desc: '压力 -20，退役倾向 -0.05', cost: { money: 600 }, effects: { stress: -20, disposition: -0.05 } },
       { id: 'push', label: '硬撑', desc: '压力 +5，退役倾向 +0.05', effects: { stress: 5, disposition: 0.05 } },
       { id: 'psych', label: '亲自疏导', desc: '压力 -25；教练经验 +10', cost: { stamina: 1 }, require: { skill: 'psych', level: 2 }, effects: { stress: -25, coachXp: 10 } }

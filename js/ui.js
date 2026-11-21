@@ -172,6 +172,9 @@
     if (s.sick) {
       return `<span class="stress"><span class="sick-badge">病假中</span></span>`;
     }
+    if (s.leave) {
+      return `<span class="stress"><span class="sick-badge">请假中</span></span>`;
+    }
     const v = Math.round(s.stress);
     const lvl = v > STRESS_MAX ? 3 : v >= 80 ? 2 : v >= 50 ? 1 : 0;
     return `
@@ -1556,7 +1559,7 @@
       const parts = [];
       if (cost.money) parts.push(`¥${cost.money.toLocaleString('zh-CN')}`);
       if (cost.reputation) parts.push(`关系点 ${cost.reputation}`);
-      if (cost.stamina) parts.push(`下周体力 -${cost.stamina}`);
+      if (cost.stamina) parts.push(`相关组体力 -${cost.stamina}`);
       return parts.length ? ` · 代价：${parts.join(' + ')}` : '';
     };
     const choices = (def.choices || []).map(c => {
