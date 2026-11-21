@@ -41,6 +41,8 @@
     coachSkill: (id) => coachSkill(id),
     allocateCoachSkill: (id) => allocateCoachSkill(id),
     respecCoach: () => respecCoach(),
+    resolveEvent: (choiceId) => resolveEvent(choiceId),
+    maybeTriggerEvent: () => maybeTriggerEvent(),
     openHelp: (section) => openHelp(section),
     closeHelp: () => closeHelp(),
     helpNext: () => helpNext(),

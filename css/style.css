@@ -679,3 +679,19 @@
 .coach-skill-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #eef0f4}
 .coach-skill-main{min-width:0}
 .coach-respec{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px 0}
+
+/* 学生事件 */
+.event-overlay{position:fixed;inset:0;z-index:1900;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(22,28,44,.42);backdrop-filter:blur(2px)}
+.event-panel{width:min(620px,100%);background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(20,26,45,.28);overflow:hidden}
+.event-head{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.event-kicker{font-size:10.5px;color:var(--muted);letter-spacing:.04em}
+.event-title{font-size:17px;font-weight:700;margin-top:2px}
+.event-people{font-size:11.5px;color:var(--muted);text-align:right;align-self:center}
+.event-text{padding:16px 20px;font-size:13px;line-height:1.8;color:var(--ink-2)}
+.event-choices{display:flex;flex-direction:column;gap:8px;padding:0 20px 20px}
+.event-choice{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font:inherit}
+.event-choice:hover:not(:disabled){border-color:#bcd0f7;background:#f7faff}
+.event-choice:disabled{opacity:.55;cursor:not-allowed}
+.event-choice-label{font-size:12.5px;font-weight:650;color:var(--ink)}
+.event-choice-desc{font-size:11.5px;color:var(--muted)}
+.event-choice-lock{font-size:10.5px;color:#b45309}

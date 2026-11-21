@@ -1542,6 +1542,47 @@
       </div>`;
   }
 
+
+  /* ============================== 学生事件 ============================== */
+  function renderEventModal() {
+    const pending = state.events && state.events.pending;
+    if (!pending) return '';
+    const def = (window.STUDENT_EVENTS || []).find(e => e.id === pending.id);
+    if (!def) return '';
+    const targets = eventTargets(pending);
+    const text = eventText(pending);
+    const costText = c => {
+      const cost = c.cost || {};
+      const parts = [];
+      if (cost.money) parts.push(`¥${cost.money.toLocaleString('zh-CN')}`);
+      if (cost.reputation) parts.push(`关系点 ${cost.reputation}`);
+      if (cost.stamina) parts.push(`下周体力 -${cost.stamina}`);
+      return parts.length ? ` · 代价：${parts.join(' + ')}` : '';
+    };
+    const choices = (def.choices || []).map(c => {
+      const lock = eventChoiceLock(c);
+      return `<button class="event-choice" data-event-choice="${c.id}" type="button" ${lock ? 'disabled' : ''}>
+        <span class="event-choice-label">${c.label}</span>
+        <span class="event-choice-desc">${c.desc}${costText(c)}</span>
+        ${lock ? `<span class="event-choice-lock">${lock}</span>` : ''}
+      </button>`;
+    }).join('');
+    return `
+      <div class="event-overlay">
+        <div class="event-panel" role="dialog" aria-modal="true" aria-label="学生事件">
+          <div class="event-head">
+            <div>
+              <div class="event-kicker">学生事件 · 第 ${state.week} 回合</div>
+              <div class="event-title">${def.title}</div>
+            </div>
+            <div class="event-people">${targets.map(s => `${s.name} · ${gradeLabel(s)}`).join(' / ')}</div>
+          </div>
+          <div class="event-text">${text}</div>
+          <div class="event-choices">${choices}</div>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -1580,6 +1621,7 @@
           ${renderWeekCard()}
         </div>
       </div>`}
+      ${renderEventModal()}
       ${renderHelp()}
     `;
 
@@ -1642,7 +1684,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-event-choice],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1652,6 +1694,7 @@
       if (el.dataset.helpSection) { openHelp(el.dataset.helpSection); return; }
       if (el.dataset.helpStep) { Number(el.dataset.helpStep) > 0 ? helpNext() : helpPrev(); return; }
       if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
+      if (el.dataset.eventChoice) { resolveEvent(el.dataset.eventChoice); return; }
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
       if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
@@ -1784,6 +1827,11 @@
       }
 
       if (el.dataset.advance) {
+        if (state.events && state.events.pending) {
+          setMsg('先处理学生事件，才能进入下一周。', 'bad');
+          render();
+          return;
+        }
         if (state.recruitPending) {
           setMsg('先完成今年的招生，才能进入 8 月。', 'bad');
           state.ui.tab = 'admin';

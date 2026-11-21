@@ -620,6 +620,136 @@
     };
   }
 
+
+  function eventById(id) {
+    return (window.STUDENT_EVENTS || []).find(e => e.id === id) || null;
+  }
+  function eventTargets(pending) {
+    if (!pending) return [];
+    if (pending.sid2) return [pending.sid, pending.sid2].map(id => state.students.find(s => s.id === id)).filter(Boolean);
+    if (pending.targetType === 'team') return state.students.slice();
+    const s = state.students.find(x => x.id === pending.sid);
+    return s ? [s] : [];
+  }
+  function eventSkillLevel(skill) { return coachSkill(skill); }
+  function eventChoiceLock(choice) {
+    if (choice.require) {
+      const sk = choice.require.skill;
+      if (eventSkillLevel(sk) < (choice.require.level || 0)) return `需要${COACH_SKILLS[sk].name} ${choice.require.level}`;
+    }
+    const cost = choice.cost || {};
+    if (cost.money && state.money < cost.money) return `还差 ¥${(cost.money - state.money).toLocaleString('zh-CN')}`;
+    if (cost.reputation && state.reputation < cost.reputation) return `关系点还差 ${cost.reputation - state.reputation}`;
+    if (cost.stamina && state.groups.every(g => g.stamina < cost.stamina)) return '体力不足';
+    return '';
+  }
+  function eventApplyEffects(targets, effects) {
+    if (!effects) return;
+    targets.forEach(s => {
+      if (!s) return;
+      if (effects.stress) coachAddStress(s, effects.stress);
+      if (effects.disposition) coachAddDisposition(s, effects.disposition);
+      if (effects.xpRandom) {
+        const m = MODULES[Math.floor(Math.random() * MODULES.length)];
+        s.xp[m] = clampXP(s.xp[m] + effects.xpRandom);
+      }
+      if (effects.xpWeak) {
+        const m = MODULES.slice().sort((a, b) => s.xp[a] - s.xp[b])[0];
+        s.xp[m] = clampXP(s.xp[m] + effects.xpWeak);
+      }
+      if (effects.leave && state.students.length > 1) retireStudent(s.id, '因事件离队');
+    });
+    if (effects.teamStress) state.students.forEach(s => coachAddStress(s, effects.teamStress));
+    if (effects.reputation) state.reputation = Math.max(0, state.reputation + effects.reputation);
+    if (effects.money) state.money = Math.max(0, state.money + effects.money);
+    if (effects.coachXp) gainCoachXp(effects.coachXp, '学生事件');
+  }
+  function resolveEvent(choiceId) {
+    const ev = state.events && state.events.pending;
+    if (!ev) return false;
+    const def = eventById(ev.id);
+    if (!def) return false;
+    const choice = (def.choices || []).find(c => c.id === choiceId);
+    if (!choice) return false;
+    const lock = eventChoiceLock(choice);
+    if (lock) { setMsg(`无法选择：${lock}。`, 'bad'); render(); return false; }
+    const targets = eventTargets(ev);
+    if (!targets.length) { state.events.pending = null; save(); render(); return false; }
+    const cost = choice.cost || {};
+    if (cost.money) state.money -= cost.money;
+    if (cost.reputation) state.reputation -= cost.reputation;
+    if (cost.stamina) state.groups.forEach(g => { g.stamina = Math.max(0, g.stamina - cost.stamina); });
+    let resultText = choice.desc || '';
+    if (choice.chance) {
+      const ok = Math.random() < choice.chance.p;
+      eventApplyEffects(targets, ok ? choice.chance.ok : choice.chance.fail);
+      resultText += ok ? '（成功）' : '（失败）';
+    } else {
+      eventApplyEffects(targets, choice.effects);
+    }
+    gainCoachXp(5, '学生事件');
+    const names = targets.map(s => s.name).join('、');
+    state.events.history = state.events.history || [];
+    state.events.history.push({ week: state.week, id: ev.id, title: def.title, choice: choice.label, names });
+    if (state.events.history.length > 60) state.events.history = state.events.history.slice(-60);
+    state.events.lastEventWeek = state.week;
+    state.events.lastByStudent = state.events.lastByStudent || {};
+    targets.forEach(s => { state.events.lastByStudent[s.id] = state.week; });
+    state.events.pending = null;
+    pushLog(`<b>学生事件</b>：${def.title}（${names}）→ ${choice.label}。${resultText}`);
+    save();
+    render();
+    return true;
+  }
+  function maybeTriggerEvent() {
+    if (!state.eventsEnabled || state.ended) return;
+    if (state.events && state.events.pending) return;
+    if (state.recruitPending) return;
+    if (state.week <= 4) return;
+    if (state.events && state.week - (state.events.lastEventWeek || -99) < EVENT_MIN_GAP) return;
+    if (Math.random() >= EVENT_CHANCE) return;
+    const events = window.STUDENT_EVENTS || [];
+    const candidates = [];
+    events.forEach(def => {
+      if (def.onceSeason) {
+        if (state.events.lastBirthdaySeason === seasonOf(state.week)) return;
+      }
+      state.students.forEach(s => {
+        if (s.sick) return;
+        if (state.events.lastByStudent && state.week - (state.events.lastByStudent[s.id] || -99) < EVENT_STUDENT_CD) return;
+        if (def.when && !def.when(s, state)) return;
+        let sid2 = null;
+        if (def.target === 'pair') {
+          const other = state.students
+            .filter(x => x.id !== s.id && !x.sick && (x.stress || 0) > 50)
+            .sort((a, b) => (b.stress || 0) - (a.stress || 0))[0];
+          if (!other) return;
+          sid2 = other.id;
+          if (state.events.lastByStudent && state.week - (state.events.lastByStudent[sid2] || -99) < EVENT_STUDENT_CD) return;
+        }
+        candidates.push({ def, sid: s.id, sid2 });
+      });
+    });
+    if (!candidates.length) return;
+    const total = candidates.reduce((n, c) => n + (c.def.weight || 1), 0);
+    let r = Math.random() * total;
+    let pick = candidates[0];
+    for (const c of candidates) { r -= (c.def.weight || 1); if (r <= 0) { pick = c; break; } }
+    const def = pick.def;
+    state.events.pending = { id: def.id, sid: pick.sid, sid2: pick.sid2, targetType: def.target, week: state.week };
+    if (def.onceSeason) state.events.lastBirthdaySeason = seasonOf(state.week);
+    pushLog(`<b>学生事件</b>：${def.title}，等待处理。`);
+    save();
+  }
+  function eventText(pending) {
+    const def = eventById(pending.id);
+    if (!def) return '';
+    const targets = eventTargets(pending);
+    return String(def.text || '')
+      .replace('{name}', targets[0] ? targets[0].name : '学生')
+      .replace('{name2}', targets[1] ? targets[1].name : '队友');
+  }
+
   function hasTalent(stu, id) {
     return Array.isArray(stu.talents) && stu.talents.includes(id);
   }
@@ -767,6 +897,8 @@
       campUnlocked: !!neutral,
       tutorialDone: false,
       coach: { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 },
+      eventsEnabled: typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document,
+      events: { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 },
       contract: null,
       groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
       coaches: 0,
@@ -2206,6 +2338,7 @@
       autoRecruit();
     }
 
+    maybeTriggerEvent();
     setMsg(shortfall > 0 ? `经费不足：本周缺口 ¥${shortfall}，经费已归零。` : '', shortfall > 0 ? 'bad' : '');
     save();
     render();
@@ -2398,6 +2531,14 @@
       // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
+      if (!obj.events || typeof obj.events !== 'object') {
+        obj.events = { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 };
+      } else {
+        if (typeof obj.events.pending === 'undefined') obj.events.pending = null;
+        if (!Array.isArray(obj.events.history)) obj.events.history = [];
+        if (!obj.events.lastByStudent) obj.events.lastByStudent = {};
+      }
+      if (typeof obj.eventsEnabled !== 'boolean') obj.eventsEnabled = typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document;
       if (!obj.coach || typeof obj.coach !== 'object') {
         obj.coach = { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 };
       } else {

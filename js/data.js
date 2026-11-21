@@ -169,6 +169,11 @@ const COACH_SKILLS = {
   manage:   { name: '管理' }
 };
 const COACH_RESPEC = { money: 5000, rep: 3, cd: 12 };
+
+// 学生事件
+const EVENT_CHANCE = 0.12;
+const EVENT_MIN_GAP = 3;
+const EVENT_STUDENT_CD = 8;
 // 每周维护费：教练按年级计（每级一档）、题库按等级、教室按人数 × 等级
 // 声望：模拟考超过达标线就按超出幅度给 1~5 点；比赛按学生年级乘倍率
 const REP_MOCK_STEP = 10;        // 每高出达标线 10 分 +1 点，不封顶
