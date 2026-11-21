@@ -682,7 +682,7 @@
     const cost = choice.cost || {};
     if (cost.money) state.money -= cost.money;
     if (cost.reputation) state.reputation -= cost.reputation;
-    if (cost.stamina) eventStaminaGroups(targets).forEach(g => { g.stamina = Math.max(0, g.stamina - cost.stamina); });
+    if (cost.stamina) eventStaminaGroups(targets).forEach(g => { if (g.stamina > 0) g.stamina = Math.max(1, g.stamina - cost.stamina); });
     let resultText = choice.desc || '';
     if (choice.chance) {
       const ok = Math.random() < choice.chance.p;

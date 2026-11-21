@@ -1559,7 +1559,7 @@
       const parts = [];
       if (cost.money) parts.push(`¥${cost.money.toLocaleString('zh-CN')}`);
       if (cost.reputation) parts.push(`关系点 ${cost.reputation}`);
-      if (cost.stamina) parts.push(`相关组体力 -${cost.stamina}`);
+      if (cost.stamina) parts.push(`相关组体力 -${cost.stamina}（至少留 1）`);
       return parts.length ? ` · 代价：${parts.join(' + ')}` : '';
     };
     const choices = (def.choices || []).map(c => {
