@@ -839,7 +839,6 @@ body{
 .art-body{padding:18px 22px 20px}
 .art-kicker{display:inline-block;font-size:10.5px;letter-spacing:.12em;color:#3b82f6;background:#eef4ff;border:1px solid #dbe7ff;border-radius:999px;padding:2px 8px;font-weight:650}
 .art-title{font-size:21px;font-weight:800;margin-top:8px;letter-spacing:.02em}
-.art-sub{font-size:12.5px;color:#64748b;margin-top:2px}
 .art-text{font-size:13px;line-height:1.8;color:#475569;margin-top:10px}
 .art-continue{width:auto;margin:16px 0 0;padding:9px 24px}
 @media (max-width: 560px){

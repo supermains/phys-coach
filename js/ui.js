@@ -1601,7 +1601,6 @@
           <div class="art-body">
             <div class="art-kicker">里程碑</div>
             <div class="art-title">${art.title}</div>
-            <div class="art-sub">${art.subtitle}</div>
             <div class="art-text">${art.text}</div>
             <button class="btn-primary art-continue" data-art-close="1" type="button">继续</button>
           </div>
