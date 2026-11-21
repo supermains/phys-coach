@@ -621,6 +621,61 @@
   }
 
 
+  function seasonRange(season) {
+    return { from: (season - 1) * SEASON_WEEKS + 1, to: season * SEASON_WEEKS };
+  }
+  function recordYearReport(season) {
+    const sn = Number(season) || seasonOf(state.week);
+    state.yearly = state.yearly || [];
+    if (state.yearly.some(r => r.season === sn)) return false;
+    const range = seasonRange(sn);
+    const hist = (state.contestHistory || []).filter(h => seasonOf(h.week) === sn);
+    const awards = {};
+    hist.forEach(h => {
+      Object.entries(h.awards || {}).forEach(([award, list]) => {
+        awards[award] = (awards[award] || 0) + (list || []).length;
+      });
+    });
+    const students = state.students || [];
+    const allS = students.filter(s => MODULES.every(m => tierIndex(s.xp[m]) >= 4)).length;
+    const newRecruits = students.filter(s => (s.joinWeek || 0) >= range.from && (s.joinWeek || 0) <= range.to).length;
+    const avgPoints = students.length ? Math.round(students.reduce((n, s) => n + studentPoints(s), 0) / students.length) : 0;
+    const avgStress = students.length ? Math.round(students.reduce((n, s) => n + (s.stress || 0), 0) / students.length) : 0;
+    const academic = [];
+    students.forEach(s => (s.academicLog || []).forEach(l => { if (l.week >= range.from && l.week <= range.to) academic.push(l.score); }));
+    const academicAvg = academic.length ? Math.round(academic.reduce((n, v) => n + v, 0) / academic.length) : null;
+    const start = state.yearStart || { money: 2400, reputation: 0, fame: 0, retired: 0 };
+    const best = students.slice().sort((a, b) => studentPoints(b) - studentPoints(a))[0] || null;
+    const report = {
+      season: sn,
+      awards: {
+        省一: awards['省一'] || 0, 省二: awards['省二'] || 0, 省队: awards['省队'] || 0,
+        金牌: awards['金牌'] || 0, 银牌: awards['银牌'] || 0, 铜牌: awards['铜牌'] || 0,
+        集训队: awards['集训队'] || 0
+      },
+      students: students.length,
+      newRecruits,
+      retired: Math.max(0, (state.retired || 0) - (start.retired || 0)),
+      allS,
+      avgPoints,
+      avgStress,
+      moneyStart: start.money || 0,
+      moneyEnd: state.money || 0,
+      reputationEnd: state.reputation || 0,
+      fameEnd: state.fame || 0,
+      academicAvg,
+      contractor: currentContractor() ? currentContractor().name : '无',
+      bestStudent: best ? { name: best.name, grade: gradeLabel(best), points: studentPoints(best) } : null
+    };
+    const a = report.awards;
+    report.summary = `省一 ${a.省一} · 省队 ${a.省队} · 集训队 ${a.集训队} · 全 S ${allS} 人 · 期末经费 ¥${Math.round(report.moneyEnd / 1000)}k`;
+    state.yearly.push(report);
+    if (state.yearly.length > 20) state.yearly = state.yearly.slice(-20);
+    state.yearStart = { money: state.money || 0, reputation: state.reputation || 0, fame: state.fame || 0, retired: state.retired || 0 };
+    state.ui.lastReportSeason = sn;
+    pushLog(`<b>第 ${sn} 学年小结</b>：${report.summary}。校史馆已记录。`);
+    return true;
+  }
   function artById(id) { return (window.STUDENT_ART || {})[id] || null; }
   function queueArtOnce(id) {
     const art = artById(id);
@@ -920,6 +975,8 @@
       campUnlocked: !!neutral,
       tutorialDone: false,
       schoolClass: 1,
+      yearly: [],
+      yearStart: { money: 2400, reputation: 0, fame: 0, retired: 0 },
       coach: { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 },
       eventsEnabled: typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document,
       events: { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 },
@@ -958,7 +1015,7 @@
       ended: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
       heat: {},
-      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
+      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, historyOpen: false, historyYear: null, act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
     return withStaminaAlias(st);
   }
@@ -2376,8 +2433,9 @@
       if (healthy) state.ui.sid = healthy.id;
     }
 
-    // 每年 7 月上半月：进入招生季（高三已在全国决赛后毕业，这里不再清退）
+    // 每年 7 月上半月：先记录上一学年，再进入招生季
     if ((state.week - 1) % SEASON_WEEKS === 0 && state.week > 1) {
+      recordYearReport(seasonOf(state.week - 1));
       state.recruitPending = true;
       pushLog(`<b>招生季</b>：7 月到了，去行政楼完成今年的招生，才能进入 8 月。`);
       save();
@@ -2599,6 +2657,10 @@
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
       if (typeof obj.schoolClass !== 'number' || obj.schoolClass < 1 || obj.schoolClass > 3) obj.schoolClass = 1;
+      if (!Array.isArray(obj.yearly)) obj.yearly = [];
+      if (!obj.yearStart || typeof obj.yearStart !== 'object') {
+        obj.yearStart = { money: obj.money || 0, reputation: obj.reputation || 0, fame: obj.fame || 0, retired: obj.retired || 0 };
+      }
       if (!obj.events || typeof obj.events !== 'object') {
         obj.events = { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 };
       } else {
@@ -2625,6 +2687,8 @@
       if (typeof obj.ui.helpOpen !== 'boolean') obj.ui.helpOpen = false;
       if (typeof obj.ui.helpSection !== 'string') obj.ui.helpSection = 'quickstart';
       if (typeof obj.ui.tutorialStep !== 'number') obj.ui.tutorialStep = 0;
+      if (typeof obj.ui.historyOpen !== 'boolean') obj.ui.historyOpen = false;
+      if (typeof obj.ui.historyYear !== 'number') obj.ui.historyYear = null;
       if (!obj.contract || typeof obj.contract !== 'object') {
         obj.contract = null;
       } else {

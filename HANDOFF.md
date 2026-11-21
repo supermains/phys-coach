@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（43 个 Node 测试，必须全过）
+# 规则测试（44 个 Node 测试，必须全过）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -29,7 +29,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 43 个 Node 测试 + 5 个浏览器测试 |
+| `tests/` | 44 个 Node 测试 + 5 个浏览器测试 |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 | `preview.png` | 最近一次界面截图 |
 
@@ -57,6 +57,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 - 模拟考：每 4 回合一次，按年级分卷。
 - **课内考试**（教学楼）：750 分制，每学年 4 次（8/11/2/5 月），按年级目标线 660/670/680 评估；达标年级每人拨款 ¥25；个人低 20/40 分加压力/退役倾向；进全国决赛者 11 月免考。
 - **行政楼**：分为「招生 / 师资 / 设施 / 合作」四个子标签；底部玩法说明改为折叠面板。
+- **年度报告/校史馆**：每年结束自动记录年度快照；顶栏「校史」查看学年明细、奖项、经费、全 S 与三张趋势图。
 - **竞赛班建制**：开局兴趣小组；竞赛班/拔尖班一次性投入，影响全队学习、课内压力/退役倾向、退役概率，无年费。
 - **里程碑插画**：首次省一/省队/金牌/集训队触发 SVG 插画弹窗，队列去重、按优先级显示，不出现姓名。
 - **学生事件 V1**：6 个事件（家里出事/失眠/队内冲突/比赛失利/课内挂科/生日聚会），弹窗处理；较优选项都有代价，技能选项有门槛且消耗对应学生所在组的体力/经费；休息类改为请假 1 周；奖励教练经验。

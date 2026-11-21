@@ -42,6 +42,8 @@
     allocateCoachSkill: (id) => allocateCoachSkill(id),
     respecCoach: () => respecCoach(),
     upgradeSchoolClass: () => upgradeSchoolClass(),
+    recordYearReport: (season) => recordYearReport(season),
+    openHistory: () => openHistory(),
     classLearnMul: () => classLearnMul(),
     classPressureMul: () => classPressureMul(),
     classRetireMul: () => classRetireMul(),

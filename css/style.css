@@ -856,3 +856,40 @@ body{
 .class-eff{font-size:10.5px;color:#3b82f6;background:#eef4ff;border:1px solid #dbe7ff;border-radius:999px;padding:1px 7px}
 .class-action{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .class-action .btn-primary{width:auto;margin:0;padding:8px 14px;font-size:11.5px;white-space:normal;text-align:center}
+
+/* 校史馆 */
+.history-overlay{position:fixed;inset:0;z-index:2050;display:flex;align-items:center;justify-content:center;padding:20px}
+.history-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.42);backdrop-filter:blur(2px)}
+.history-panel{position:relative;width:min(940px,100%);height:min(720px,100%);background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 20px 60px rgba(15,23,42,.28);display:flex;flex-direction:column;overflow:hidden}
+.history-head{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px;border-bottom:1px solid #edf1f7;flex:none}
+.history-title{font-size:17px;font-weight:800}
+.history-sub{font-size:11.5px;color:#94a3b8;margin-top:2px}
+.history-main{display:flex;flex:1;min-height:0}
+.history-list{width:220px;flex:none;background:#f8fafc;border-right:1px solid #e2e8f0;padding:10px;overflow:auto}
+.history-year{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:9px;padding:9px 10px;cursor:pointer;font:inherit;margin-bottom:4px}
+.history-year b{display:block;font-size:12.5px;color:#1f2937}
+.history-year span{display:block;font-size:10.5px;color:#94a3b8;margin-top:2px}
+.history-year:hover{background:#eef4ff}
+.history-year.on{background:#eef4ff;box-shadow:inset 3px 0 0 #3b82f6}
+.history-detail{flex:1;overflow:auto;padding:18px 22px 26px}
+.history-sub-line{font-size:12px;color:#64748b}
+.history-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
+.history-kpis div{background:#f8fafc;border:1px solid #eef2f7;border-radius:9px;padding:8px 9px}
+.history-kpis span{display:block;font-size:10px;color:#94a3b8}
+.history-kpis b{display:block;font-size:15px;margin-top:2px}
+.history-table{margin-top:4px}
+.trend{margin-top:16px;border-top:1px solid #eef2f7;padding-top:10px}
+.trend-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#475569}
+.trend-head span{display:flex;gap:8px;font-weight:400}
+.trend-leg{font-size:10px;color:#94a3b8;display:inline-flex;align-items:center;gap:3px}
+.trend-leg i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.trend-svg{width:100%;height:auto;display:block;margin-top:4px}
+@media (max-width: 760px){
+  .history-overlay{padding:0}
+  .history-panel{width:100%;height:100%;border-radius:0;border:0}
+  .history-main{flex-direction:column}
+  .history-list{width:auto;max-height:120px;display:flex;gap:6px;overflow:auto;border-right:0;border-bottom:1px solid #e2e8f0}
+  .history-year{min-width:150px;margin:0}
+  .history-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .history-detail{padding:14px}
+}

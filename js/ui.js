@@ -1649,6 +1649,74 @@
       </div>`;
   }
 
+
+  function openHistory() {
+    const rows = state.yearly || [];
+    state.ui.historyOpen = true;
+    state.ui.historyYear = rows.length ? rows[rows.length - 1].season : null;
+    save(); render();
+  }
+  function closeHistory() { state.ui.historyOpen = false; save(); render(); }
+  function trendChart(series, title) {
+    const reports = state.yearly || [];
+    if (reports.length < 2) return '';
+    const w = 560, h = 150, padL = 34, padR = 12, padT = 16, padB = 24;
+    const val = (r, key) => key.split('.').reduce((o, k) => (o == null ? 0 : o[k]), r) || 0;
+    const max = Math.max(1, ...series.flatMap(s => reports.map(r => val(r, s.key))));
+    const x = i => padL + (reports.length <= 1 ? 0 : i * (w - padL - padR) / (reports.length - 1));
+    const y = v => padT + (h - padT - padB) * (1 - v / max);
+    const grid = [0, .25, .5, .75, 1].map(t => {
+      const gy = padT + (h - padT - padB) * t;
+      return `<line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="#eef2f7" stroke-width="1"/><text x="${padL - 6}" y="${gy + 3}" text-anchor="end" font-size="9" fill="#94a3b8">${Math.round(max * (1 - t))}</text>`;
+    }).join('');
+    const lines = series.map(s => {
+      const pts = reports.map((r, i) => `${x(i)},${y(val(r, s.key))}`).join(' ');
+      const dots = reports.map((r, i) => `<circle cx="${x(i)}" cy="${y(val(r, s.key))}" r="3" fill="${s.color}"><title>第 ${r.season} 学年：${val(r, s.key)}</title></circle>`).join('');
+      return `<polyline points="${pts}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round"/>${dots}`;
+    }).join('');
+    const labels = reports.map((r, i) => `<text x="${x(i)}" y="${h - 6}" text-anchor="middle" font-size="9" fill="#94a3b8">${r.season}</text>`).join('');
+    const legend = series.map(s => `<span class="trend-leg"><i style="background:${s.color}"></i>${s.label}</span>`).join('');
+    return `<div class="trend"><div class="trend-head">${title}<span>${legend}</span></div>
+      <svg viewBox="0 0 ${w} ${h}" class="trend-svg">${grid}${lines}${labels}</svg></div>`;
+  }
+  function renderHistoryModal() {
+    if (!state.ui.historyOpen) return '';
+    const reports = state.yearly || [];
+    const selected = reports.find(r => r.season === state.ui.historyYear) || reports[reports.length - 1];
+    const list = reports.map(r => `<button class="history-year ${selected && r.season === selected.season ? 'on' : ''}" data-history-year="${r.season}" type="button"><b>第 ${r.season} 学年</b><span>${r.awards.省一} 省一 · ${r.awards.省队} 省队 · ${r.awards.集训队} 集训队</span></button>`).join('');
+    let detail = '<div class="roster-empty">还没有学年记录。完成第一学年后自动生成。</div>';
+    if (selected) {
+      const a = selected.awards;
+      detail = `
+        <div class="history-sub">第 ${selected.season} 学年 · ${selected.summary}</div>
+        <div class="history-kpis">
+          <div><span>省一</span><b>${a.省一}</b></div><div><span>省队</span><b>${a.省队}</b></div><div><span>集训队</span><b>${a.集训队}</b></div>
+          <div><span>全 S</span><b>${selected.allS}</b></div><div><span>期末经费</span><b>¥${Math.round(selected.moneyEnd / 1000)}k</b></div><div><span>退役</span><b>${selected.retired}</b></div>
+        </div>
+        <table class="help-table history-table">
+          <tr><th>项目</th><th>数值</th><th>项目</th><th>数值</th></tr>
+          <tr><td>学生</td><td>${selected.students} 人</td><td>新招</td><td>${selected.newRecruits} 人</td></tr>
+          <tr><td>平均等级</td><td>${selected.avgPoints} 分</td><td>平均压力</td><td>${selected.avgStress}</td></tr>
+          <tr><td>课内均分</td><td>${selected.academicAvg == null ? '—' : selected.academicAvg}</td><td>机构</td><td>${selected.contractor}</td></tr>
+          <tr><td>经费变化</td><td>¥${Math.round(selected.moneyStart / 1000)}k → ¥${Math.round(selected.moneyEnd / 1000)}k</td><td>最佳学生</td><td>${selected.bestStudent ? `${selected.bestStudent.name}（${selected.bestStudent.grade}）` : '—'}</td></tr>
+        </table>
+        ${trendChart([{ key: 'awards.省一', label: '省一', color: '#3b82f6' }, { key: 'awards.省队', label: '省队', color: '#5ac8a0' }, { key: 'awards.集训队', label: '集训队', color: '#f4c95d' }], '成绩趋势')}
+        ${trendChart([{ key: 'moneyEnd', label: '期末经费', color: '#6366f1' }], '经费趋势')}
+        ${trendChart([{ key: 'allS', label: '全 S 人数', color: '#f08a7a' }], '全 S 趋势')}`;
+    }
+    return `
+      <div class="history-overlay">
+        <div class="history-backdrop" data-history-close="1"></div>
+        <div class="history-panel" role="dialog" aria-modal="true" aria-label="校史馆">
+          <div class="history-head"><div><div class="history-title">校史馆</div><div class="history-sub">每学年自动记录；只保留最近 20 年。</div></div><button class="help-x" data-history-close="1" type="button">×</button></div>
+          <div class="history-main">
+            <nav class="history-list">${list || '<div class="roster-empty">暂无记录</div>'}</nav>
+            <div class="history-detail">${detail}</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -1687,6 +1755,7 @@
           ${renderWeekCard()}
         </div>
       </div>`}
+      ${renderHistoryModal()}
       ${renderArtModal()}
       ${renderEventModal()}
       ${renderHelp()}
@@ -1751,7 +1820,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-event-choice],[data-art-close],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-event-choice],[data-art-close],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1761,6 +1830,9 @@
       if (el.dataset.helpSection) { openHelp(el.dataset.helpSection); return; }
       if (el.dataset.helpStep) { Number(el.dataset.helpStep) > 0 ? helpNext() : helpPrev(); return; }
       if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
+      if (el.dataset.historyOpen) { openHistory(); return; }
+      if (el.dataset.historyClose) { closeHistory(); return; }
+      if (el.dataset.historyYear) { state.ui.historyYear = Number(el.dataset.historyYear); save(); render(); return; }
       if (el.dataset.artClose) { closeArt(); return; }
       if (el.dataset.eventChoice) { resolveEvent(el.dataset.eventChoice); return; }
       if (el.dataset.schoolClass) { if (!upgradeSchoolClass()) { setMsg('升级条件不足。', 'bad'); render(); } return; }
