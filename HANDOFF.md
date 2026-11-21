@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（38 个 Node 测试，必须全过）
+# 规则测试（39 个 Node 测试，必须全过）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -29,7 +29,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 38 个 Node 测试 + 5 个浏览器测试 |
+| `tests/` | 39 个 Node 测试 + 5 个浏览器测试 |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 | `preview.png` | 最近一次界面截图 |
 
@@ -57,6 +57,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 - 模拟考：每 4 回合一次，按年级分卷。
 - **课内考试**（教学楼）：750 分制，每学年 4 次（8/11/2/5 月），按年级目标线 660/670/680 评估；达标年级每人拨款 ¥25；个人低 20/40 分加压力/退役倾向；进全国决赛者 11 月免考。
 - **行政楼**：分为「招生 / 师资 / 设施 / 合作」四个子标签；底部玩法说明改为折叠面板。
+- **帮助页**：顶栏「帮助」打开全屏手册；新开局自动 5 步快速开始；目录含每周循环、学生、比赛、资源、外培机构、课内。
   - 低于班均 30：下月学习 ×0.95、压力 +4、退役倾向 +0.02；
   - 低于 60：×0.90、+8、+0.04。
 

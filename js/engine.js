@@ -765,6 +765,7 @@
       week: 1,
       money: 2400,
       campUnlocked: !!neutral,
+      tutorialDone: false,
       contract: null,
       groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
       coaches: 0,
@@ -798,7 +799,7 @@
       ended: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
       heat: {},
-      ui: { tab: 'coach', adminTab: 'source', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
+      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
     return withStaminaAlias(st);
   }
@@ -2299,6 +2300,11 @@
       if (typeof obj.source !== 'number') obj.source = 0;
       // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
+      if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
+      obj.ui = obj.ui || {};
+      if (typeof obj.ui.helpOpen !== 'boolean') obj.ui.helpOpen = false;
+      if (typeof obj.ui.helpSection !== 'string') obj.ui.helpSection = 'quickstart';
+      if (typeof obj.ui.tutorialStep !== 'number') obj.ui.tutorialStep = 0;
       if (!obj.contract || typeof obj.contract !== 'object') {
         obj.contract = null;
       } else {

@@ -31,6 +31,11 @@
     move: (sid, gid) => moveStudent(sid, gid),
     train: (sid, mod) => startTraining(sid, mod),
     unlockCamp: () => unlockCamp(),
+    openHelp: (section) => openHelp(section),
+    closeHelp: () => closeHelp(),
+    helpNext: () => helpNext(),
+    helpPrev: () => helpPrev(),
+    helpFinish: () => helpFinish(),
     signContractor: id => signContractor(id),
     constants: {
       MAX_GROUPS, ASSIST_BONUS, ASSIST_SALARY, ASSIST_COSTS, ASSIST_SALARIES, GROUP_CAP_BASE, GROUP_CAP_STEP, GROUP_CAP_MAX, CLASSROOM_COST_PER_HEAD,

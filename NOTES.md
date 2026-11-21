@@ -195,6 +195,8 @@ node tests/browser/exam.mjs
 
 行政楼 UI 拆成「招生 / 师资 / 设施 / 合作」四个子标签（`state.ui.adminTab`），底部玩法说明折叠。
 
+帮助页：`js/help.js` 提供数据驱动内容（`HELP_QUICKSTART` / `HELP_SECTIONS`），`js/ui.js` 渲染全屏浮层；新开局自动打开 5 步快速开始，顶栏「帮助」可重开。
+
 - **外培资质**：行政楼花 **35 关系点**一次性解锁；旧存档默认已解锁，新开局未解锁。
 - **竞赛机构（5 家，固定配置，无方向切换）**：
   - **天立集团**（普通·低难，¥9,000/年，名声 25）：外培 D~S 1.35/1.25/1.10/1.00/1.00，日常 1.20/1.16/1.08/1.00/1.00；
@@ -343,7 +345,7 @@ node tests/browser/exam.mjs
 
 Node（38 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
 
-`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）。
+`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`、`21-markup`（渲染标记完整）、`22-grade`、`23-ending`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）、`43-help`（帮助 / 5 步教程 / 目录 / 关闭重开）。
 
 教练：`20-facility` 覆盖招募/培训/解雇与按组加成。
 

@@ -1365,6 +1365,104 @@
     return 0;
   }
 
+
+  /* ============================== 帮助 / 教程 ============================== */
+  function helpSections() {
+    return (window.HELP_SECTIONS || []).filter(x => x && x.id);
+  }
+  function helpActiveSection() {
+    const sections = helpSections();
+    return sections.find(x => x.id === state.ui.helpSection) || sections[0];
+  }
+  function openHelp(section) {
+    state.ui.helpOpen = true;
+    if (section && helpSections().some(x => x.id === section)) state.ui.helpSection = section;
+    if (state.ui.helpSection === 'quickstart') state.ui.tutorialStep = 0;
+    save();
+    render();
+  }
+  function closeHelp() {
+    state.ui.helpOpen = false;
+    state.tutorialDone = true;
+    save();
+    render();
+  }
+  function helpNext() {
+    if (state.ui.tutorialStep < (window.HELP_QUICKSTART || []).length - 1) {
+      state.ui.tutorialStep += 1;
+    } else {
+      state.tutorialDone = true;
+      state.ui.helpOpen = false;
+    }
+    save();
+    render();
+  }
+  function helpPrev() {
+    state.ui.tutorialStep = Math.max(0, (state.ui.tutorialStep || 0) - 1);
+    save();
+    render();
+  }
+  function helpFinish() {
+    state.tutorialDone = true;
+    state.ui.helpOpen = false;
+    save();
+    render();
+  }
+  function renderQuickstart() {
+    const steps = window.HELP_QUICKSTART || [];
+    const i = Math.max(0, Math.min(steps.length - 1, state.ui.tutorialStep || 0));
+    const step = steps[i];
+    if (!step) return '<h2>快速开始</h2><p>帮助内容加载失败。</p>';
+    return `
+      <h2>快速开始</h2>
+      <div class="help-progress">第 ${i + 1} / ${steps.length} 步</div>
+      <h3>${step.title}</h3>
+      <div class="help-quick-body">${step.body}</div>
+      <div class="help-quick-actions">
+        <button class="btn-ghost" data-help-step="-1" type="button" ${i === 0 ? 'disabled' : ''}>上一步</button>
+        ${i === steps.length - 1
+          ? '<button class="btn-primary" data-help-finish="1" type="button">开始游戏</button>'
+          : '<button class="btn-primary" data-help-step="1" type="button">下一步</button>'}
+        <button class="btn-ghost" data-help-skip="1" type="button">跳过</button>
+      </div>`;
+  }
+  function renderHelp() {
+    const autoTutorial = !state.tutorialDone && state.week === 1;
+    if (!state.ui.helpOpen && !autoTutorial) return '';
+    const sections = helpSections();
+    if (!sections.length) return '';
+    const active = helpActiveSection();
+    const groups = [];
+    sections.forEach(s => {
+      let g = groups.find(x => x.name === s.group);
+      if (!g) { g = { name: s.group, items: [] }; groups.push(g); }
+      g.items.push(s);
+    });
+    const nav = groups.map(g => `
+      <div class="help-nav-group">
+        <div class="help-nav-title">${g.name}</div>
+        ${g.items.map(x => `<button class="help-nav-item ${x.id === active.id ? 'on' : ''}" data-help-section="${x.id}" type="button">${x.title}</button>`).join('')}
+      </div>`).join('');
+    const content = active.id === 'quickstart' ? renderQuickstart() : (active.render ? active.render() : '');
+    return `
+      <div class="help-overlay">
+        <div class="help-backdrop" data-help-close="1"></div>
+        <div class="help-panel" role="dialog" aria-modal="true" aria-label="游戏帮助">
+          <div class="help-head">
+            <div>
+              <div class="help-title">帮助 · 物理竞赛教练模拟器</div>
+              <div class="help-sub">先看「快速开始」，遇到机制问题按左侧目录查。</div>
+            </div>
+            <button class="help-x" data-help-close="1" type="button" aria-label="关闭">×</button>
+          </div>
+          <div class="help-main">
+            <nav class="help-nav">${nav}</nav>
+            <div class="help-content">${content}</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -1403,6 +1501,7 @@
           ${renderWeekCard()}
         </div>
       </div>`}
+      ${renderHelp()}
     `;
 
     const badge = document.getElementById('weekBadge');
@@ -1438,11 +1537,16 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
       if (el.dataset.restart) { resetGame(); return; }
+      if (el.dataset.helpOpen) { openHelp('quickstart'); return; }
+      if (el.dataset.helpClose) { closeHelp(); return; }
+      if (el.dataset.helpSection) { openHelp(el.dataset.helpSection); return; }
+      if (el.dataset.helpStep) { Number(el.dataset.helpStep) > 0 ? helpNext() : helpPrev(); return; }
+      if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
       if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
       if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
       if (el.dataset.facility) { upgradeFacility(el.dataset.facility); return; }
