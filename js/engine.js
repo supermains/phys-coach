@@ -1495,17 +1495,11 @@
     setMsg(`${title}结束：全队平均 ${avg} / ${EXAM_MAX}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} XP。`, 'ok');
   }
 
-  /** 模拟考难度：3 次预赛 → 4 次复赛 → 之后决赛 */
+  /** 模拟考难度：4 次预赛 → 8 次复赛 → 之后决赛 */
   function mockDiffByCount(n) {
     if (n < 4) return 'prelim';     // 第 1~4 次
     if (n < 12) return 'semi';      // 第 5~12 次
     return 'final';                 // 第 13 次起
-  }
-
-  function mockDiff(index) {
-    if (index <= 3) return 'prelim';
-    if (index <= 7) return 'semi';
-    return 'final';
   }
 
   function bondRetireMul(stu) {

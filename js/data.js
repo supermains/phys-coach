@@ -42,8 +42,7 @@ const ACADEMIC = {
   minorDisp: 0.02, majorDisp: 0.04,
   excellentGap: 30, excellentStress: -3, excellentDisp: -0.01
 };
-const GLOBAL_LEARN_MUL = 2.0;    // 整体成长加速
-const UPGRADE_COST_MUL = 0.7;    // 方案 B：升级费用折扣
+const GLOBAL_LEARN_MUL = 2.0;    // 整体成长加速（升级费用 ×0.7 已摊入各具体常量）
 
 const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_BONUS = ASSIST_COSTS[1];
@@ -409,11 +408,11 @@ const ACTS = {
   },
   talk: {
     id: 'talk', kind: 'persuade', name: '退役谈话', stamina: 1, money: 0, target: 'one',
-    desc: '免费谈心，降低退役概率 45%'
+    desc: '免费谈心，退役概率最多降 35%（抗性越高越弱）'
   },
   visit: {
     id: 'visit', kind: 'persuade', name: '家访承诺', stamina: 1, money: 400, target: 'one',
-    desc: '上门做工作，退役概率 ×0.2，效果最好'
+    desc: '上门做工作，退役概率最多降 70%（抗性越高越弱）'
   },
   sport: {
     id: 'sport', kind: 'relax', name: '体育锻炼', stamina: 1, money: 0, target: 'all',
