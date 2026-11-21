@@ -40,5 +40,26 @@ check(html.includes('学生与成长') && html.includes('潜力上限'), '学生
 G.closeHelp();
 check(sb.window.HELP_SECTIONS.length === 7, '章节数量不是 7：' + sb.window.HELP_SECTIONS.length);
 
+
+/* P1：搜索过滤 + 上下文帮助按钮 */
+{
+  const st = G.getState();
+  G.openHelp('quickstart');
+  st.ui.helpSearch = '课内';
+  sb.render();
+  html = els.get('app').innerHTML;
+  check(html.includes('课内考试'), '搜索“课内”没有匹配章节');
+  check(!html.includes('学生与成长'), '搜索没有过滤掉无关章节');
+  st.ui.helpSearch = '';
+  st.ui.tab = 'admin'; st.ui.adminTab = 'partner'; st.ui.helpOpen = false;
+  sb.render();
+  html = els.get('app').innerHTML;
+  check(html.includes('data-help-section="camp"'), '机构卡没有上下文帮助按钮');
+  st.ui.tab = 'academic';
+  sb.render();
+  html = els.get('app').innerHTML;
+  check(html.includes('data-help-section="academic"'), '课内卡没有上下文帮助按钮');
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
 console.log('PASS: 帮助（首次弹出 / 5 步教程 / 目录章节 / 关闭重开）');

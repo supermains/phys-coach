@@ -195,7 +195,7 @@ node tests/browser/exam.mjs
 
 行政楼 UI 拆成「招生 / 师资 / 设施 / 合作」四个子标签（`state.ui.adminTab`），底部玩法说明折叠。
 
-帮助页：`js/help.js` 提供数据驱动内容（`HELP_QUICKSTART` / `HELP_SECTIONS`），`js/ui.js` 渲染全屏浮层；新开局自动打开 5 步快速开始，顶栏「帮助」可重开。
+帮助页：`js/help.js` 提供数据驱动内容（`HELP_QUICKSTART` / `HELP_SECTIONS`），`js/ui.js` 渲染全屏浮层；新开局自动打开 5 步快速开始，顶栏「帮助」可重开；P1 支持关键词搜索、`#help/<id>` 深链和外培/课内卡的上下文 `?`。
 
 - **外培资质**：行政楼花 **35 关系点**一次性解锁；旧存档默认已解锁，新开局未解锁。
 - **竞赛机构（5 家，固定配置，无方向切换）**：

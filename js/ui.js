@@ -499,7 +499,7 @@
     return `
       <div class="card">
         <div class="card-head">
-          <span class="card-title">竞赛机构</span>
+          <span class="card-title">竞赛机构 <button class="help-dot" data-help-section="camp" type="button" title="查看外培与机构帮助">?</button></span>
           <span class="card-note">外培资质 · 外培/日常加成 · 教练成长 · 赠教练</span>
         </div>
         <div class="camp-unlock">
@@ -1328,7 +1328,7 @@
         <div class="col">
           <div class="card">
             <div class="card-head">
-              <span class="card-title">课内考试</span>
+              <span class="card-title">课内考试 <button class="help-dot" data-help-section="academic" type="button" title="查看课内帮助">?</button></span>
               <span class="card-note">每学年 4 次 · 下次：${nextW ? monthNumber(nextW) + ' 月上半月 · 第 ' + nextW + ' 回合' : '—'}</span>
             </div>
             ${ac ? `
@@ -1374,16 +1374,57 @@
     const sections = helpSections();
     return sections.find(x => x.id === state.ui.helpSection) || sections[0];
   }
+  function helpFilteredSections() {
+    const term = (state.ui.helpSearch || '').trim().toLowerCase();
+    if (!term) return helpSections();
+    return helpSections().filter(s => {
+      const text = [s.title, s.group, ...(s.keywords || [])].join(' ').toLowerCase();
+      return text.includes(term);
+    });
+  }
+  function helpNavHtml(active) {
+    const sections = helpFilteredSections();
+    if (!sections.length) return '<div class="help-empty">没有匹配章节</div>';
+    const groups = [];
+    sections.forEach(s => {
+      let g = groups.find(x => x.name === s.group);
+      if (!g) { g = { name: s.group, items: [] }; groups.push(g); }
+      g.items.push(s);
+    });
+    return groups.map(g => `
+      <div class="help-nav-group">
+        <div class="help-nav-title">${g.name}</div>
+        ${g.items.map(x => `<button class="help-nav-item ${active && x.id === active.id ? 'on' : ''}" data-help-section="${x.id}" type="button">${x.title}</button>`).join('')}
+      </div>`).join('');
+  }
+  function helpHashId() {
+    const h = (typeof window !== 'undefined' && window.location && window.location.hash) || '';
+    const m = h.match(/^#help\/([a-zA-Z0-9_-]+)$/);
+    return m ? m[1] : '';
+  }
+  function setHelpHash(id) {
+    if (typeof window === 'undefined' || !window.location || !window.history || !window.history.replaceState) return;
+    try { window.history.replaceState(null, '', '#help/' + id); } catch (e) {}
+  }
+  function clearHelpHash() {
+    if (typeof window === 'undefined' || !window.location || !window.history || !window.history.replaceState) return;
+    if (String(window.location.hash || '').indexOf('#help/') === 0) {
+      try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+    }
+  }
   function openHelp(section) {
     state.ui.helpOpen = true;
+    state.ui.helpSearch = '';
     if (section && helpSections().some(x => x.id === section)) state.ui.helpSection = section;
     if (state.ui.helpSection === 'quickstart') state.ui.tutorialStep = 0;
+    setHelpHash(state.ui.helpSection);
     save();
     render();
   }
   function closeHelp() {
     state.ui.helpOpen = false;
     state.tutorialDone = true;
+    clearHelpHash();
     save();
     render();
   }
@@ -1393,6 +1434,7 @@
     } else {
       state.tutorialDone = true;
       state.ui.helpOpen = false;
+      clearHelpHash();
     }
     save();
     render();
@@ -1405,6 +1447,7 @@
   function helpFinish() {
     state.tutorialDone = true;
     state.ui.helpOpen = false;
+    clearHelpHash();
     save();
     render();
   }
@@ -1432,17 +1475,7 @@
     const sections = helpSections();
     if (!sections.length) return '';
     const active = helpActiveSection();
-    const groups = [];
-    sections.forEach(s => {
-      let g = groups.find(x => x.name === s.group);
-      if (!g) { g = { name: s.group, items: [] }; groups.push(g); }
-      g.items.push(s);
-    });
-    const nav = groups.map(g => `
-      <div class="help-nav-group">
-        <div class="help-nav-title">${g.name}</div>
-        ${g.items.map(x => `<button class="help-nav-item ${x.id === active.id ? 'on' : ''}" data-help-section="${x.id}" type="button">${x.title}</button>`).join('')}
-      </div>`).join('');
+    const nav = helpNavHtml(active);
     const content = active.id === 'quickstart' ? renderQuickstart() : (active.render ? active.render() : '');
     return `
       <div class="help-overlay">
@@ -1452,6 +1485,7 @@
             <div>
               <div class="help-title">帮助 · 物理竞赛教练模拟器</div>
               <div class="help-sub">先看「快速开始」，遇到机制问题按左侧目录查。</div>
+              <input class="help-search" data-help-search="1" type="search" placeholder="搜索机制，如：外培 / 省队 / 退役" value="${esc(state.ui.helpSearch || '')}">
             </div>
             <button class="help-x" data-help-close="1" type="button" aria-label="关闭">×</button>
           </div>
@@ -1522,6 +1556,32 @@
     const sel = e.target && e.target.closest ? e.target.closest('[data-move]') : null;
     if (sel) moveStudent(sel.dataset.move, sel.value);
   });
+
+  document.addEventListener('input', function (e) {
+    const input = e.target && e.target.closest ? e.target.closest('[data-help-search]') : null;
+    if (!input) return;
+    state.ui.helpSearch = input.value;
+    const nav = document.querySelector ? document.querySelector('.help-nav') : null;
+    if (nav) nav.innerHTML = helpNavHtml(helpActiveSection());
+  });
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('hashchange', function () {
+      const id = helpHashId();
+      if (id && helpSections().some(x => x.id === id)) {
+        state.ui.helpOpen = true;
+        state.ui.helpSection = id;
+        state.ui.helpSearch = '';
+        state.tutorialDone = true;
+        save();
+        render();
+      } else if (!id && state.ui.helpOpen) {
+        state.ui.helpOpen = false;
+        save();
+        render();
+      }
+    });
+  }
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;

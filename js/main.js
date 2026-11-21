@@ -1,6 +1,12 @@
   const loaded = load();
   state = loaded || newState();
   if (loaded) syncGiftCoach();
+  const deepHelp = typeof helpHashId === 'function' ? helpHashId() : '';
+  if (deepHelp && (window.HELP_SECTIONS || []).some(x => x.id === deepHelp)) {
+    state.ui.helpOpen = true;
+    state.ui.helpSection = deepHelp;
+    state.tutorialDone = true;
+  }
   save();
   renderFoot();
   render();

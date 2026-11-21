@@ -663,3 +663,9 @@
   .help-nav-item{white-space:nowrap;padding:6px 10px}
   .help-content{padding:16px 16px 24px}
 }
+
+.help-search{display:block;margin-top:8px;width:min(320px,100%);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:12px/1.4 inherit;color:var(--ink);background:#fff;outline:none}
+.help-search:focus{border-color:#b9cdf2;box-shadow:0 0 0 2px rgba(47,111,237,.1)}
+.help-dot{border:1px solid var(--line);background:#fff;color:var(--muted);width:18px;height:18px;border-radius:50%;font:11px/1 inherit;cursor:pointer;vertical-align:2px;margin-left:4px;padding:0}
+.help-dot:hover{color:#2f6fed;border-color:#bcd0f7;background:#f2f6fe}
+.help-empty{padding:12px 10px;font-size:12px;color:var(--muted)}

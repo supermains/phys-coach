@@ -37,9 +37,9 @@ window.HELP_QUICKSTART = [
 ];
 
 window.HELP_SECTIONS = [
-  { id: 'quickstart', group: '开始', title: '快速开始' },
+  { id: 'quickstart', group: '开始', title: '快速开始', keywords: ['教程','新手','目标','体力','招生','比赛','帮助'] },
   {
-    id: 'loop', group: '核心', title: '每周循环',
+    id: 'loop', group: '核心', title: '每周循环', keywords: ['每周','体力','自习','上课','外培','考试','推进','行动'],
     render: () => `
       <h2>每周循环</h2>
       <p class="help-lead">每周 3 点体力，周一恢复；安排训练、考试、放松，然后点「推进到下一周」。</p>
@@ -54,7 +54,7 @@ window.HELP_SECTIONS = [
       <div class="help-tip"><b>常见误区：</b>体力不会累积，本周不用完就作废；不要把 3 点全花在考试上，训练跟不上会越考越差。</div>`
   },
   {
-    id: 'student', group: '核心', title: '学生与成长',
+    id: 'student', group: '核心', title: '学生与成长', keywords: ['学生','等级','XP','潜力','上限','成长曲线','压力','退役','天赋'],
     render: () => `
       <h2>学生与成长</h2>
       <p class="help-lead">学生按个人入学时间升年级：入学后第 4 回合高一、第 28 回合高二、第 52 回合高三，约 2.4 年后毕业或退役。</p>
@@ -70,7 +70,7 @@ window.HELP_SECTIONS = [
       <div class="help-tip"><b>常见误区：</b>学生不是“等级越高越好”这么简单，上限和成长曲线决定他最终能到哪；S 上限比早几周更重要。</div>`
   },
   {
-    id: 'contest', group: '核心', title: '比赛与奖项',
+    id: 'contest', group: '核心', title: '比赛与奖项', keywords: ['比赛','省一','省队','集训队','市预赛','省赛','决赛','模拟考','奖项'],
     render: () => `
       <h2>比赛与奖项</h2>
       <p class="help-lead">每学年三场正式比赛，成绩决定奖金、名声和关系点。</p>
@@ -85,7 +85,7 @@ window.HELP_SECTIONS = [
       <div class="help-tip"><b>常见误区：</b>省队不是“省一名单的前 10%”，而是省赛排名前 2% 左右；集训队看全国决赛排名。</div>`
   },
   {
-    id: 'resource', group: '核心', title: '经费、关系点、名声',
+    id: 'resource', group: '核心', title: '经费、关系点、名声', keywords: ['经费','钱','关系点','名声','收入','支出','维护'],
     render: () => `
       <h2>经费、关系点、名声</h2>
       <table class="help-table">
@@ -98,7 +98,7 @@ window.HELP_SECTIONS = [
       <div class="help-tip"><b>常见误区：</b>钱不是越多越好，前期把现金全砸进机构年费，会卡住招生和教室扩建。</div>`
   },
   {
-    id: 'camp', group: '系统', title: '外培与竞赛机构',
+    id: 'camp', group: '系统', title: '外培与竞赛机构', keywords: ['外培','机构','天立','爱培优','芝麻','博智汇','思博凯瑞','倍率','年费','能力'],
     render: () => `
       <h2>外培与竞赛机构</h2>
       <p class="help-lead">外培是用体力和钱换 XP；机构提升外培和日常训练收益。</p>
@@ -111,7 +111,7 @@ window.HELP_SECTIONS = [
       <div class="help-tip"><b>常见误区：</b>外培不是难度越高越好，难度比学生高 1 档左右收益最高；机构年费每年自动续，签字前先看现金流。</div>`
   },
   {
-    id: 'academic', group: '系统', title: '课内考试',
+    id: 'academic', group: '系统', title: '课内考试', keywords: ['课内','考试','目标线','拨款','压力','退役倾向'],
     render: () => `
       <h2>课内考试</h2>
       <p class="help-lead">每学年 4 次（8、11、2、5 月），750 分制，按年级目标线评估。</p>
