@@ -695,3 +695,158 @@
 .event-choice-label{font-size:12.5px;font-weight:650;color:var(--ink)}
 .event-choice-desc{font-size:11.5px;color:var(--muted)}
 .event-choice-lock{font-size:10.5px;color:#b45309}
+
+/* ============================== 手账主题 ============================== */
+:root{
+  --bg:#f2ebdc;
+  --card:#fffdf7;
+  --line:#e3d7c2;
+  --line-soft:#efe6d6;
+  --ink:#2b2923;
+  --ink-2:#575147;
+  --muted:#8d8372;
+  --accent:#2f5d8a;
+  --accent-soft:#eaf0f6;
+  --ok:#3d7a5a;
+  --bad:#b33a2f;
+  --shadow:0 2px 0 rgba(94,78,52,.06), 0 8px 22px rgba(94,78,52,.08);
+}
+body{
+  background-color:var(--bg);
+  background-image:
+    linear-gradient(rgba(91,105,126,.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(91,105,126,.045) 1px, transparent 1px);
+  background-size:24px 24px;
+  font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+}
+.topbar{
+  background:rgba(250,246,235,.92);
+  border-bottom:1px solid #d9cbb2;
+  box-shadow:0 1px 0 rgba(255,255,255,.7) inset;
+}
+.brand-mark{
+  background:#b33a2f;
+  border:1px solid #8f2c24;
+  border-radius:8px;
+  box-shadow:2px 2px 0 rgba(60,45,30,.12);
+  transform:rotate(-3deg);
+  font-family:"Kaiti SC","STKaiti","KaiTi",serif;
+  font-size:18px;
+}
+.brand-text .title{
+  font-family:"Kaiti SC","STKaiti","KaiTi",serif;
+  font-size:17px;
+  letter-spacing:.5px;
+}
+.brand-text .sub{color:#8d8372}
+.week-badge{
+  background:#fff8ee;
+  color:#9c352b;
+  border:1px dashed #cfa89e;
+  border-radius:4px;
+  transform:rotate(-.5deg);
+  font-weight:600;
+}
+.btn-advance-top{
+  background:#fffdf7;
+  border:1px solid #d8cab2;
+  box-shadow:1px 2px 0 rgba(90,73,47,.08);
+}
+.btn-advance-top:hover{background:#fbf5e8;border-color:#c7b596}
+.card{
+  background:linear-gradient(180deg,#fffdf8,#fdf9ef);
+  border:1px solid #e4d8c3;
+  border-radius:9px;
+  box-shadow:var(--shadow);
+}
+.card-head{
+  border-bottom:1px dashed #e2d3b9;
+  background:linear-gradient(180deg,rgba(255,252,244,.7),rgba(255,252,244,0));
+}
+.card-title{
+  font-family:"Kaiti SC","STKaiti","KaiTi",serif;
+  font-size:14.5px;
+  letter-spacing:.6px;
+}
+.card-note{color:#8d8372}
+.stats .card{
+  border-top:3px solid #2f5d8a;
+  background:linear-gradient(180deg,#fffdf7,#fbf3e1);
+}
+.stats .card:nth-child(2){border-top-color:#b33a2f}
+.stats .card:nth-child(3){border-top-color:#3d7a5a}
+.stats .card:nth-child(4){border-top-color:#b8892c}
+.stat-label{color:#8d8372;font-size:11px;letter-spacing:.06em}
+.stat-value{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:22px;color:#2b2923}
+.stat-sub{color:#8d8372}
+.tab{
+  background:#fffaf0;
+  border:1px solid #dfd1b8;
+  border-bottom-color:#cdbb9e;
+  border-radius:8px 8px 5px 5px;
+  color:#6c6356;
+  box-shadow:1px 2px 0 rgba(90,73,47,.06);
+}
+.tab:hover{background:#fdf5e5;border-color:#c9b795;color:#2b2923}
+.tab.on{
+  background:#2f5d8a;
+  border-color:#244a70;
+  color:#fffdf7;
+  box-shadow:1px 2px 0 rgba(30,45,60,.18);
+}
+.btn-primary{
+  background:#2f5d8a;
+  border-color:#244a70;
+  border-radius:8px;
+  box-shadow:0 2px 0 #1e3f5f;
+}
+.btn-primary:hover:not(:disabled){background:#356a9c;filter:none}
+.btn-primary:active:not(:disabled){transform:translateY(2px);box-shadow:none}
+.btn-ghost{color:#807665;border-color:transparent}
+.btn-ghost:hover{background:#f3ead9;color:#3d372f}
+.coach-tag,.fac-lv{
+  border-radius:4px;
+  border:1px solid #d7c7ac;
+  background:#fffaf0;
+  color:#756b5b;
+  box-shadow:1px 1px 0 rgba(90,73,47,.05);
+}
+.coach-tag{border-style:dashed}
+.roster-head{
+  background:#f6edda;
+  border-bottom:1px solid #dfd1b8;
+  color:#7d7362;
+}
+.row{
+  border-top:1px solid #f0e6d4;
+}
+.row:hover{background:#fdf7e9}
+.row.sel{background:#edf3f8;box-shadow:inset 3px 0 0 #2f5d8a}
+.fac{
+  border-top:1px dashed #e5d8c1;
+}
+.fac-name{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:14px}
+.recruit-panel{
+  border:1px solid #d4c2a3;
+  box-shadow:0 4px 0 rgba(94,78,52,.06), 0 14px 30px rgba(94,78,52,.1);
+}
+.scout-name{font-family:"Kaiti SC","STKaiti","KaiTi",serif}
+.help-panel,.event-panel,.archive-card{
+  background:#fffdf7;
+  border:1px solid #d9c9ae;
+}
+.help-head,.event-head{border-bottom:1px dashed #dfd0b6}
+.help-title,.event-title{
+  font-family:"Kaiti SC","STKaiti","KaiTi",serif;
+  letter-spacing:.5px;
+}
+.help-nav{background:#f7efdf;border-right:1px dashed #ddcfb5}
+.help-nav-item.on{background:#e9eef3;color:#2f5d8a;box-shadow:inset 3px 0 0 #2f5d8a}
+.help-content h2,.help-content h3{font-family:"Kaiti SC","STKaiti","KaiTi",serif}
+.help-table th{background:#f7efdf}
+.help-tip{background:#fff6dc;border-color:#ead7a8;color:#745619}
+.event-choice{background:#fffdf8;border-color:#e2d4bc}
+.event-choice:hover:not(:disabled){background:#fbf5e7;border-color:#c9b995}
+.event-choice-label{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:13.5px}
+.help{background:#fffdf7;border-color:#e3d6c0}
+.help summary{color:#7d7362}
