@@ -15,7 +15,6 @@
 | `js/help.js` | 140 | 帮助页章节数据 |
 | `js/art.js` | 27 | 里程碑插画数据 |
 | `js/main.js` | 71 | 启动 + `PhysCoach` 调试接口 |
-| `preview.png` | — | 当前界面截图 |
 | `tests/` | — | 47 个 Node 测试 + 5 个浏览器测试（`run-all.mjs` 负责调度） |
 | `backup/` | — | 拆分过程的历史快照（step0 / step1 / step2 / step3-css / step4 / step5 / step6-before-national-source / step7-before-doc-sync） |
 

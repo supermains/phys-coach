@@ -34,7 +34,6 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `HANDOFF.md` | 本文件 |
 | `tests/` | 47 个 Node 测试 + 5 个浏览器测试 |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
-| `preview-modern.png` | 最近一次界面截图 |
 
 ## 3. 当前系统清单
 
