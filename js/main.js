@@ -48,6 +48,7 @@
     academicSensitivity: (sid) => { const st = state.students.find(x => x.id === sid); return st ? academicSensitivity(st) : null; },
     recordYearReport: (season) => recordYearReport(season),
     openHistory: () => openHistory(),
+    openAlumni: () => openAlumni(),
     classLearnMul: () => classLearnMul(),
     classPressureMul: () => classPressureMul(),
     classRetireMul: () => classRetireMul(),

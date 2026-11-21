@@ -1657,6 +1657,7 @@
   function openHistory() {
     const rows = state.yearly || [];
     state.ui.historyOpen = true;
+    state.ui.alumniOpen = false;
     state.ui.historyYear = rows.length ? rows[rows.length - 1].season : null;
     save(); render();
   }
@@ -1683,6 +1684,54 @@
     return `<div class="trend"><div class="trend-head">${title}<span>${legend}</span></div>
       <svg viewBox="0 0 ${w} ${h}" class="trend-svg">${grid}${lines}${labels}</svg></div>`;
   }
+
+  function openAlumni() {
+    state.ui.alumniOpen = true;
+    state.ui.historyOpen = false;
+    save(); render();
+  }
+  function closeAlumni() { state.ui.alumniOpen = false; save(); render(); }
+  function alumniCategory(a) {
+    const u = a.university || '';
+    if (u === 'top2') return 'top2';
+    if (u === 'C9') return 'c9';
+    if (u === '顶尖 985' || u === '普通 985') return '985';
+    return '211';
+  }
+  function renderAlumniModal() {
+    if (!state.ui.alumniOpen) return '';
+    const all = (state.alumni || []).slice().sort((a, b) => (b.season || 0) - (a.season || 0));
+    const counts = { all: all.length, top2: 0, c9: 0, '985': 0, '211': 0 };
+    all.forEach(a => { counts[alumniCategory(a)] += 1; });
+    const filter = state.ui.alumniFilter || 'all';
+    const list = all.filter(a => filter === 'all' || alumniCategory(a) === filter);
+    const filters = [['all','全部'],['top2','top2'],['c9','C9'],['985','985'],['211','211']].map(([id,label]) =>
+      `<button class="alumni-filter ${filter === id ? 'on' : ''}" data-alumni-filter="${id}" type="button">${label} ${counts[id] || 0}</button>`).join('');
+    const rows = list.map(a => {
+      const cat = alumniCategory(a);
+      return `<div class="alumni-row">
+        <div class="alumni-name"><b>${esc(a.name)}</b><span>第 ${a.season} 学年 · ${a.award || '无奖'}</span></div>
+        <div class="alumni-score">课内 ${a.academicAvg} · 冲刺 +${Math.round(a.sprint || 0)} · 折算 ${a.finalAcademic}</div>
+        <div class="alumni-dest"><span class="uni-badge ${cat === '985' ? 'nine85' : cat}">${a.university}</span>${a.selfAdmit ? '<span class="uni-note">自招</span>' : ''}</div>
+      </div>`;
+    }).join('');
+    return `
+      <div class="alumni-overlay">
+        <div class="alumni-backdrop" data-alumni-close="1"></div>
+        <div class="alumni-panel" role="dialog" aria-modal="true" aria-label="校友">
+          <div class="history-head"><div><div class="history-title">校友</div><div class="history-sub">毕业去向统计 · 共 ${all.length} 人</div></div><button class="help-x" data-alumni-close="1" type="button">×</button></div>
+          <div class="alumni-kpis">
+            <div><span>top2</span><b>${counts.top2}</b></div>
+            <div><span>C9</span><b>${counts.c9}</b></div>
+            <div><span>985</span><b>${counts['985']}</b></div>
+            <div><span>211</span><b>${counts['211']}</b></div>
+          </div>
+          <div class="alumni-filters">${filters}</div>
+          <div class="alumni-list">${rows || '<div class="roster-empty">还没有毕业生记录。高三学生离队后会自动记录去向。</div>'}</div>
+        </div>
+      </div>`;
+  }
+
   function renderHistoryModal() {
     if (!state.ui.historyOpen) return '';
     const reports = state.yearly || [];
@@ -1759,6 +1808,7 @@
           ${renderWeekCard()}
         </div>
       </div>`}
+      ${renderAlumniModal()}
       ${renderHistoryModal()}
       ${renderArtModal()}
       ${renderEventModal()}
@@ -1824,7 +1874,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1834,6 +1884,9 @@
       if (el.dataset.helpSection) { openHelp(el.dataset.helpSection); return; }
       if (el.dataset.helpStep) { Number(el.dataset.helpStep) > 0 ? helpNext() : helpPrev(); return; }
       if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
+      if (el.dataset.alumniOpen) { openAlumni(); return; }
+      if (el.dataset.alumniClose) { closeAlumni(); return; }
+      if (el.dataset.alumniFilter) { state.ui.alumniFilter = el.dataset.alumniFilter; save(); render(); return; }
       if (el.dataset.historyOpen) { openHistory(); return; }
       if (el.dataset.historyClose) { closeHistory(); return; }
       if (el.dataset.historyYear) { state.ui.historyYear = Number(el.dataset.historyYear); save(); render(); return; }

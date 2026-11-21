@@ -1096,7 +1096,7 @@
       ended: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
       heat: {},
-      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, historyOpen: false, historyYear: null, act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
+      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
     return withStaminaAlias(st);
   }
@@ -2792,6 +2792,8 @@
       if (typeof obj.ui.tutorialStep !== 'number') obj.ui.tutorialStep = 0;
       if (typeof obj.ui.historyOpen !== 'boolean') obj.ui.historyOpen = false;
       if (typeof obj.ui.historyYear !== 'number') obj.ui.historyYear = null;
+      if (typeof obj.ui.alumniOpen !== 'boolean') obj.ui.alumniOpen = false;
+      if (typeof obj.ui.alumniFilter !== 'string') obj.ui.alumniFilter = 'all';
       if (!obj.contract || typeof obj.contract !== 'object') {
         obj.contract = null;
       } else {
