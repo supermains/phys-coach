@@ -851,10 +851,4 @@ body{
 .help{background:#fffdf7;border-color:#e3d6c0}
 .help summary{color:#7d7362}
 
-.avatar{
-  display:inline-flex;align-items:center;justify-content:center;
-  width:21px;height:21px;border-radius:50%;margin-right:5px;
-  background:#2f5d8a;color:#fffdf7;border:1px solid #244a70;
-  font:600 11px/1 "Kaiti SC","STKaiti","KaiTi",serif;
-  vertical-align:-4px;box-shadow:1px 1px 0 rgba(60,45,30,.12);
-}
+
