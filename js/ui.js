@@ -841,7 +841,7 @@
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
-          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
+          <span class="name"><span class="avatar">${esc(s.name.slice(0, 1))}</span>${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
           ${renderTalents(s)}${renderRetireRisk(s)}
