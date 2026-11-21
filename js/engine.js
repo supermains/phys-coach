@@ -260,7 +260,7 @@
     let university;
     if (award === '集训队' || selfAdmit) university = 'top2';
     else {
-      const score = finalAcademic + awardBonus + handover;
+      const score = Math.round((finalAcademic + awardBonus + handover) * UNIVERSITY_SCORE_SCALE);
       university = (UNIVERSITY_LINES.find(x => score >= x.min) || UNIVERSITY_LINES[UNIVERSITY_LINES.length - 1]).name;
     }
     const rec = {
