@@ -621,6 +621,25 @@
   }
 
 
+  function artById(id) { return (window.STUDENT_ART || {})[id] || null; }
+  function queueArtOnce(id) {
+    const art = artById(id);
+    if (!art) return false;
+    state.artSeen = state.artSeen || {};
+    if (state.artSeen[id]) return false;
+    state.artSeen[id] = true;
+    state.artQueue = state.artQueue || [];
+    state.artQueue.push(id);
+    state.artQueue.sort((a, b) => (artById(b).priority || 0) - (artById(a).priority || 0));
+    return true;
+  }
+  function closeArt() {
+    if (!state.artQueue || !state.artQueue.length) return false;
+    state.artQueue.shift();
+    save();
+    render();
+    return true;
+  }
   function eventById(id) {
     return (window.STUDENT_EVENTS || []).find(e => e.id === id) || null;
   }
@@ -903,6 +922,8 @@
       coach: { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 },
       eventsEnabled: typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document,
       events: { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 },
+      artQueue: [],
+      artSeen: {},
       contract: null,
       groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
       coaches: 0,
@@ -1525,9 +1546,10 @@
     const cAwards = rec.awards || {};
     const cCount = k => (cAwards[k] || []).length;
     gainCoachXp(cCount('省一') * 15 + cCount('省队') * 30 + cCount('集训队') * 60);
-    if (cCount('省一') > 0) coachMilestone('firstProvFirst', '首次省一');
-    if (cCount('省队') > 0) coachMilestone('firstTeam', '首次省队');
-    if (cCount('集训队') > 0) coachMilestone('firstCamp', '首次集训队');
+    if (cCount('省一') > 0) { coachMilestone('firstProvFirst', '首次省一'); queueArtOnce('first_prov_first'); }
+    if (cCount('省队') > 0) { coachMilestone('firstTeam', '首次省队'); queueArtOnce('first_team'); }
+    if (cCount('金牌') > 0) queueArtOnce('first_gold');
+    if (cCount('集训队') > 0) { coachMilestone('firstCamp', '首次集训队'); queueArtOnce('first_camp'); }
     if (state.contestHistory.length > 12) state.contestHistory = state.contestHistory.slice(-12);
     // 只保留最近 3 个学年的比赛记录，避免存档无限膨胀
     const keepFrom = Math.max(1, seasonOf(state.week) - 2);
@@ -2554,6 +2576,8 @@
         if (!Array.isArray(obj.events.history)) obj.events.history = [];
         if (!obj.events.lastByStudent) obj.events.lastByStudent = {};
       }
+      if (!Array.isArray(obj.artQueue)) obj.artQueue = [];
+      if (!obj.artSeen || typeof obj.artSeen !== 'object') obj.artSeen = {};
       if (typeof obj.eventsEnabled !== 'boolean') obj.eventsEnabled = typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document;
       if (!obj.coach || typeof obj.coach !== 'object') {
         obj.coach = { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 };

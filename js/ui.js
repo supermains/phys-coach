@@ -1586,6 +1586,29 @@
       </div>`;
   }
 
+
+  function renderArtModal() {
+    const queue = state.artQueue || [];
+    if (!queue.length) return '';
+    const art = (window.STUDENT_ART || {})[queue[0]];
+    if (!art) return '';
+    return `
+      <div class="art-overlay">
+        <div class="art-panel" role="dialog" aria-modal="true" aria-label="${art.title}">
+          <div class="art-image-wrap">
+            <img class="art-image" src="${art.src}" alt="${art.alt}" loading="lazy">
+          </div>
+          <div class="art-body">
+            <div class="art-kicker">里程碑</div>
+            <div class="art-title">${art.title}</div>
+            <div class="art-sub">${art.subtitle}</div>
+            <div class="art-text">${art.text}</div>
+            <button class="btn-primary art-continue" data-art-close="1" type="button">继续</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -1624,6 +1647,7 @@
           ${renderWeekCard()}
         </div>
       </div>`}
+      ${renderArtModal()}
       ${renderEventModal()}
       ${renderHelp()}
     `;
@@ -1687,7 +1711,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-event-choice],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-event-choice],[data-art-close],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1697,6 +1721,7 @@
       if (el.dataset.helpSection) { openHelp(el.dataset.helpSection); return; }
       if (el.dataset.helpStep) { Number(el.dataset.helpStep) > 0 ? helpNext() : helpPrev(); return; }
       if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
+      if (el.dataset.artClose) { closeArt(); return; }
       if (el.dataset.eventChoice) { resolveEvent(el.dataset.eventChoice); return; }
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }

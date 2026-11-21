@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-label="学生拿着奖状和老师在校门口合影">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dcecff"/><stop offset="1" stop-color="#f7fbff"/></linearGradient>
+    <linearGradient id="bld" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6e7c9"/><stop offset="1" stop-color="#e7cfa5"/></linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#sky)"/>
+  <circle cx="1010" cy="120" r="58" fill="#f4c95d" opacity=".85"/>
+  <g fill="#ffffff" opacity=".8"><ellipse cx="190" cy="135" rx="72" ry="26"/><ellipse cx="250" cy="120" rx="58" ry="22"/><ellipse cx="760" cy="100" rx="60" ry="20"/></g>
+  <g fill="#bcd3ef"><rect x="150" y="270" width="900" height="18" rx="9"/></g>
+  <g>
+    <rect x="230" y="235" width="740" height="300" rx="16" fill="url(#bld)" stroke="#d4b783" stroke-width="4"/>
+    <rect x="270" y="275" width="660" height="70" rx="8" fill="#fff8ea"/>
+    <g fill="#8fb8e8"><rect x="290" y="300" width="52" height="28" rx="4"/><rect x="362" y="300" width="52" height="28" rx="4"/><rect x="434" y="300" width="52" height="28" rx="4"/><rect x="506" y="300" width="52" height="28" rx="4"/><rect x="578" y="300" width="52" height="28" rx="4"/><rect x="650" y="300" width="52" height="28" rx="4"/><rect x="722" y="300" width="52" height="28" rx="4"/><rect x="794" y="300" width="52" height="28" rx="4"/><rect x="866" y="300" width="42" height="28" rx="4"/></g>
+    <rect x="530" y="395" width="140" height="140" rx="70" fill="#b7d4f5" stroke="#8fb8e8" stroke-width="6"/>
+    <rect x="560" y="425" width="80" height="110" rx="40" fill="#e8f3ff"/>
+  </g>
+  <g>
+    <rect x="150" y="430" width="90" height="190" rx="10" fill="#e7d4b3" stroke="#c9ad82" stroke-width="5"/>
+    <rect x="960" y="430" width="90" height="190" rx="10" fill="#e7d4b3" stroke="#c9ad82" stroke-width="5"/>
+    <rect x="120" y="590" width="150" height="30" rx="8" fill="#d6bd95"/>
+    <rect x="930" y="590" width="150" height="30" rx="8" fill="#d6bd95"/>
+  </g>
+  <ground>
+    <path d="M0 600 H1200 V675 H0Z" fill="#d9e9cf"/>
+    <path d="M0 600 H1200" stroke="#bfd6b1" stroke-width="4"/>
+  </ground>
+  <g>
+    <circle cx="640" cy="435" r="34" fill="#f2c9a5" stroke="#d7a982" stroke-width="4"/>
+    <path d="M606 470 Q640 500 674 470 L688 590 L592 590Z" fill="#3b82f6" stroke="#2563eb" stroke-width="4"/>
+    <rect x="612" y="510" width="56" height="76" rx="8" fill="#fffdf7" stroke="#e2d4bc" stroke-width="4" transform="rotate(-8 640 548)"/>
+    <g stroke="#f08a7a" stroke-width="5" stroke-linecap="round"><path d="M624 530 L656 526"/><path d="M622 544 L658 540"/><path d="M620 558 L650 555"/></g>
+    <path d="M640 500 Q600 520 590 560" stroke="#1f2937" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M640 500 Q690 515 710 548" stroke="#1f2937" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <circle cx="715" cy="425" r="38" fill="#f2c9a5" stroke="#d7a982" stroke-width="4"/>
+    <path d="M676 460 Q715 500 754 460 L768 590 L662 590Z" fill="#5ac8a0" stroke="#3aa881" stroke-width="4"/>
+    <path d="M692 505 Q715 530 738 505" stroke="#3aa881" stroke-width="6" fill="none" stroke-linecap="round"/>
+  </g>
+  <g fill="#f4c95d"><rect x="430" y="190" width="16" height="34" rx="4" transform="rotate(20 438 207)"/><rect x="520" y="150" width="14" height="28" rx="4" transform="rotate(-18 527 164)"/><rect x="760" y="180" width="16" height="34" rx="4" transform="rotate(32 768 197)"/></g>
+  <g fill="#f08a7a"><rect x="470" y="210" width="12" height="24" rx="3" transform="rotate(-30 476 222)"/><rect x="820" y="150" width="12" height="24" rx="3" transform="rotate(16 826 162)"/></g>
+  <g fill="#5ac8a0"><circle cx="380" cy="230" r="7"/><circle cx="700" cy="180" r="6"/><circle cx="910" cy="220" r="7"/></g>
+</svg>

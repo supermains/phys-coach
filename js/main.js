@@ -43,6 +43,8 @@
     respecCoach: () => respecCoach(),
     resolveEvent: (choiceId) => resolveEvent(choiceId),
     maybeTriggerEvent: () => maybeTriggerEvent(),
+    queueArt: (id) => queueArtOnce(id),
+    closeArt: () => closeArt(),
     openHelp: (section) => openHelp(section),
     closeHelp: () => closeHelp(),
     helpNext: () => helpNext(),
