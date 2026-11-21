@@ -645,11 +645,6 @@
     const cost = choice.cost || {};
     if (cost.money && state.money < cost.money) return `还差 ¥${(cost.money - state.money).toLocaleString('zh-CN')}`;
     if (cost.reputation && state.reputation < cost.reputation) return `关系点还差 ${cost.reputation - state.reputation}`;
-    if (cost.stamina) {
-      const groups = eventStaminaGroups(eventTargets(state.events && state.events.pending));
-      const low = groups.find(g => g.stamina < cost.stamina);
-      if (low) return `「${low.name}」体力不足`;
-    }
     return '';
   }
   function eventApplyEffects(targets, effects) {
