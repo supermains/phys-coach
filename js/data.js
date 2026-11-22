@@ -113,6 +113,30 @@ const ACHIEVEMENTS = [
     check: s => !!s.eduLow && (s.eduTrust || 0) >= 60 }
 ];
 
+// 日志趣味小事件（纯文本，不改状态）
+const FLAVOR_EVENTS = [
+  { id: 'chicken', text: () => '食堂今天加鸡腿，训练馆里的气氛轻快了不少。' },
+  { id: 'power', text: () => '教学楼跳闸，晚自习提前散了，走廊里一片欢呼。' },
+  { id: 'cat', text: () => '校门口的橘猫生了三只小猫，课间围了一圈人。' },
+  { id: 'chalk', text: () => '有人在黑板上画了教练的漫画，旁边写着“魔鬼训练”。' },
+  { id: 'orange', cond: s => (s.students || []).length > 0,
+    text: () => { const n = (state.students[state.week % state.students.length] || {}).name || '一名学生'; return `${n} 的家长送来一筐橘子，说是自家树上摘的。`; } },
+  { id: 'rocket', cond: s => (s.students || []).length > 2,
+    text: () => '几个学生在实验室偷偷做水火箭，被教导主任抓个正着。' },
+  { id: 'plant', text: () => '办公室那盆绿萝开花了，老师们都说是个好兆头。' },
+  { id: 'guard', cond: s => (s.week % 24) === 1,
+    text: () => '门卫大爷说，今年来咨询的家长比往年多。' },
+  { id: 'rain', text: () => '操场积了水，体育课改成在走廊里做拉伸。' },
+  { id: 'diary', cond: s => (s.students || []).some(x => (x.bond || 50) >= 70),
+    text: () => { const cand = state.students.filter(x => (x.bond || 50) >= 70); const x = cand[state.week % cand.length] || {}; return `${x.name || '一名学生'} 在周记里写：“想成为教练这样的人。”`; } },
+  { id: 'store', text: () => '校门口小卖部的辣条涨价五毛，学生们怨声载道。' },
+  { id: 'visit', text: () => '隔壁学校来交流，在训练馆门口看了很久才走。' },
+  { id: 'lowTrust', cond: s => (s.eduTrust || 0) < 40,
+    text: () => '教育局的车在校门口停了一会儿，又开走了。' },
+  { id: 'exam', cond: s => !!s.lastExam,
+    text: () => '有学生在成绩单背面写满了演算，舍不得扔。' }
+];
+
 // 学生路线
 const ROUTES = [
   { id: 'comp', name: '竞赛', short: '竞', value: 1,   desc: '比赛 +3% · 课内 −2%' },

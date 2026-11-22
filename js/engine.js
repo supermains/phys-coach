@@ -262,6 +262,28 @@
     return gradeLabel(stu) === '高三' && ((state.week - 1) % SEASON_WEEKS) >= 9;
   }
 
+  function flavorRandom(n) {
+    const x = Math.sin(n * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function maybeFlavorEvent() {
+    if (!state || state.ended) return;
+    if (state.week - (state.lastFlavorWeek || -99) < 3) return;
+    if (flavorRandom(state.week + (state.flavorSeed || 0) * 7) > 0.16) return;
+    const pool = FLAVOR_EVENTS.filter(ev => !ev.cond || ev.cond(state));
+    if (!pool.length) return;
+    const pick = pool[Math.floor(flavorRandom(state.week * 3 + 1) * pool.length) % pool.length];
+    pushLog(typeof pick.text === 'function' ? pick.text() : pick.text);
+    state.lastFlavorWeek = state.week;
+    state.flavorSeed = (state.flavorSeed || 0) + 1;
+  }
+
+  function routeNudgeText() {
+    if (routeWindowOpen()) return '教务处提醒：现在可以调整学生路线。';
+    return '教务处提醒：学生的路线可在 7 月 / 1 月调整，下次窗口是 1 月。';
+  }
+
   function setStudentRoute(sid, routeId) {
     const stu = state.students.find(s => s.id === sid);
     const r = routeById(routeId);
@@ -1293,6 +1315,9 @@
       yearEval: { provFirst: 0, deficits: 0 },
       stats: { provFirst: 0, team: 0, natGold: 0, camp: 0 },
       eduLow: false,
+      routeNudgeWeek: 4,
+      flavorSeed: 0,
+      lastFlavorWeek: -99,
       lastEval: null,
       evalPopup: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
@@ -2693,6 +2718,7 @@
       recordYearReport(sn);
       if (!state.ended) {
         state.recruitPending = true;
+        state.routeNudgeWeek = state.week + 2 + (state.week % 7);
         pushLog(`[[b:招生季]]：7 月到了，去行政楼完成今年的招生，才能进入 8 月。`);
       }
       save();
@@ -2720,10 +2746,15 @@
       autoRecruitStudents();
     }
 
-    if (state.week % 6 === 0) {
+    if (flavorRandom(state.week * 5) < 0.12) {
       const conflicted = state.students.filter(s => s.route && routeConflict(s) > 0.4);
       if (conflicted.length) pushLog(routeHint(conflicted[0]));
     }
+    if (state.week === state.routeNudgeWeek) {
+      pushLog(`[[b:通知]]：${routeNudgeText()}`);
+      state.routeNudgeWeek = 0;
+    }
+    maybeFlavorEvent();
     maybeTriggerEvent();
     setMsg(shortfall > 0 ? `经费不足：本周缺口 ¥${shortfall}，经费已归零。` : '', shortfall > 0 ? 'bad' : '');
     save();
@@ -3333,6 +3364,9 @@
       if (!obj.stats || typeof obj.stats !== 'object') obj.stats = { provFirst: 0, team: 0, natGold: 0, camp: 0 };
       (obj.students || []).forEach(s => { if (s.route && !ROUTES.some(r => r.id === s.route)) delete s.route; });
       if (typeof obj.eduLow !== 'boolean') obj.eduLow = false;
+      if (typeof obj.routeNudgeWeek !== 'number') obj.routeNudgeWeek = 0;
+      if (typeof obj.flavorSeed !== 'number') obj.flavorSeed = 0;
+      if (typeof obj.lastFlavorWeek !== 'number') obj.lastFlavorWeek = -99;
       if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;

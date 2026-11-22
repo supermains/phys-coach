@@ -1752,7 +1752,7 @@
               <span class="card-title">学生与知识模块</span>
               <span class="card-note note-roster">点学生选对象 · 体力全队共用</span>
             </div>
-            <div class="roster-toolbar">路线窗口：${routeWindowOpen() ? '开放' : '7 月 / 1 月'} · 全组设为
+            <div class="roster-toolbar">全组设为
               ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="${r.desc}">${r.short}</button>`).join('')}
             </div>
             ${renderRoster()}
