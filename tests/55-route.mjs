@@ -23,6 +23,8 @@ st.week = 1; // 7 月，窗口开放
 s.disposition = 1.8;
 const r1 = G.setRoute(s.id, 'comp');
 check(r1.ok, '窗口内设置竞赛失败：' + r1.msg);
+check(!G.getState().log.slice(-3).some(l => /走神|偷偷|不太上心/.test(l.text)), '改路线当场就弹了学生反应');
+check(G.getState().students[0].routeWeek === 1, '没有记录改路线的时间');
 const eff = G.effectiveRoute(s.id);
 check(eff > 0.5 && eff < 1, '高退役倾向读竞赛应被拉向均衡：' + eff);
 check(G.getState().students[0].stress >= 8, '改路线没有加压力');

@@ -292,6 +292,7 @@
     if (!routeWindowOpen()) return { ok: false, msg: '只能在 7 月招生季或 1 月调整路线。' };
     if (routeLocked(stu)) return { ok: false, msg: `${stu.name} 的路线已经锁定。` };
     stu.route = routeId;
+    stu.routeWeek = state.week;
     coachAddStress(stu, 8);
     stu.bond = Math.max(0, (stu.bond || 50) - 3);
     pushLog(`[[b:路线]]：${stu.name} → ${r.name}。`);
@@ -307,6 +308,7 @@
     if (!list.length) return { ok: false, msg: '没有可调整的学生。' };
     list.forEach(s => {
       s.route = routeId;
+      s.routeWeek = state.week;
       coachAddStress(s, 8);
       s.bond = Math.max(0, (s.bond || 50) - 3);
     });
@@ -2746,7 +2748,7 @@
     }
 
     if (flavorRandom(state.week * 5) < 0.12) {
-      const conflicted = state.students.filter(s => s.route && routeConflict(s) > 0.4);
+      const conflicted = state.students.filter(s => s.route && state.week - (s.routeWeek || 0) >= 3 && routeConflict(s) > 0.4);
       if (conflicted.length) pushLog(routeHint(conflicted[0]));
     }
     if (state.week === state.routeNudgeWeek) {
