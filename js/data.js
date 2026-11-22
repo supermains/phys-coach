@@ -113,6 +113,13 @@ const ACHIEVEMENTS = [
     check: s => !!s.eduLow && (s.eduTrust || 0) >= 60 }
 ];
 
+// 学生路线
+const ROUTES = [
+  { id: 'comp', name: '竞赛', short: '竞', value: 1,   desc: '比赛 +3% · 课内 −2%' },
+  { id: 'bal',  name: '均衡', short: '均', value: 0.5, desc: '无加成' },
+  { id: 'gao',  name: '高考', short: '高', value: 0,   desc: '课内 +2% · 比赛 −3%' }
+];
+
 // 教育局年度评估
 const EDU = {
   startTrust: 50,

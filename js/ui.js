@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts,
+    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -631,6 +631,24 @@
       </div>`;
   }
 
+  function renderRouteModal() {
+    const s = findStudent(uiState.routeSid);
+    if (!s) return '';
+    const cur = routeOf(s);
+    const locked = gradeLabel(s) === '高三' && ((state.week - 1) % SEASON_WEEKS) >= 9;
+    const open = routeWindowOpen();
+    return `<div class="route-overlay">
+      <div class="route-panel">
+        <div class="route-head"><b>${esc(s.name)}</b><span>学习路线</span><button class="btn-ghost" data-route-close="1" type="button">关闭</button></div>
+        <div class="route-opts">${ROUTES.map(r => `
+          <button class="route-opt ${r.id === cur ? 'on' : ''}" data-route-set="${r.id}" type="button" ${open && !locked ? '' : 'disabled'}>
+            <b>${r.name}</b><small>${r.desc}</small>
+          </button>`).join('')}</div>
+        <div class="route-note">${locked ? '高三决赛后路线已锁定。' : open ? '调整会让学生压力 +8、关系 -3，并可能阳奉阴违。' : '只能在 7 月招生季或 1 月调整。'}</div>
+      </div>
+    </div>`;
+  }
+
   function renderAchievementsModal() {
     if (!uiState.achOpen) return '';
     const p = achProfile();
@@ -784,7 +802,7 @@
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
-          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
+          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
           ${renderTalents(s)}${renderRetireRisk(s)}
@@ -1734,6 +1752,9 @@
               <span class="card-title">学生与知识模块</span>
               <span class="card-note note-roster">点学生选对象 · 体力全队共用</span>
             </div>
+            <div class="roster-toolbar">路线窗口：${routeWindowOpen() ? '开放' : '7 月 / 1 月'} · 全组设为
+              ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="${r.desc}">${r.short}</button>`).join('')}
+            </div>
             ${renderRoster()}
           </div>
           ${renderExamCard()}
@@ -1754,6 +1775,7 @@
         </div>
       </div>`}
       ${renderDock()}
+      ${renderRouteModal()}
       ${renderAchievementsModal()}
       ${renderEvalModal()}
       ${renderEnding()}
@@ -1830,7 +1852,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -1975,6 +1997,21 @@
         uiState.diff = el.dataset.diff;
         uiMsg = { text: '', tone: '' };
         save();
+        render();
+        return;
+      }
+      if (el.dataset.routeOpen) { uiState.routeSid = el.dataset.routeOpen; render(); return; }
+      if (el.dataset.routeClose) { uiState.routeSid = null; render(); return; }
+      if (el.dataset.routeSet) {
+        const r = setStudentRoute(uiState.routeSid, el.dataset.routeSet);
+        setMsg(r.ok ? (r.hint || '路线已调整。') : r.msg, r.ok ? 'ok' : 'bad');
+        if (r.ok) uiState.routeSid = null;
+        render();
+        return;
+      }
+      if (el.dataset.routeGroup) {
+        const r = setGroupRoute(uiState.groupId, el.dataset.routeGroup);
+        setMsg(r.ok ? `全组已调整（${r.count} 人）。` : r.msg, r.ok ? 'ok' : 'bad');
         render();
         return;
       }

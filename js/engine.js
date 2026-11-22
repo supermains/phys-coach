@@ -212,8 +212,94 @@
     return arr;
   }
 
-  function competitionRoute(stu) {
+  function naturalRoute(stu) {
     return Math.max(0, Math.min(1, (1.4 - (stu.disposition || 1)) / 1.2));
+  }
+
+  function routeById(id) {
+    return ROUTES.find(r => r.id === id) || null;
+  }
+
+  function assignedRouteValue(stu) {
+    const r = routeById(stu && stu.route);
+    return r ? r.value : naturalRoute(stu);
+  }
+
+  /** 玩家指定路线后，学生会按自己的性子打折扣：始终向均衡靠拢 */
+  function effectiveRoute(stu) {
+    const a = assignedRouteValue(stu);
+    const n = naturalRoute(stu);
+    const conflict = Math.min(0.6, Math.abs(a - n) * 0.8);
+    return Math.max(0, Math.min(1, a + (0.5 - a) * conflict));
+  }
+
+  function competitionRoute(stu) {
+    return effectiveRoute(stu);
+  }
+
+  function routeConflict(stu) {
+    return Math.abs(assignedRouteValue(stu) - naturalRoute(stu));
+  }
+
+  function routeOf(stu) {
+    if (stu && routeById(stu.route)) return stu.route;
+    const n = naturalRoute(stu);
+    return n >= 0.7 ? 'comp' : n <= 0.3 ? 'gao' : 'bal';
+  }
+
+  function routeContestMul(stu) {
+    if (!stu || !stu.route) return 1;   // 未指定路线的旧学生不吃比赛修正
+    return 1 + (effectiveRoute(stu) - 0.5) * 0.06;
+  }
+
+  function routeWindowOpen() {
+    if (state.ended) return false;
+    const m = monthNumber(state.week);
+    return m === 7 || m === 1;
+  }
+
+  function routeLocked(stu) {
+    return gradeLabel(stu) === '高三' && ((state.week - 1) % SEASON_WEEKS) >= 9;
+  }
+
+  function setStudentRoute(sid, routeId) {
+    const stu = state.students.find(s => s.id === sid);
+    const r = routeById(routeId);
+    if (!stu || !r) return { ok: false, msg: '路线设置无效。' };
+    if (state.ended) return { ok: false, msg: '已经结束了。' };
+    if (!routeWindowOpen()) return { ok: false, msg: '只能在 7 月招生季或 1 月调整路线。' };
+    if (routeLocked(stu)) return { ok: false, msg: `${stu.name} 的路线已经锁定。` };
+    stu.route = routeId;
+    coachAddStress(stu, 8);
+    stu.bond = Math.max(0, (stu.bond || 50) - 3);
+    const hint = routeConflict(stu) > 0.25 ? routeHint(stu) : '';
+    pushLog(`[[b:路线]]：${stu.name} → ${r.name}${hint ? `。${hint}` : '。'}`);
+    save();
+    return { ok: true, hint };
+  }
+
+  function setGroupRoute(gid, routeId) {
+    const r = routeById(routeId);
+    if (!r) return { ok: false, msg: '路线设置无效。' };
+    if (!routeWindowOpen()) return { ok: false, msg: '只能在 7 月招生季或 1 月调整路线。' };
+    const list = state.students.filter(s => s.groupId === gid && !routeLocked(s));
+    if (!list.length) return { ok: false, msg: '没有可调整的学生。' };
+    list.forEach(s => {
+      s.route = routeId;
+      coachAddStress(s, 8);
+      s.bond = Math.max(0, (s.bond || 50) - 3);
+    });
+    pushLog(`[[b:路线]]：${list.length} 名学生调整到「${r.name}」。`);
+    save();
+    return { ok: true, count: list.length };
+  }
+
+  function routeHint(stu) {
+    const a = assignedRouteValue(stu);
+    const n = naturalRoute(stu);
+    if (a > n + 0.3) return `[[b:${stu.name}]] 最近有点走神，训练时总往课内书上瞟。`;
+    if (a < n - 0.3) return `[[b:${stu.name}]] 嘴上答应主攻高考，晚上却在偷偷刷竞赛题。`;
+    return `[[b:${stu.name}]] 对现在的路线似乎不太上心。`;
   }
   function academicSensitivity(stu) {
     return 1.4 - 0.8 * competitionRoute(stu);
@@ -1694,7 +1780,7 @@
       const amp = hasTalent(stu, 'adrenaline') ? 1 + rnd(0.05, 0.12) : 1;
       const scaled = base.questions.map(q => ({ ...q, score: Math.min(q.points, Math.round(q.score * amp)) }));
       const qs = withTags(stu, scaled);
-      const total = Math.min(EXAM_MAX, qs.reduce((n, q) => n + q.score, 0));
+      const total = Math.min(EXAM_MAX, Math.round(qs.reduce((n, q) => n + q.score, 0) * routeContestMul(stu)));
       return { sid: stu.id, name: stu.name, total, qs };
     }).sort((a, b) => b.total - a.total);
 
@@ -2634,6 +2720,10 @@
       autoRecruitStudents();
     }
 
+    if (state.week % 6 === 0) {
+      const conflicted = state.students.filter(s => s.route && routeConflict(s) > 0.4);
+      if (conflicted.length) pushLog(routeHint(conflicted[0]));
+    }
     maybeTriggerEvent();
     setMsg(shortfall > 0 ? `经费不足：本周缺口 ¥${shortfall}，经费已归零。` : '', shortfall > 0 ? 'bad' : '');
     save();
@@ -3241,6 +3331,7 @@
       if (!obj.mock || typeof obj.mock.taken !== 'number') obj.mock = { taken: 0, passed: 0, excellent: 0 };
       if (typeof obj.eduTrust !== 'number') obj.eduTrust = EDU.startTrust;
       if (!obj.stats || typeof obj.stats !== 'object') obj.stats = { provFirst: 0, team: 0, natGold: 0, camp: 0 };
+      (obj.students || []).forEach(s => { if (s.route && !ROUTES.some(r => r.id === s.route)) delete s.route; });
       if (typeof obj.eduLow !== 'boolean') obj.eduLow = false;
       if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
       if (obj.lastEval === undefined) obj.lastEval = null;
@@ -3269,7 +3360,7 @@
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,
-    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, runEvaluation, schoolCondition, conditionTarget, achProfile, achTitle, checkAchievements, takeAchievementToasts,
+    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, runEvaluation, schoolCondition, conditionTarget, achProfile, achTitle, checkAchievements, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf, effectiveRoute, routeContestMul,
     closeArt, eventById, eventTargets, eventStaminaGroups, eventSkillLevel, eventChoiceLock,
     eventApplyEffects, resolveEvent, maybeTriggerEvent, eventText, hasTalent, talentById,
     addTalent, removeTalent, talentStudyMul, talentStressMul, talentScoreMul, negativeTalents,
