@@ -996,7 +996,6 @@
           <span class="k">${weekInfo(state.week).label} · 第 ${weekInfo(state.week).weekInMonth} 周 · ${esc(currentGroup().name)}</span>
           <span class="v tabnum">${left} 点</span>
         </div>
-        <button class="btn-advance" type="button" data-advance="1">推进到下一周</button>
         <div class="week-note">
           ${left > 0 ? `推进后剩余 ${left} 点体力将作废。` : '本周体力已用尽。'}<br>
           ${mockHint}${subLine}
