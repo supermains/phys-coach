@@ -1213,3 +1213,25 @@ body{
 .cond-line b{font-size:15px}
 .cond-line span{font-size:11px;color:var(--muted)}
 [data-theme="8bit"] .cond-line{border:2px solid var(--line);box-shadow:3px 3px 0 #140c1c}
+
+/* ============================== 成就 ============================== */
+.ach-overlay{position:fixed;inset:0;z-index:2400;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(20,12,28,.55)}
+.ach-panel{width:min(780px,100%);max-height:min(780px,100%);background:var(--card);border:2px solid var(--line);box-shadow:6px 6px 0 #140c1c;display:flex;flex-direction:column;overflow:hidden}
+.ach-head{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--ink);border-bottom:2px solid var(--line)}
+.ach-head .card-title{color:var(--accent-soft);background:none}
+.ach-points{margin-left:auto;font-size:11.5px;color:#b9ae8f}
+.ach-head .btn-ghost{color:#b9ae8f;border-color:transparent}
+.ach-body{overflow:auto;padding:8px 16px 18px}
+.ach-cat{margin-top:12px}
+.ach-cat-head{display:flex;justify-content:space-between;font-size:12px;border-bottom:1px solid var(--line-soft);padding-bottom:4px;margin-bottom:8px}
+.ach-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ach{border:1px solid var(--line);padding:8px 10px;font-size:11px;line-height:1.5;background:#fffdf2}
+.ach b{display:block;font-size:12px;margin-bottom:2px}
+.ach small{color:var(--muted);font-size:10.5px}
+.ach.off{opacity:.45}
+.ach.on{border-left:4px solid var(--muted)}
+.ach.gold.on{border-left-color:#d27d2c}
+.ach.silver.on{border-left-color:#8595a1}
+.ach.bronze.on{border-left-color:#854c30}
+.ach-toast{position:fixed;right:16px;bottom:78px;z-index:3000;background:var(--ink);color:var(--accent-soft);border:2px solid #000;padding:8px 12px;font-size:12px;box-shadow:4px 4px 0 rgba(0,0,0,.4)}
+@media(max-width:760px){.ach-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

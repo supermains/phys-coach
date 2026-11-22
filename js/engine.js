@@ -530,6 +530,7 @@
     const before = state.eduTrust;
     const floor = sn <= 2 ? 10 : 0;
     state.eduTrust = Math.max(floor, Math.min(100, before + EDU.trust[result]));
+    if (state.eduTrust <= 20) state.eduLow = true;
     const rating = eduRating();
     const reward = result === 'excellent' ? EDU.reward.excellent : result === 'pass' ? EDU.reward.pass : 0;
     const grant = EDU.grants[rating.id] || 0;
@@ -1172,11 +1173,13 @@
       ended: null,
       eduTrust: EDU.startTrust,
       yearEval: { provFirst: 0, deficits: 0 },
+      stats: { provFirst: 0, team: 0, natGold: 0, camp: 0 },
+      eduLow: false,
       lastEval: null,
       evalPopup: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
       heat: {},
-      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
+      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', achOpen: false, act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
     };
     return withStaminaAlias(st);
   }
@@ -1803,6 +1806,13 @@
       const alt = k === '省一' ? '一等' : k === '省二' ? '二等' : null;
       return (cAwards[k] || (alt ? cAwards[alt] : null) || []).length;
     };
+      if (id === 'prov') {
+        state.stats.provFirst += cCount('省一');
+        state.stats.team += (rec.qualifiedIds || []).length;
+      } else {
+        state.stats.natGold += cCount('金牌');
+        state.stats.camp += (rec.teamIds || []).length;
+      }
     state.yearEval.provFirst = (state.yearEval.provFirst || 0) + cCount('省一');
     gainCoachXp(cCount('省一') * 15 + cCount('省队') * 30 + cCount('集训队') * 60);
     if (cCount('省一') > 0) { coachMilestone('firstProvFirst', '首次省一'); queueArtOnce('first_prov_first'); }
@@ -2876,6 +2886,51 @@
     }
   })();
 
+  const ACH_KEY = 'phys-coach-achievements-v1';
+  let achPending = [];
+
+  function achProfile() {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(ACH_KEY) : null;
+      const p = raw ? JSON.parse(raw) : {};
+      return { unlocked: p.unlocked || {}, points: Number(p.points) || 0 };
+    } catch (e) { return { unlocked: {}, points: 0 }; }
+  }
+
+  function achSaveProfile(p) {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(ACH_KEY, JSON.stringify(p)); } catch (e) {}
+  }
+
+  function achTitle(points) {
+    let t = ACH_TITLES[0];
+    ACH_TITLES.forEach(x => { if (points >= x.min) t = x; });
+    return t.name;
+  }
+
+  function checkAchievements() {
+    if (!state) return false;
+    const p = achProfile();
+    let changed = false;
+    ACHIEVEMENTS.forEach(a => {
+      if (p.unlocked[a.id]) return;
+      let ok = false;
+      try { ok = !!a.check(state); } catch (e) { ok = false; }
+      if (!ok) return;
+      p.unlocked[a.id] = { week: state.week, season: seasonOf(state.week) };
+      p.points += ACH_TIER_POINTS[a.tier] || 1;
+      achPending.push(a);
+      changed = true;
+    });
+    if (changed) achSaveProfile(p);
+    return changed;
+  }
+
+  function takeAchievementToasts() {
+    const list = achPending.slice();
+    achPending = [];
+    return list;
+  }
+
   function save() {
     if (!STORAGE_OK) return;
     try {
@@ -2883,6 +2938,7 @@
     } catch (e) {
       /* 隐私模式等场景下静默失败，不影响本局游玩 */
     }
+    checkAchievements();
   }
 
   function isValidSave(obj) {
@@ -3152,6 +3208,8 @@
       if (!obj.lastExam || (!Array.isArray(obj.lastExam.entries) && !Array.isArray(obj.lastExam.groups))) obj.lastExam = null;
       if (!obj.mock || typeof obj.mock.taken !== 'number') obj.mock = { taken: 0, passed: 0, excellent: 0 };
       if (typeof obj.eduTrust !== 'number') obj.eduTrust = EDU.startTrust;
+      if (!obj.stats || typeof obj.stats !== 'object') obj.stats = { provFirst: 0, team: 0, natGold: 0, camp: 0 };
+      if (typeof obj.eduLow !== 'boolean') obj.eduLow = false;
       if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
@@ -3177,7 +3235,7 @@
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,
-    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, runEvaluation, schoolCondition, conditionTarget,
+    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, runEvaluation, schoolCondition, conditionTarget, achProfile, achTitle, checkAchievements, takeAchievementToasts,
     closeArt, eventById, eventTargets, eventStaminaGroups, eventSkillLevel, eventChoiceLock,
     eventApplyEffects, resolveEvent, maybeTriggerEvent, eventText, hasTalent, talentById,
     addTalent, removeTalent, talentStudyMul, talentStressMul, talentScoreMul, negativeTalents,

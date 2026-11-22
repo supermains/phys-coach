@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget,
+    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -629,6 +629,48 @@
         </div>
         <div class="fac-list">${cards.join('')}</div>
       </div>`;
+  }
+
+  function renderAchievementsModal() {
+    if (!state.ui.achOpen) return '';
+    const p = achProfile();
+    const cats = [];
+    ACHIEVEMENTS.forEach(a => { if (!cats.includes(a.cat)) cats.push(a.cat); });
+    const body = cats.map(cat => {
+      const list = ACHIEVEMENTS.filter(a => a.cat === cat);
+      const got = list.filter(a => p.unlocked[a.id]).length;
+      return `<div class="ach-cat">
+        <div class="ach-cat-head"><b>${cat}</b><span>${got}/${list.length}</span></div>
+        <div class="ach-grid">${list.map(a => {
+          const on = !!p.unlocked[a.id];
+          return `<div class="ach ${a.tier} ${on ? 'on' : 'off'}">
+            <b>${a.name}</b><small>${esc(a.desc)}</small>
+          </div>`;
+        }).join('')}</div>
+      </div>`;
+    }).join('');
+    return `<div class="ach-overlay">
+      <div class="ach-panel">
+        <div class="ach-head">
+          <span class="card-title">成就</span>
+          <span class="ach-points">${p.points} 分 · ${achTitle(p.points)}</span>
+          <button class="btn-ghost" data-ach-close="1" type="button">关闭</button>
+        </div>
+        <div class="ach-body">${body}</div>
+      </div>
+    </div>`;
+  }
+
+  function showAchievementToasts() {
+    if (typeof document === 'undefined' || !document.body || !document.createElement) return;
+    const list = takeAchievementToasts();
+    list.forEach((a, i) => {
+      const el = document.createElement('div');
+      el.className = 'ach-toast ' + a.tier;
+      el.textContent = '成就解锁 · ' + a.name;
+      document.body.appendChild(el);
+      if (el.remove) setTimeout(() => el.remove(), 3200 + i * 400);
+    });
   }
 
   const EVAL_LABEL = { excellent: '优秀', pass: '合格', warn: '警示', fail: '不合格' };
@@ -1712,6 +1754,7 @@
         </div>
       </div>`}
       ${renderDock()}
+      ${renderAchievementsModal()}
       ${renderEvalModal()}
       ${renderEnding()}
       ${renderAlumniModal()}
@@ -1721,6 +1764,7 @@
       ${renderHelp()}
     `;
 
+    showAchievementToasts();
     const badge = document.getElementById('weekBadge');
     if (badge) { const wi = weekInfo(state.week); badge.textContent = `${wi.label} · ${wi.halfName}`; }
     const eduBadge = document.getElementById('eduBadge');
@@ -1786,7 +1830,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close]')
       : null;
 
     if (el) {
@@ -1809,6 +1853,8 @@
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
       if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
+      if (el.dataset.achOpen) { state.ui.achOpen = true; save(); render(); return; }
+      if (el.dataset.achClose) { state.ui.achOpen = false; save(); render(); return; }
       if (el.dataset.evalClose) { state.evalPopup = null; save(); render(); return; }
       if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
       if (el.dataset.scrollWeek) {

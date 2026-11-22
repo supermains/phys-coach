@@ -42,6 +42,77 @@ const ACADEMIC = {
   minorDisp: 0.02, majorDisp: 0.04,
   excellentGap: 30, excellentStress: -3, excellentDisp: -0.01
 };
+// 成就（跨存档）
+const ACH_TIER_POINTS = { bronze: 1, silver: 3, gold: 8 };
+const ACH_TITLES = [
+  { min: 0, name: '新手上路' },
+  { min: 30, name: '小有成就' },
+  { min: 80, name: '金牌教练' },
+  { min: 120, name: '桃李满门' }
+];
+const ACHIEVEMENTS = [
+  // 赛场
+  { id: 'first_prov', name: '初露锋芒', desc: '拿到第一个省一', cat: '赛场', tier: 'bronze',
+    check: s => (s.stats && s.stats.provFirst || 0) >= 1 },
+  { id: 'first_team', name: '省队集结', desc: '首次有学生进入省队', cat: '赛场', tier: 'gold',
+    check: s => (s.stats && s.stats.team || 0) >= 1 },
+  { id: 'first_gold', name: '金榜题名', desc: '首枚全国金牌', cat: '赛场', tier: 'gold',
+    check: s => (s.stats && s.stats.natGold || 0) >= 1 },
+  { id: 'first_camp', name: '国家队', desc: '首名学生进入集训队', cat: '赛场', tier: 'gold',
+    check: s => (s.stats && s.stats.camp || 0) >= 1 },
+  { id: 'slam', name: '大满贯', desc: '同一学年集齐省一/省队/金牌/集训队', cat: '赛场', tier: 'gold',
+    check: s => {
+      const sn = Math.floor((s.week - 1) / 24) + 1;
+      const hs = (s.contestHistory || []).filter(h => Math.floor((h.week - 1) / 24) + 1 === sn);
+      const hasAward = k => hs.some(h => ((h.awards && h.awards[k]) || []).length > 0);
+      return hasAward('一等') && hasAward('金牌') && hs.some(h => (h.qualifiedIds || []).length > 0) && hs.some(h => (h.teamIds || []).length > 0);
+    } },
+  { id: 'gold10', name: '金牌收割机', desc: '累计 10 枚全国金牌', cat: '赛场', tier: 'silver',
+    check: s => (s.stats && s.stats.natGold || 0) >= 10 },
+  // 教学与出口
+  { id: 'first_s', name: '第一个 S', desc: '培养出任意一科 S', cat: '教学', tier: 'bronze',
+    check: s => (s.students || []).some(x => MODULES.some(m => x.xp[m] >= TIER_XP[4])) },
+  { id: 'all_s', name: '全员 S', desc: '全队五科全 S', cat: '教学', tier: 'gold',
+    check: s => (s.students || []).length > 0 && s.students.every(x => MODULES.every(m => x.xp[m] >= TIER_XP[4])) },
+  { id: 'genius_minor', name: '小天才', desc: '招到一名小天才', cat: '教学', tier: 'silver',
+    check: s => (s.students || []).some(x => x.genius === 'minor') },
+  { id: 'genius_major', name: '天选之子', desc: '招到一名大天才', cat: '教学', tier: 'gold',
+    check: s => (s.students || []).some(x => x.genius === 'major') },
+  { id: 'top2_first', name: '清北零的突破', desc: '培养出首位 top2 校友', cat: '教学', tier: 'gold',
+    check: s => (s.alumni || []).some(a => a.university === 'top2') },
+  { id: 'alumni20', name: '桃李满天下', desc: '校友累计 20 人', cat: '教学', tier: 'silver',
+    check: s => (s.alumni || []).length >= 20 },
+  // 经营
+  { id: 'money10w', name: '万元户', desc: '经费达到 ¥10 万', cat: '经营', tier: 'bronze',
+    check: s => (s.money || 0) >= 100000 },
+  { id: 'money100w', name: '百万富翁', desc: '经费达到 ¥100 万', cat: '经营', tier: 'silver',
+    check: s => (s.money || 0) >= 1000000 },
+  { id: 'source_national', name: '全国生源', desc: '首次招到全国级学生', cat: '经营', tier: 'gold',
+    check: s => (s.students || []).some(x => x.sourceName === '全国') },
+  { id: 'facility_all3', name: '基建狂魔', desc: '题库/教室/宿舍全部 Lv3', cat: '经营', tier: 'silver',
+    check: s => ['bank', 'room', 'dorm'].every(k => (s.facilities && s.facilities[k] || 0) >= 3) },
+  { id: 'groups6', name: '六组满编', desc: '开满 6 个分组', cat: '经营', tier: 'silver',
+    check: s => (s.groups || []).length >= 6 },
+  { id: 'coach3', name: '名师团队', desc: '拥有 3 名 Lv3 外校教练', cat: '经营', tier: 'gold',
+    check: s => (s.coachList || []).filter(c => c.level === 3).length >= 3 },
+  // 评估与名声
+  { id: 'rating_qu', name: '区重点', desc: '评级达到区重点', cat: '评估', tier: 'bronze',
+    check: s => (s.eduTrust || 0) >= 40 },
+  { id: 'rating_shi', name: '市重点', desc: '评级达到市重点', cat: '评估', tier: 'silver',
+    check: s => (s.eduTrust || 0) >= 60 },
+  { id: 'rating_sheng', name: '省示范', desc: '评级达到省示范', cat: '评估', tier: 'gold',
+    check: s => (s.eduTrust || 0) >= 80 },
+  { id: 'three_excellent', name: '三连优', desc: '连续 3 年评估优秀', cat: '评估', tier: 'gold',
+    check: s => {
+      const ys = (s.yearly || []).slice(-3);
+      return ys.length === 3 && ys.every(y => y.edu && y.edu.result === 'excellent');
+    } },
+  { id: 'fame200', name: '传奇教练', desc: '名声达到 200', cat: '评估', tier: 'gold',
+    check: s => (s.fame || 0) >= 200 },
+  { id: 'comeback', name: '起死回生', desc: '信任跌到 20 以下后重回 60', cat: '评估', tier: 'silver',
+    check: s => !!s.eduLow && (s.eduTrust || 0) >= 60 }
+];
+
 // 教育局年度评估
 const EDU = {
   startTrust: 50,

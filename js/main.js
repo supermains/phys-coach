@@ -73,6 +73,8 @@
     helpFinish: () => U.helpFinish(),
     signContractor: id => signContractor(id),
     evaluate: season => runEvaluation(season),
+    achievements: () => achProfile(),
+    checkAchievements: () => checkAchievements(),
     rating: () => eduRating(),
     constants: {
       MAX_GROUPS, ASSIST_BONUS, ASSIST_SALARY, ASSIST_COSTS, ASSIST_SALARIES, GROUP_CAP_BASE, GROUP_CAP_STEP, GROUP_CAP_MAX, CLASSROOM_COST_PER_HEAD,
