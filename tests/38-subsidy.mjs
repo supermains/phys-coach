@@ -22,7 +22,7 @@ const points = st.students.reduce((sum, s) => sum + C.MODULES.reduce((n, m) => n
 
 /* 开局经费不变，补贴常量正确 */
 {
-  check(st.money === 2400, '开局经费被改成了 ' + st.money);
+  check(st.money === 5000, '开局经费被改成了 ' + st.money);
   check(C.NEWBIE_SUBSIDY.perStudent === 40 && C.NEWBIE_SUBSIDY.cap === 300 && C.NEWBIE_SUBSIDY.weeks === 48, '补贴常量不对');
   const sub = Math.min(300, 40 * st.students.length);
   check(C.newbieSubsidy(st) === sub, `${st.students.length} 人时补贴不对：${C.newbieSubsidy(st)}（应为 ${sub}）`);

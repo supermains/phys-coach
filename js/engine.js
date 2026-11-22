@@ -798,7 +798,7 @@
     const academic = [];
     students.forEach(s => (s.academicLog || []).forEach(l => { if (l.week >= range.from && l.week <= range.to) academic.push(l.score); }));
     const academicAvg = academic.length ? Math.round(academic.reduce((n, v) => n + v, 0) / academic.length) : null;
-    const start = state.yearStart || { money: 2400, reputation: 0, fame: 0, retired: 0 };
+    const start = state.yearStart || { money: 5000, reputation: 0, fame: 0, retired: 0 };
     const best = students.slice().sort((a, b) => studentPoints(b) - studentPoints(a))[0] || null;
     const report = {
       season: sn,
@@ -1127,13 +1127,13 @@
     const st = {
       v: SAVE_VERSION,
       week: 1,
-      money: 2400,
+      money: 5000,
       campUnlocked: !!neutral,
       tutorialDone: false,
       schoolClass: 1,
       yearly: [],
       alumni: [],
-      yearStart: { money: 2400, reputation: 0, fame: 0, retired: 0 },
+      yearStart: { money: 5000, reputation: 0, fame: 0, retired: 0 },
       coach: { xp: 0, level: 1, points: 0, earned: 0, skills: { teaching: 0, psych: 0, manage: 0 }, milestones: {}, freeRespec: true, lastRespecWeek: -999 },
       eventsEnabled: typeof navigator !== 'undefined' && typeof window !== 'undefined' && !!window.document,
       events: { pending: null, history: [], lastEventWeek: -99, lastByStudent: {}, lastBirthdaySeason: 0 },
