@@ -1,3 +1,6 @@
+  // 注入 UI 回调：engine 通过 uiRender 刷新，不直接引用 render
+  if (window.GameEngine) window.GameEngine.init({ render });
+
   const loaded = load();
   state = loaded || newState();
   if (loaded) syncGiftCoach();
