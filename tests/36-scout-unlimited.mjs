@@ -19,7 +19,7 @@ function boot() {
 /* 开局：县 6 档，其余 0 */
 {
   const { G } = boot();
-  G.reset({ neutral: true });
+  G.reset({ neutral: true }); G.getState().eduTrust = 100;
   const st = G.getState();
   check(st.scout[0] === 6, '县级开局不是 6 档：' + st.scout[0]);
   check(st.scout[1] === 0 && st.scout[2] === 0 && st.scout[3] === 0, '市/省/全国开局不是 0 档：' + JSON.stringify(st.scout));
@@ -28,7 +28,7 @@ function boot() {
 /* 市：连买 120 档不被截断，价格线性 */
 {
   const { G, els } = boot();
-  G.reset({ neutral: true });
+  G.reset({ neutral: true }); G.getState().eduTrust = 100;
   const st = G.getState();
   st.money = 1e9; st.reputation = 9999; st.ui.tab = 'admin';
   for (let i = 0; i < 120; i++) G.scout(1);

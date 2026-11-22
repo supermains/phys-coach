@@ -484,7 +484,54 @@
 
   function scoutUnlocked(i) {
     if (i === 0) return true;
+    if (eduRating().id < (EDU.sourceRating[i] || 0)) return false;
     return scoutStep(i - 1) >= 4;
+  }
+
+  function scoutLockReason(i) {
+    if (i <= 0) return '';
+    const need = EDU.sourceRating[i] || 0;
+    if (eduRating().id < need) return `需达到${EDU.ratings[need].name}才能招${SOURCE_TIERS[i].name}级`;
+    if (scoutStep(i - 1) < 4) return `需先把${SOURCE_TIERS[i - 1].name}级升到 4 档`;
+    return '';
+  }
+
+  function eduRating() {
+    const t = Math.max(0, Math.min(100, typeof state.eduTrust === 'number' ? state.eduTrust : EDU.startTrust));
+    let r = EDU.ratings[0];
+    EDU.ratings.forEach(x => { if (t >= x.min) r = x; });
+    return r;
+  }
+
+  function runEvaluation(season) {
+    const sn = Number(season) || seasonOf(state.week);
+    const t = EDU.targets[Math.min(EDU.targets.length, Math.max(1, sn)) - 1];
+    const ye = state.yearEval || { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 };
+    const rate = ye.academicTaken ? ye.academicPass / ye.academicTaken : 0;
+    const checks = [
+      { id: 'contest', label: '竞赛', value: ye.provFirst || 0, target: t.provFirst, ok: (ye.provFirst || 0) >= t.provFirst, unit: '个省一' },
+      { id: 'academic', label: '课内', value: Math.round(rate * 100), target: Math.round(t.academic * 100), ok: rate >= t.academic, unit: '% 达标' },
+      { id: 'finance', label: '财务', value: ye.deficits || 0, target: 0, ok: (ye.deficits || 0) === 0, unit: '次赤字' }
+    ];
+    const passed = checks.filter(c => c.ok).length;
+    const result = passed === 3 ? 'excellent' : passed === 2 ? 'pass' : passed === 1 ? 'warn' : 'fail';
+    const before = state.eduTrust;
+    const floor = sn <= 2 ? 10 : 0;
+    state.eduTrust = Math.max(floor, Math.min(100, before + EDU.trust[result]));
+    const rating = eduRating();
+    const reward = result === 'excellent' ? EDU.reward.excellent : result === 'pass' ? EDU.reward.pass : 0;
+    const grant = EDU.grants[rating.id] || 0;
+    state.money += reward + grant;
+    if (result === 'excellent') state.reputation += EDU.reward.repExcellent;
+    if (result === 'pass') state.reputation += EDU.reward.repPass;
+    const ev = { season: sn, checks, result, trustBefore: before, trustAfter: state.eduTrust, rating: rating.name, reward, grant, raw: { provFirst: ye.provFirst, academicPass: ye.academicPass, academicTaken: ye.academicTaken, deficits: ye.deficits } };
+    state.lastEval = ev;
+    state.evalPopup = ev;
+    const label = { excellent: '优秀', pass: '合格', warn: '警示', fail: '不合格' }[result];
+    pushLog(`[[b:教育局评估]]：第 ${sn} 学年${label}（省一 ${ye.provFirst || 0}/${t.provFirst}，课内 ${Math.round(rate * 100)}%/${Math.round(t.academic * 100)}%，赤字 ${ye.deficits || 0} 次）；信任 ${before} → ${state.eduTrust}，评级 ${rating.name}。`);
+    state.yearEval = { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 };
+    if (state.eduTrust <= 0) state.ended = { season: sn, reason: '连续评估不达标，教育局决定撤并学校。' };
+    return ev;
   }
 
   function scoutQuota(i) {
@@ -532,7 +579,7 @@
 
   function upgradeScout(i) {
     if (!scoutUnlocked(i)) {
-      setMsg(`需要先把${SOURCE_TIERS[i - 1].name}级升到 4 档，才能提高${SOURCE_TIERS[i].name}级的招生额度。`, 'bad');
+      setMsg(`无法提高${SOURCE_TIERS[i].name}级额度：${scoutLockReason(i)}。`, 'bad');
       uiRender();
       return;
     }
@@ -760,7 +807,8 @@
       fameEnd: state.fame || 0,
       academicAvg,
       contractor: currentContractor() ? currentContractor().name : '无',
-      bestStudent: best ? { name: best.name, grade: gradeLabel(best), points: studentPoints(best) } : null
+      bestStudent: best ? { name: best.name, grade: gradeLabel(best), points: studentPoints(best) } : null,
+      edu: state.lastEval ? { result: state.lastEval.result, trust: state.lastEval.trustAfter, rating: state.lastEval.rating } : null
     };
     const a = report.awards;
     report.summary = `省一 ${a.省一} · 省队 ${a.省队} · 集训队 ${a.集训队} · 全 S ${allS} 人 · 期末经费 ¥${Math.round(report.moneyEnd / 1000)}k`;
@@ -1110,6 +1158,10 @@
       presets: [{ name: 'A', actions: [] }, { name: 'B', actions: [] }, { name: 'C', actions: [] }],
       degraded: {},
       ended: null,
+      eduTrust: EDU.startTrust,
+      yearEval: { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 },
+      lastEval: null,
+      evalPopup: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
       heat: {},
       ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
@@ -1735,7 +1787,11 @@
     state.contestHistory = state.contestHistory || [];
     state.contestHistory.push(state.lastContest);
     const cAwards = rec.awards || {};
-    const cCount = k => (cAwards[k] || []).length;
+    const cCount = k => {
+      const alt = k === '省一' ? '一等' : k === '省二' ? '二等' : null;
+      return (cAwards[k] || (alt ? cAwards[alt] : null) || []).length;
+    };
+    state.yearEval.provFirst = (state.yearEval.provFirst || 0) + cCount('省一');
     gainCoachXp(cCount('省一') * 15 + cCount('省队') * 30 + cCount('集训队') * 60);
     if (cCount('省一') > 0) { coachMilestone('firstProvFirst', '首次省一'); queueArtOnce('first_prov_first'); }
     if (cCount('省队') > 0) { coachMilestone('firstTeam', '首次省队'); queueArtOnce('first_team'); }
@@ -2221,6 +2277,8 @@
       const pass = avg >= target;
       if (pass) fund += list.length * ACADEMIC.fundPerStudent;
       summary[g] = { avg, target, pass };
+      state.yearEval.academicTaken += 1;
+      if (pass) state.yearEval.academicPass += 1;
       list.forEach(e => {
         e.avg = avg;
         e.target = target;
@@ -2309,6 +2367,7 @@
   }
 
   function advanceWeek() {
+    if (state.ended) return;
     state.weekPlan = [];
     state.students.forEach(s => {
       const decay = 8 * (0.8 + 0.4 * (1 - competitionRoute(s)));
@@ -2344,6 +2403,7 @@
     const cost = weeklyCost();
     const net = state.money + income - cost;
     const shortfall = net < 0 ? -net : 0;
+    if (shortfall > 0) state.yearEval.deficits = (state.yearEval.deficits || 0) + 1;
     state.money = Math.max(0, net);
     if (shortfall > 0) {
       pushLog(`[[warn:经费不足]]：本周学费 [[good:+¥${income}]]、支出 [[bad:-¥${cost}]]，缺口 [[b:¥${shortfall}]]，经费归零。`);
@@ -2490,9 +2550,13 @@
 
     // 每年 7 月上半月：先记录上一学年，再进入招生季
     if ((state.week - 1) % SEASON_WEEKS === 0 && state.week > 1) {
-      recordYearReport(seasonOf(state.week - 1));
-      state.recruitPending = true;
-      pushLog(`[[b:招生季]]：7 月到了，去行政楼完成今年的招生，才能进入 8 月。`);
+      const sn = seasonOf(state.week - 1);
+      runEvaluation(sn);
+      recordYearReport(sn);
+      if (!state.ended) {
+        state.recruitPending = true;
+        pushLog(`[[b:招生季]]：7 月到了，去行政楼完成今年的招生，才能进入 8 月。`);
+      }
       save();
     }
 
@@ -3077,6 +3141,10 @@
       });
       if (!obj.lastExam || (!Array.isArray(obj.lastExam.entries) && !Array.isArray(obj.lastExam.groups))) obj.lastExam = null;
       if (!obj.mock || typeof obj.mock.taken !== 'number') obj.mock = { taken: 0, passed: 0, excellent: 0 };
+      if (typeof obj.eduTrust !== 'number') obj.eduTrust = EDU.startTrust;
+      if (!obj.yearEval) obj.yearEval = { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 };
+      if (obj.lastEval === undefined) obj.lastEval = null;
+      if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
       return withStaminaAlias(obj);
     } catch (e) {
@@ -3099,7 +3167,7 @@
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,
-    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce,
+    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, runEvaluation,
     closeArt, eventById, eventTargets, eventStaminaGroups, eventSkillLevel, eventChoiceLock,
     eventApplyEffects, resolveEvent, maybeTriggerEvent, eventText, hasTalent, talentById,
     addTalent, removeTalent, talentStudyMul, talentStressMul, talentScoreMul, negativeTalents,

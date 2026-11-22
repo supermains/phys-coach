@@ -15,7 +15,7 @@ const G = sb.window.PhysCoach;
 const C = G.constants;
 const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 const setup = (opts) => {
-  G.reset({ neutral: true });
+  G.reset({ neutral: true }); G.getState().eduTrust = 100;
   const st = G.getState();
   st.fame = opts.fame ?? 999;
   st.money = opts.money ?? 1e6;

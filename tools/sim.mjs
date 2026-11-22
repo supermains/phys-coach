@@ -21,6 +21,7 @@ const contractorMode = argv.includes('--contractor');   // 签约机构 + 使用
 const noCamp = argv.includes('--no-camp');
 const campMode = argv.includes('--camp') || (contractorMode && !noCamp);   // 解锁并使用外培
 const quiet = argv.includes('--quiet');
+const evalLog = argv.includes('--eval-log');
 const detailIdx = argv.indexOf('--detail');
 const detail = detailIdx >= 0 ? (Number(argv[detailIdx + 1]) === 2 ? 2 : 1) : 0;
 
@@ -233,6 +234,7 @@ function run(seed) {
   }
 
   const weeks = years * 24;
+  let lastEvalSeen = 0;
   for (let w = 0; w < weeks; w++) {
     if (!bare) manage();
     rebalanceElite();
@@ -241,6 +243,14 @@ function run(seed) {
       actGroup(g.id);
     }
     G.advance();
+    if (evalLog) {
+      const ev = st().lastEval;
+      if (ev && ev.season !== lastEvalSeen) {
+        lastEvalSeen = ev.season;
+        const c = ev.checks.map(x => `${x.label} ${x.value}/${x.target}${x.ok ? '✓' : '✗'}`).join(' · ');
+        console.log(`  [评估] 第${ev.season}学年 ${ev.result} | ${c} | 信任 ${ev.trustBefore}→${ev.trustAfter} ${ev.rating} | raw ${JSON.stringify(ev.raw)}`);
+      }
+    }
     collect();
     const s2 = st();
     if ((s2.week - 1) % 24 === 0) {
@@ -288,6 +298,7 @@ function run(seed) {
     首次省队: acc.firstTeamWeek ? Math.ceil(acc.firstTeamWeek / 24) : null,
     金牌: acc.金牌, 银牌: acc.银牌, 铜牌: acc.铜牌, 集训队: acc.集训队,
     经费: s.money, 学生: s.students.length, 组: s.groups.length, 全S: allS, 名声: s.fame, 退役: s.retired || 0,
+    信任: s.eduTrust, 教育评级: G.rating().name, 结局: s.ended ? s.ended.season : null,
     评级: `S${tierCount.S}/A${tierCount.A}/B${tierCount.B}/C${tierCount.C}/D${tierCount.D}`
   };
 }
@@ -297,7 +308,7 @@ for (let seed = 1; seed <= seedCount; seed++) {
   const r = run(seed);
   rows.push(r);
   if (!quiet) {
-    console.log(`seed ${seed}: 首省一 ${r.首次省一 ?? '—'} 年 · 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 全S ${r.全S} 人 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役} · top2 ${r.top2}（首次 ${r.首次top2 ?? '—'}，前期 ${r.前期top2}/后期 ${r.后期top2}）`);
+    console.log(`seed ${seed}: 首省一 ${r.首次省一 ?? '—'} 年 · 省一 ${r.省一} · 省二 ${r.省二} · 省队 ${r.省队}（首年 ${r.首次省队 ?? '—'}） · 金 ${r.金牌} 银 ${r.银牌} 铜 ${r.铜牌} · 集训队 ${r.集训队} · 经费 ¥${r.经费} · ${r.学生} 人/${r.组} 组 · 全S ${r.全S} 人 · 评级 ${r.评级} · 名声 ${r.名声} · 退役 ${r.退役} · top2 ${r.top2}（首次 ${r.首次top2 ?? '—'}，前期 ${r.前期top2}/后期 ${r.后期top2}） · 信任 ${r.信任} ${r.教育评级}${r.结局 ? ` · 第 ${r.结局} 年撤并` : ''}`);
   }
 }
 

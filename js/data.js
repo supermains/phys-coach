@@ -42,6 +42,29 @@ const ACADEMIC = {
   minorDisp: 0.02, majorDisp: 0.04,
   excellentGap: 30, excellentStress: -3, excellentDisp: -0.01
 };
+// 教育局年度评估
+const EDU = {
+  startTrust: 50,
+  // 目标按学年序号取（第 3 年起沿用最后一档）
+  targets: [
+    { provFirst: 1, academic: 0.50 },
+    { provFirst: 2, academic: 0.55 },
+    { provFirst: 4, academic: 0.60 }
+  ],
+  trust: { excellent: 15, pass: 5, warn: -10, fail: -25 },
+  reward: { excellent: 15000, pass: 6000, repExcellent: 8, repPass: 3 },
+  grants: [0, 0, 5000, 12000, 20000],
+  ratings: [
+    { id: 0, name: '待整改', min: 0 },
+    { id: 1, name: '普通', min: 20 },
+    { id: 2, name: '区重点', min: 40 },
+    { id: 3, name: '市重点', min: 60 },
+    { id: 4, name: '省示范', min: 80 }
+  ],
+  // 生源档位 -> 所需最低评级 id（县/市/省/全国）
+  sourceRating: [0, 2, 3, 4]
+};
+
 const GLOBAL_LEARN_MUL = 2.0;    // 整体成长加速（升级费用 ×0.7 已摊入各具体常量）
 
 const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈

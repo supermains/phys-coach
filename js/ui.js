@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance,
+    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -222,7 +222,7 @@
           <div class="scout-main">
             <div class="scout-name">${t.name}级生源 <span class="fac-lv">${step} 档</span>
               ${extra > 0 ? `<span class="coach-tag">+${extra}</span>` : ''}
-              ${unlocked ? '' : `<span class="coach-tag bad">需${SOURCE_TIERS[i - 1].name}级 4 档</span>`}
+              ${unlocked ? '' : `<span class="coach-tag bad">${scoutLockReason(i)}</span>`}
             </div>
             <div class="scout-sub">每年 ${quotaText} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}${t.fameReq ? ` · 名声 ≥${t.fameReq}` : ''}</div>
             <div class="scout-pips">${pips}</div>
@@ -629,6 +629,51 @@
         </div>
         <div class="fac-list">${cards.join('')}</div>
       </div>`;
+  }
+
+  const EVAL_LABEL = { excellent: '优秀', pass: '合格', warn: '警示', fail: '不合格' };
+  const EVAL_QUOTE = {
+    excellent: '局里很满意，明年招生我帮您多留几个好苗子。',
+    pass: '过线了，不过别松劲，隔壁学校盯得紧。',
+    warn: '这次有点悬，局里让我带句话：明年得拿出东西。',
+    fail: '……局里的文件我放这儿了，您自己看吧。'
+  };
+
+  function renderEvalModal() {
+    const e = state.evalPopup;
+    if (!e) return '';
+    const rows = e.checks.map(c => {
+      const val = c.id === 'academic' ? `${c.value}%` : c.id === 'finance' ? `${c.value} 次` : `${c.value} 个`;
+      const tgt = c.id === 'academic' ? `${c.target}%` : c.id === 'finance' ? `≤ ${c.target} 次` : `${c.target} 个`;
+      return `<div class="eval-row ${c.ok ? 'ok' : 'bad'}">
+        <span>${c.ok ? '✓' : '✗'} ${c.label}</span>
+        <b>${val} / ${tgt}</b>
+      </div>`;
+    }).join('');
+    return `<div class="eval-overlay">
+      <div class="eval-panel">
+        <div class="eval-kicker">教育局 · 年度办学评估</div>
+        <div class="eval-title">第 ${e.season} 学年 · ${EVAL_LABEL[e.result]}</div>
+        <div class="eval-checks">${rows}</div>
+        <div class="eval-trust">信任 ${e.trustBefore} → <b>${e.trustAfter}</b> · 评级 ${e.rating}</div>
+        <div class="eval-gain">${e.reward ? `奖金 ¥${e.reward.toLocaleString('zh-CN')} · ` : ''}${e.grant ? `评级拨款 ¥${e.grant.toLocaleString('zh-CN')}` : ''}${!e.reward && !e.grant ? '本次没有拨款' : ''}</div>
+        <div class="eval-quote">“${EVAL_QUOTE[e.result]}”</div>
+        <button class="btn-primary eval-continue" data-eval-close="1" type="button">知道了</button>
+      </div>
+    </div>`;
+  }
+
+  function renderEnding() {
+    if (!state.ended) return '';
+    return `<div class="ending-overlay">
+      <div class="ending-panel">
+        <div class="ending-kicker">教育局通知</div>
+        <div class="ending-title">学校被撤并</div>
+        <div class="ending-text">${esc(state.ended.reason)}</div>
+        <div class="ending-stats">执掌 ${state.ended.season} 学年 · 名声 ${state.fame} · 校友 ${(state.alumni || []).length} 人</div>
+        <button class="btn-primary ending-restart" data-restart="1" type="button">重新开始</button>
+      </div>
+    </div>`;
   }
 
   function renderAdmin() {
@@ -1666,6 +1711,8 @@
         </div>
       </div>`}
       ${renderDock()}
+      ${renderEvalModal()}
+      ${renderEnding()}
       ${renderAlumniModal()}
       ${renderHistoryModal()}
       ${renderArtModal()}
@@ -1675,6 +1722,12 @@
 
     const badge = document.getElementById('weekBadge');
     if (badge) { const wi = weekInfo(state.week); badge.textContent = `${wi.label} · ${wi.halfName}`; }
+    const eduBadge = document.getElementById('eduBadge');
+    if (eduBadge) {
+      const r = eduRating();
+      eduBadge.textContent = `教育局 · ${r.name} · 信任 ${state.eduTrust}`;
+      if (eduBadge.dataset) eduBadge.dataset.rating = String(r.id);
+    }
   }
 
   /* ============================== 事件 ============================== */
@@ -1732,7 +1785,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close]')
       : null;
 
     if (el) {
@@ -1755,6 +1808,7 @@
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
       if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
+      if (el.dataset.evalClose) { state.evalPopup = null; save(); render(); return; }
       if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
       if (el.dataset.scrollWeek) {
         state.ui.tab = 'coach'; save(); render();
@@ -2039,6 +2093,6 @@
     closeHelp, helpNext, helpPrev, helpFinish, renderQuickstart,
     renderHelp, renderCoachProfileCard, renderEventModal, renderArtModal, openHistory,
     closeHistory, trendChart, openAlumni, closeAlumni, alumniCategory,
-    renderAlumniModal, renderHistoryModal, render, renderFoot, renderExamCard
+    renderAlumniModal, renderHistoryModal, renderEvalModal, renderEnding, render, renderFoot, renderExamCard
   };
 })(window.GameEngine);
