@@ -2,6 +2,19 @@
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
+  /** 日志文本：[[tone:...]] 由 UI 上色，其余一律转义 */
+  function logHtml(text) {
+    const s = String(text);
+    const re = /\[\[(b|good|bad|warn):([\s\S]*?)\]\]/g;
+    let out = '', last = 0, m;
+    while ((m = re.exec(s))) {
+      out += esc(s.slice(last, m.index));
+      out += `<span class="log-${m[1]}">${esc(m[2])}</span>`;
+      last = re.lastIndex;
+    }
+    return out + esc(s.slice(last));
+  }
+
   /** 差额提示：还差多少钱 / 关系点 */
   function shortfallText(cost, rep) {
     const dm = Math.max(0, Math.round((cost || 0) - state.money));
@@ -52,76 +65,24 @@
     render();
   }
 
-  function classroomCost() {
-    const expansions = Math.max(0, Math.round((state.capacity - GROUP_CAP_BASE) / GROUP_CAP_STEP));
-    return CLASSROOM_COST_PER_HEAD * state.students.length * Math.pow(1.6, expansions);
-  }
-
   function upgradeClassroom() {
-    if (state.capacity >= GROUP_CAP_MAX) {
-      setMsg(`每组已经到上限（${GROUP_CAP_MAX} 人），不能再扩建了。`, 'bad');
-      render();
-      return;
-    }
-    const cost = classroomCost();
-    const repCost = REP_FACILITY.classroom;
-    if (state.money < cost) {
-      setMsg(`经费不足：扩建需要 ¥${cost}。`, 'bad');
-      render();
-      return;
-    }
-    if (state.reputation < repCost) {
-      setMsg(`关系点不足：扩建需要 ${repCost} 点关系点（当前 ${state.reputation}）。`, 'bad');
-      render();
-      return;
-    }
-    state.money -= cost;
-    state.reputation -= repCost;
-    state.capacity = Math.min(GROUP_CAP_MAX, state.capacity + GROUP_CAP_STEP);
-    pushLog(`行政楼：申请到更大的教室，每组容量提高到 <b>${state.capacity} 人</b>（花费 ¥${cost}）。`);
-    setMsg('', '');
-    save();
+    const r = buyClassroom();
+    setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
     render();
   }
 
   function recruitCoach() {
-    if (state.groups.length >= MAX_GROUPS) return;
-    const hireCost = ASSIST_COSTS[state.groups.length] || ASSIST_COSTS[ASSIST_COSTS.length - 1];
-    if (state.money < hireCost) {
-      setMsg(`经费不足：招募助理教练需要 ¥${hireCost}。`, 'bad');
-      render();
-      return;
-    }
-    state.money -= hireCost;
-    state.coaches = (state.coaches || 0) + 1;
-    const n = state.groups.length + 1;
-    state.groups.push({ id: 'g' + n, name: n + ' 组', stamina: MAX_STAMINA });
-    const salary = ASSIST_SALARIES[state.groups.length - 1] || ASSIST_SALARIES[ASSIST_SALARIES.length - 1];
-    pushLog(`招募助理教练：一次性奖金 <span class="down">-¥${hireCost}</span>，新增「${n} 组」，此后每周薪资 ¥${salary}。`);
-    save();
+    const r = hireAssistantCoach();
+    setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
     render();
   }
 
   function moveStudent(sid, gid) {
-    const stu = state.students.find(s => s.id === sid);
-    if (!stu || !state.groups.some(g => g.id === gid)) return;
-    if (stu.groupId === gid) return;
-    if ((stu.weekActs || 0) > 0) {
-      setMsg(`${stu.name} 本周已经参与过 ${stu.weekActs} 次（含顺带自习），下周才能换组。`, 'bad');
-      render();
-      return;
-    }
-    const targetCount = state.students.filter(s2 => s2.groupId === gid).length;
-    if (targetCount >= state.capacity) {
-      const gname = (state.groups.find(g => g.id === gid) || {}).name || '该组';
-      setMsg(`${gname} 已经坐满（${state.capacity} 人），去行政楼「申请更大的教室」才能再进人。`, 'bad');
-      render();
-      return;
-    }
-    stu.groupId = gid;
+    const r = moveStudentToGroup(sid, gid);
+    if (!r.ok) { setMsg(r.msg, 'bad'); render(); return; }
     const members = groupMembers();
     if (!members.some(s => s.id === state.ui.sid) && members[0]) state.ui.sid = members[0].id;
-    save();
+    setMsg('', '');
     render();
   }
 
@@ -206,105 +167,20 @@
     return `<span class="risk${item.chance <= 0 ? ' stay' : ''}" title="下周结算时判定">${pct}</span>`;
   }
 
-  const GRADE_LABELS = ['初三', '高一', '高二', '高三'];
-  function gradeLabel(stu) {
-    const w = state.week - ((stu && stu.joinWeek) || 1);
-    if (w < 4) return '初三';
-    if (w < 28) return '高一';
-    if (w < 52) return '高二';
-    return '高三';
-  }
-
-  function randomNameUnique(used) {
-    for (let i = 0; i < 500; i++) {
-      const n = SURNAMES[Math.floor(Math.random() * SURNAMES.length)] +
-                GIVEN[Math.floor(Math.random() * GIVEN.length)];
-      if (!used.has(n)) { used.add(n); return n; }
-    }
-    const fallback = '学生' + (used.size + 1);
-    used.add(fallback);
-    return fallback;
-  }
-
-  function groupSpace(gid) {
-    return state.capacity - state.students.filter(x => x.groupId === gid).length;
-  }
-
-  function smallestGroupId() {
-    let best = null;
-    state.groups.forEach(g => {
-      if (groupSpace(g.id) <= 0) return;
-      if (!best || groupSpace(g.id) > groupSpace(best.id)) best = g;
-    });
-    return best ? best.id : null;
-  }
+  // gradeLabel / randomNameUnique / groupSpace / smallestGroupId 已迁到 engine.js
 
   function recruitBatch(plan) {
-    // plan: [县, 市, 省, 全国] 的人数
-    const added = [];
-    const created = [];
-    const log = [];
-    for (let i = 0; i < SOURCE_TIERS.length; i++) {
-      let want = Math.max(0, Math.min(plan[i] || 0, scoutQuota(i)));
-      while (want > 0) {
-        const gid = smallestGroupId();
-        if (!gid) { log.push('教室坐满'); want = 0; break; }
-        const t = SOURCE_TIERS[i];
-        if (state.money < t.recruitCost) { log.push(`${t.name}级经费不足`); want = 0; break; }
-        if (state.reputation < t.recruitRep) { log.push(`${t.name}级关系点不足`); want = 0; break; }
-        state.money -= t.recruitCost;
-        state.reputation -= t.recruitRep;
-        const id = 's' + (state.nextSid || 6);
-        state.nextSid = (state.nextSid || 6) + 1;
-        const name = randomNameUnique(new Set(state.students.map(x => x.name)));
-        const stu = newStudent(id, name, startXPForTier(t), 10 + Math.floor(Math.random() * 20), false, t);
-        stu.joinWeek = state.week;
-        stu.groupId = gid;
-        stu.sourceName = t.name;
-        state.students.push(stu);
-        added.push(`${name}（${t.name}）`);
-        created.push(stu);
-        want -= 1;
-      }
-    }
-    // 每年招生保底：至少一名新生获得 A 上限 + 该科高学习能力
-    if (created.length) {
-      const star = created[Math.floor(Math.random() * created.length)];
-      const mod = MODULES[Math.floor(Math.random() * MODULES.length)];
-      if (star.ceil[mod] !== 'S') star.ceil[mod] = 'A';
-      star.apt[mod] = Math.max(star.apt[mod], 1.25);
-    }
-
-    state.recruitPending = false;
-    pushLog(`<b>招生</b>：${added.join('、') || '没有招到学生'}${added.length ? `，共 ${added.length} 人` : ''}${log.length ? `；${log.join('，')}` : ''}。`);
-    save();
+    recruitStudents(plan);
     render();
   }
 
   function autoRecruit() {
-    // 优先填更高级生源（质量更好），再往下补
-    const plan = SOURCE_TIERS.map(() => 0);
-    let space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
-    if (space <= 0) {
-      state.recruitPending = false;
-      pushLog('<b>招生</b>：教室坐满，今年没能招到学生。');
-      save();
-      render();
-      return;
-    }
-    for (let i = SOURCE_TIERS.length - 1; i >= 0 && space > 0; i--) {
-      if (!scoutUnlocked(i)) continue;
-      const q = Math.min(scoutQuota(i), space);
-      plan[i] = q;
-      space -= q;
-    }
-    recruitBatch(plan);
+    autoRecruitStudents();
+    render();
   }
 
   function skipRecruit() {
-    state.recruitPending = false;
-    pushLog('招生季：今年没有招生。');
-    save();
+    skipRecruitSeason();
     render();
   }
 
@@ -439,20 +315,9 @@
 
   function investMethod(kind, amount) {
     const input = document.querySelector('[data-method-range="' + kind + '"]');
-    const n = Math.max(0, Math.min(state.reputation, Math.floor(Number(amount !== undefined ? amount : (input && input.value)) || 0)));
-    if (!n) return;
-    const cap = kind === 'learn'
-      ? Math.ceil(METHOD.learn.cap / METHOD.learn.perPoint)
-      : Math.ceil(METHOD.select.cap / METHOD.select.perPoint);
-    const remaining = Math.max(0, cap - (state.method[kind] || 0));
-    const real = Math.min(n, remaining);
-    if (!real) return;
-    state.reputation -= real;
-    state.method[kind] = (state.method[kind] || 0) + real;
-    const n2 = real;
-    const name = kind === 'learn' ? '学习方法论' : '选拔方法论';
-    pushLog(`<b>方法论</b>：向${name}投入 <b>${real}</b> 点关系点（累计 ${state.method[kind]}）。`);
-    save();
+    const n = amount !== undefined ? amount : (input && input.value);
+    const r = investMethodology(kind, n);
+    setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
     render();
   }
 
@@ -564,60 +429,19 @@
   }
 
   function hireCoach() {
-    const coaches = state.coachList || [];
-    if (coaches.length >= state.groups.length) {
-      setMsg('每个分组最多 1 名教练，先开新组或解雇现有的。', 'bad');
-      render();
-      return;
-    }
-    if (state.money < COACH_HIRE_COST) {
-      setMsg(`经费不足：招募需要 ¥${COACH_HIRE_COST}。`, 'bad');
-      render();
-      return;
-    }
-    state.money -= COACH_HIRE_COST;
-    const used = new Set(coaches.map(c => c.name));
-    let name = '';
-    for (let i = 0; i < 60; i++) {
-      const n = SURNAMES[Math.floor(Math.random() * SURNAMES.length)] + '老师';
-      if (!used.has(n)) { name = n; break; }
-    }
-    if (!name) name = '教练' + (coaches.length + 1);
-    const free = state.groups.find(g => !coaches.some(c => c.groupId === g.id));
-    const c = { id: 'co' + (Date.now() % 100000), name, level: 1, groupId: free ? free.id : null, training: null, degraded: false };
-    coaches.push(c);
-    state.coachList = coaches;
-    pushLog(`<b>招募</b>：外校教练 <b>${name}</b> 加入（Lv.1）${free ? `，带${free.name}` : '，暂时待命'}。`);
-    save();
+    const r = hireSchoolCoach();
+    setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
     render();
   }
 
   function trainCoach(id) {
-    const c = (state.coachList || []).find(x => x.id === id);
-    if (!c || c.level >= 3 || c.training) return;
-    const info = COACH_TRAIN[c.level + 1];
-    if (state.money < info.money) { setMsg(`经费不足：培训需要 ¥${info.money}。`, 'bad'); render(); return; }
-    if (state.reputation < info.rep) { setMsg(`关系点不足：培训需要 ${info.rep} 点关系点。`, 'bad'); render(); return; }
-    state.money -= info.money;
-    state.reputation -= info.rep;
-    c.training = { to: c.level + 1, left: info.turns };
-    pushLog(`<b>${c.name}</b> 开始培训（Lv.${c.level} → Lv.${c.level + 1}，${info.turns} 回合）。`);
-    setMsg('', '');
-    save();
+    const r = trainSchoolCoach(id);
+    setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
     render();
   }
 
   function assignCoach(id, gid) {
-    const c = (state.coachList || []).find(x => x.id === id);
-    if (!c) return;
-    if (gid && !state.groups.some(g => g.id === gid)) return;
-    if (gid) {
-      (state.coachList || []).forEach(x => { if (x.id !== id && x.groupId === gid) x.groupId = null; });
-    }
-    c.groupId = gid || null;
-    const g = state.groups.find(x => x.id === gid);
-    pushLog(`<b>${c.name}</b> ${g ? `转到${g.name}` : '进入待命'}。`);
-    save();
+    assignSchoolCoach(id, gid);
     render();
   }
 
@@ -628,16 +452,8 @@
       ? confirm(`确定解雇 ${c.name} 吗？需要支付 ¥${COACH_FIRE.money} 遣散费、扣 ${COACH_FIRE.rep} 点关系点。`)
       : true;
     if (!ok) return;
-    if (state.money < COACH_FIRE.money || state.reputation < COACH_FIRE.rep) {
-      setMsg(`解雇需要 ¥${COACH_FIRE.money} 和 ${COACH_FIRE.rep} 点关系点。`, 'bad');
-      render();
-      return;
-    }
-    state.money -= COACH_FIRE.money;
-    state.reputation -= COACH_FIRE.rep;
-    state.coachList = state.coachList.filter(x => x.id !== id);
-    pushLog(`<b>${c.name}</b> 被解雇（遣散费 ¥${COACH_FIRE.money}，关系点 −${COACH_FIRE.rep}）。`);
-    save();
+    const r = dismissSchoolCoach(id);
+    setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
     render();
   }
 
@@ -824,30 +640,8 @@
   }
 
   function upgradeFacility(id) {
-    let f, lv, set;
-    f = FACILITIES[id];
-    if (!f) return;
-    lv = state.facilities[id] || 0;
-    set = v => { state.facilities[id] = v; };
-    const next = f.levels[lv + 1];
-    if (!next) return;
-    const repCost = repCostOf(id, lv + 1);
-    if (state.money < next.cost) {
-      setMsg(`经费不足：升级需要 ¥${next.cost}。`, 'bad');
-      render();
-      return;
-    }
-    if (repCost && state.reputation < repCost) {
-      setMsg(`关系点不足：升级到 Lv.${lv + 1} 需要 ${repCost} 点关系点（当前 ${state.reputation}）。`, 'bad');
-      render();
-      return;
-    }
-    state.money -= next.cost;
-    if (repCost) state.reputation -= repCost;
-    set(lv + 1);
-    pushLog(`行政楼：${f.name}升到 Lv.${lv + 1}。`);
-    setMsg('', '');
-    save();
+    const r = upgradeFacilityLevel(id);
+    setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
     render();
   }
 
@@ -1350,9 +1144,9 @@
     return `
       <div class="logs">
         ${items.map(it => `
-          <div class="log-item">
+          <div class="log-item${it.tone ? ' tone-' + it.tone : ''}">
             <span class="log-w" title="第 ${it.w} 周">${weekInfo(it.w).short}</span>
-            <span>${it.text}</span>
+            <span>${logHtml(it.text)}</span>
           </div>
         `).join('')}
       </div>
