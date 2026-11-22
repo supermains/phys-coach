@@ -13,8 +13,8 @@
   if (loaded) syncGiftCoach();
   const deepHelp = typeof U.helpHashId === 'function' ? U.helpHashId() : '';
   if (deepHelp && (window.HELP_SECTIONS || []).some(x => x.id === deepHelp)) {
-    state.ui.helpOpen = true;
-    state.ui.helpSection = deepHelp;
+    uiState.helpOpen = true;
+    uiState.helpSection = deepHelp;
     state.tutorialDone = true;
   }
   save();

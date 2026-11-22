@@ -32,10 +32,10 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 49 个 Node 测试 + 5 个浏览器测试 |
+| `tests/` | 50 个 Node 测试 + 5 个浏览器测试 |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 
-> 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。全部是经典 script，`file://` 双击可玩。
+> 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。UI 状态（页签/选中学生/难度）独立放在 `uiState`，以非枚举 getter 挂在 `state.ui` 上，不进存档。全部是经典 script，`file://` 双击可玩。
 >
 > 主题：默认 `<html data-theme="8bit">` 像素皮肤；地址后加 `?theme=paper` 可回退旧皮肤。像素中文字体尚未内置（见 §8 待办）。
 

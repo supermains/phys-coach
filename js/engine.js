@@ -3,6 +3,7 @@
 
   // UI 回调由 main.js 注入（默认空实现），engine 不直接依赖 ui.js 的 render
   let uiRender = () => {};
+  let uiState = null;
   function initEngine(ui) {
     if (ui && typeof ui.render === 'function') uiRender = ui.render;
   }
@@ -828,7 +829,7 @@
     state.yearly.push(report);
     if (state.yearly.length > 20) state.yearly = state.yearly.slice(-20);
     state.yearStart = { money: state.money || 0, reputation: state.reputation || 0, fame: state.fame || 0, retired: state.retired || 0 };
-    state.ui.lastReportSeason = sn;
+    uiState.lastReportSeason = sn;
     pushLog(`[[b:第 ${sn} 学年小结]]：${report.summary}。校史馆已记录。`);
     return true;
   }
@@ -1082,6 +1083,37 @@
   }
 
   /** 让 state.stamina 始终指向“当前分组”的体力，历史代码与测试可继续使用 */
+  function defaultUIState() {
+    return {
+      tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0,
+      historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', achOpen: false,
+      archiveOpen: false, archiveSid: null, contestOpen: false, contestView: null,
+      act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
+      recruitSel: {}, helpSearch: '', lastReportSeason: null
+    };
+  }
+
+  function normalizeUI(src) {
+    const u = Object.assign(defaultUIState(), src && typeof src === 'object' ? src : {});
+    if (!['coach', 'academic', 'admin'].includes(u.tab)) u.tab = 'coach';
+    if (!['source', 'staff', 'facility', 'partner'].includes(u.adminTab)) u.adminTab = 'source';
+    if (!ACTS[u.act]) u.act = 'self';
+    if (!MODULES.includes(u.mod)) u.mod = '力学';
+    if (!DIFFS[u.diff]) u.diff = 'prelim';
+    if (!TIERS.includes(u.campDiff)) u.campDiff = 'C';
+    if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
+    return u;
+  }
+
+  function attachUI(obj) {
+    Object.defineProperty(obj, 'ui', {
+      configurable: true,
+      enumerable: false,
+      get() { return uiState; }
+    });
+    return obj;
+  }
+
   function withStaminaAlias(obj) {
     Object.defineProperty(obj, 'stamina', {
       configurable: true,
@@ -1178,10 +1210,10 @@
       lastEval: null,
       evalPopup: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
-      heat: {},
-      ui: { tab: 'coach', adminTab: 'source', helpOpen: false, helpSection: 'quickstart', tutorialStep: 0, historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', achOpen: false, act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C' }
+      heat: {}
     };
-    return withStaminaAlias(st);
+    uiState = normalizeUI(null);
+    return attachUI(withStaminaAlias(st));
   }
 
   function clampXP(xp) {
@@ -1232,7 +1264,7 @@
   }
 
   function currentGroup() {
-    return state.groups.find(g => g.id === state.ui.groupId) || state.groups[0];
+    return state.groups.find(g => g.id === uiState.groupId) || state.groups[0];
   }
 
   function groupMembers(g) {
@@ -1407,14 +1439,14 @@
     const allMod = mod === CAMP_ALL_MODULE;
     const mods = allMod ? MODULES : [mod];
     const talentMulCache = talentStudyMulAvg(stu);
-    const nominal = a.campDiff ? TIERS.indexOf(state.ui.campDiff) : 0;
+    const nominal = a.campDiff ? TIERS.indexOf(uiState.campDiff) : 0;
     let total = 0;
     mods.forEach(m => {
       let base = studyBase(a, stu, m);
       if (a.campDiff) {
         const gap = nominal - tierIndex(stu.xp[m]);
         base *= (CAMP_GAP_MULT[String(gap)] || 0.15);
-        base *= contractorCampMul(state.ui.campDiff);
+        base *= contractorCampMul(uiState.campDiff);
         if (allMod) base *= CAMP_ALL_SHARE;
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
@@ -1519,7 +1551,7 @@
   /** 考试类行动：全队同考一张卷；收益取决于“难度与水平的匹配度” */
   function doExam(a, mod) {
     const isModule = a.exam === 'module';
-    const diffId = state.ui.diff;
+    const diffId = uiState.diff;
     const diff = DIFFS[diffId] || DIFFS.prelim;
     const pool = isModule ? [mod] : shuffle(MODULES);
     const paper = makePaper(pool, diffId);
@@ -1929,19 +1961,19 @@
   /** 考试的热度键：同档 + 同模块共享一份“买卷热度” */
 
   function examHeatKey(a) {
-    const mod = a.exam === 'module' ? state.ui.mod : 'all';
-    return `${a.id}|${state.ui.diff}|${mod}`;
+    const mod = a.exam === 'module' ? uiState.mod : 'all';
+    return `${a.id}|${uiState.diff}|${mod}`;
   }
 
   function examPrice(a) {
-    const base = a.moneyByDiff ? (a.moneyByDiff[state.ui.diff] || 0) : (a.money || 0);
+    const base = a.moneyByDiff ? (a.moneyByDiff[uiState.diff] || 0) : (a.money || 0);
     const heat = state.heat[examHeatKey(a)] || 0;
-    return Math.round(base * heatRule(state.ui.diff).curve(heat));
+    return Math.round(base * heatRule(uiState.diff).curve(heat));
   }
 
   function actionMoney(a) {
     if (a.kind === 'exam') return examPrice(a);
-    if (a.id === 'camp') return campMoney(state.ui.mod === CAMP_ALL_MODULE);
+    if (a.id === 'camp') return campMoney(uiState.mod === CAMP_ALL_MODULE);
     return a.money || 0;
   }
 
@@ -2068,8 +2100,8 @@
     state.weekPlan = state.weekPlan || [];
     if (state.weekPlan.length < MAX_PLAN_ACTIONS) {
       state.weekPlan.push({
-        act: a.id, mod, gid: state.ui.groupId, sid: a.target === 'one' ? sid : null,
-        diff: state.ui.diff, campDiff: state.ui.campDiff
+        act: a.id, mod, gid: uiState.groupId, sid: a.target === 'one' ? sid : null,
+        diff: uiState.diff, campDiff: uiState.campDiff
       });
     }
 
@@ -2123,7 +2155,7 @@
       return true;
     }
 
-    const campActual = a.campDiff ? rollCampActual(state.ui.campDiff) : null;
+    const campActual = a.campDiff ? rollCampActual(uiState.campDiff) : null;
 
     const parts = targets.map(s => {
       s.weekActs = (s.weekActs || 0) + 1;
@@ -2141,7 +2173,7 @@
           if (a.campDiff) {
             const gap = TIERS.indexOf(campActual) - TIERS.indexOf(tierLabel(s.xp[m]));
             base *= (CAMP_GAP_MULT[String(gap)] || 0.15);
-            base *= contractorCampMul(state.ui.campDiff);
+            base *= contractorCampMul(uiState.campDiff);
             if (isAllMod) base *= CAMP_ALL_SHARE;
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
@@ -2227,7 +2259,7 @@
         });
     }
 
-    const diffTag = campActual ? `（标称 ${state.ui.campDiff} / 实际 ${campActual}）` : '';
+    const diffTag = campActual ? `（标称 ${uiState.campDiff} / 实际 ${campActual}）` : '';
     const label = a.kind === 'study' ? `${a.name}${diffTag}「${mod}」` : a.name;
     const passiveText = passive.length
       ? `；其余人顺带自习「${passiveScope}」 ${passive.join('、')}`
@@ -2362,16 +2394,16 @@
       if (a.gid) {
         const g = state.groups.find(x => x.id === a.gid);
         if (!g) { skipped++; continue; }
-        if (state.ui.groupId !== g.id) {
-          state.ui.groupId = g.id;
+        if (uiState.groupId !== g.id) {
+          uiState.groupId = g.id;
           const members = groupMembers(g);
-          if (a.sid && members.some(x => x.id === a.sid)) state.ui.sid = a.sid;
-          else if (members[0]) state.ui.sid = members[0].id;
+          if (a.sid && members.some(x => x.id === a.sid)) uiState.sid = a.sid;
+          else if (members[0]) uiState.sid = members[0].id;
         }
       }
-      if (a.diff) state.ui.diff = a.diff;
-      if (a.campDiff) state.ui.campDiff = a.campDiff;
-      if (a.sid) state.ui.sid = a.sid;
+      if (a.diff) uiState.diff = a.diff;
+      if (a.campDiff) uiState.campDiff = a.campDiff;
+      if (a.sid) uiState.sid = a.sid;
       const ok = applyAction(a.act, a.mod, a.sid);
       if (!ok) break;
       done++;
@@ -2562,10 +2594,10 @@
     state.groups.forEach(g => { g.stamina = groupStaminaMax(g) + coachStaminaBonus; });
     state.students.forEach(s => { s.weekActs = 0; });
 
-    const selNow = findStudent(state.ui.sid);
+    const selNow = findStudent(uiState.sid);
     if (!selNow || selNow.sick) {
       const healthy = healthyStudents()[0];
-      if (healthy) state.ui.sid = healthy.id;
+      if (healthy) uiState.sid = healthy.id;
     }
 
     // 每年 7 月上半月：先记录上一学年，再进入招生季
@@ -3214,7 +3246,9 @@
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
-      return withStaminaAlias(obj);
+      uiState = normalizeUI(obj.ui);
+      delete obj.ui;
+      return attachUI(withStaminaAlias(obj));
     } catch (e) {
       return null;
     }

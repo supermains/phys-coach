@@ -51,7 +51,7 @@
 
   function renderGroupBar() {
     const tabs = state.groups.map(g => {
-      const on = g.id === state.ui.groupId;
+      const on = g.id === uiState.groupId;
       const cap = groupStaminaMax(g);
       const pips = Array.from({ length: cap }, (_, i) =>
         `<i class="gpip${i < g.stamina ? ' on' : ''}${i >= MAX_STAMINA ? ' elite' : ''}"></i>`).join('');
@@ -78,9 +78,9 @@
 
   function switchGroup(id) {
     if (!state.groups.some(g => g.id === id)) return;
-    state.ui.groupId = id;
+    uiState.groupId = id;
     const members = groupMembers();
-    if (!members.some(s => s.id === state.ui.sid) && members[0]) state.ui.sid = members[0].id;
+    if (!members.some(s => s.id === uiState.sid) && members[0]) uiState.sid = members[0].id;
     save();
     render();
   }
@@ -101,7 +101,7 @@
     const r = moveStudentToGroup(sid, gid);
     if (!r.ok) { setMsg(r.msg, 'bad'); render(); return; }
     const members = groupMembers();
-    if (!members.some(s => s.id === state.ui.sid) && members[0]) state.ui.sid = members[0].id;
+    if (!members.some(s => s.id === uiState.sid) && members[0]) uiState.sid = members[0].id;
     setMsg('', '');
     render();
   }
@@ -250,7 +250,7 @@
 
   function renderRecruitPanel() {
     if (!state.recruitPending) return '';
-    const sel = state.ui.recruitSel || (state.ui.recruitSel = {});
+    const sel = uiState.recruitSel || (uiState.recruitSel = {});
     const rows = SOURCE_TIERS.map((t, i) => {
       if (!scoutUnlocked(i)) return '';
       const quota = scoutQuota(i);
@@ -632,7 +632,7 @@
   }
 
   function renderAchievementsModal() {
-    if (!state.ui.achOpen) return '';
+    if (!uiState.achOpen) return '';
     const p = achProfile();
     const cats = [];
     ACHIEVEMENTS.forEach(a => { if (!cats.includes(a.cat)) cats.push(a.cat); });
@@ -719,7 +719,7 @@
   }
 
   function renderAdmin() {
-    const adminTab = ['source', 'staff', 'facility', 'partner'].includes(state.ui.adminTab) ? state.ui.adminTab : 'source';
+    const adminTab = ['source', 'staff', 'facility', 'partner'].includes(uiState.adminTab) ? uiState.adminTab : 'source';
     const tabs = [
       ['source', '招生'],
       ['staff', '师资'],
@@ -779,7 +779,7 @@
     }
 
     const rows = members.map(s => {
-      const sel = s.id === state.ui.sid;
+      const sel = s.id === uiState.sid;
       const acts = s.weekActs || 0;
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
@@ -835,7 +835,7 @@
       <div class="act-group">${g.title}</div>
       ${g.ids.map(id => {
         const a = ACTS[id];
-        const on = state.ui.act === id;
+        const on = uiState.act === id;
         const stressChip = a.kind === 'relax'
           ? `<span class="cost stress-down">压力 ${a.stress}</span>`
           : a.kind === 'exam'
@@ -872,10 +872,10 @@
   }
 
   function renderPreview() {
-    const a = ACTS[state.ui.act];
-    if (state.ui.mod === CAMP_ALL_MODULE && a.id !== 'camp' && a.id !== 'self') state.ui.mod = '力学';
-    const mod = state.ui.mod;
-    const stu = findStudent(state.ui.sid);
+    const a = ACTS[uiState.act];
+    if (uiState.mod === CAMP_ALL_MODULE && a.id !== 'camp' && a.id !== 'self') uiState.mod = '力学';
+    const mod = uiState.mod;
+    const stu = findStudent(uiState.sid);
     const all = a.target === 'all';
     const healthyN = healthyStudents().length;
     const skipped = state.students.filter(s => s.sick);
@@ -883,7 +883,7 @@
 
     if (a.kind === 'persuade') {
       lines.push(`目标：<b>${esc(stu.name)}</b>`);
-      const item = state.retire && state.retire.list.find(x => x.sid === state.ui.sid);
+      const item = state.retire && state.retire.list.find(x => x.sid === uiState.sid);
       if (item) {
         const strength = a.id === 'visit' ? 0.7 : 0.35;
         const after = Math.max(0, Math.min(1, item.chance * (1 - strength * (1 - resolveOf(stu)))));
@@ -915,7 +915,7 @@
 
     if (a.kind === 'exam') {
       const isModule = a.exam === 'module';
-      const diff = DIFFS[state.ui.diff] || DIFFS.prelim;
+      const diff = DIFFS[uiState.diff] || DIFFS.prelim;
       const pool = isModule ? [mod] : MODULES;
       const takers = healthyStudents();
       const ests = takers.map(t => {
@@ -930,8 +930,8 @@
       lines.push(`压力：约 +${diff.stress} ~ ${diff.stress - Math.round(EXAM_STRESS_PER_SCORE * EXAM_MAX)}（考得越高压力越小）`);
       const heat = state.heat[examHeatKey(a)] || 0;
       if (heat > 0) {
-        const factor = heatRule(state.ui.diff).curve(heat);
-        lines.push(`<span class="warn">同档连考：价格 +${Math.round((factor - 1) * 100)}%（${heatRule(state.ui.diff).hint}）</span>`);
+        const factor = heatRule(uiState.diff).curve(heat);
+        lines.push(`<span class="warn">同档连考：价格 +${Math.round((factor - 1) * 100)}%（${heatRule(uiState.diff).hint}）</span>`);
       }
       if (skipped.length) lines.push(`病假缺考：${skipped.map(t => esc(t.name)).join('、')}`);
       if (takers.some(t => t.stress >= STRESS_HIGH)) {
@@ -942,9 +942,9 @@
       lines.push(`目标：<b>${all ? `全体 ${healthyN} 人` : esc(stu.name)}</b> · ${scopeLabel}`);
 
       if (a.campDiff) {
-        lines.push(`标称 <b>${state.ui.campDiff}</b> 级训练，实际难度会在上下浮动一档`);
+        lines.push(`标称 <b>${uiState.campDiff}</b> 级训练，实际难度会在上下浮动一档`);
         if (!state.campUnlocked) lines.push('<span class="warn">外培未解锁：先到行政楼花 20 关系点解锁外培资质</span>');
-        else if (currentContractor()) lines.push(`机构加成：<b>×${contractorCampMul(state.ui.campDiff).toFixed(2)}</b>（${currentContractor().name}）`);
+        else if (currentContractor()) lines.push(`机构加成：<b>×${contractorCampMul(uiState.campDiff).toFixed(2)}</b>（${currentContractor().name}）`);
       }
 
       if (all) {
@@ -1016,9 +1016,9 @@
   }
 
   function renderActionCard() {
-    const a = ACTS[state.ui.act];
+    const a = ACTS[uiState.act];
     const needsModule = a.kind === 'study' || a.exam === 'module';
-    const sel = findStudent(state.ui.sid);
+    const sel = findStudent(uiState.sid);
     const ok = state.stamina >= a.stamina && state.money >= actionMoney(a) &&
       (a.id !== 'camp' || state.campUnlocked) &&
       (a.target === 'all' ? healthyStudents().length > 0 : !!sel && !sel.sick);
@@ -1034,8 +1034,8 @@
         <div class="field">
           <div class="field-label"><span>${a.exam === 'module' ? '考试模块' : '知识模块'}</span><span>${a.target === 'all' ? '作用于全体学生' : '作用于所选学生'}</span></div>
           <div class="picks">
-            ${MODULES.map(m => `<button class="pick" type="button" data-mod="${m}" aria-pressed="${state.ui.mod === m}">${m}</button>`).join('')}
-            ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${state.ui.mod === CAMP_ALL_MODULE}">${CAMP_ALL_MODULE}</button>` : ''}
+            ${MODULES.map(m => `<button class="pick" type="button" data-mod="${m}" aria-pressed="${uiState.mod === m}">${m}</button>`).join('')}
+            ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${uiState.mod === CAMP_ALL_MODULE}">${CAMP_ALL_MODULE}</button>` : ''}
           </div>
         </div>` : `
         <div class="field">
@@ -1045,14 +1045,14 @@
         <div class="field">
           <div class="field-label"><span>训练难度</span><span>实际会上下浮动一档</span></div>
           <div class="picks">
-            ${TIERS.map(t => `<button class="pick" type="button" data-campdiff="${t}" aria-pressed="${state.ui.campDiff === t}">${t}</button>`).join('')}
+            ${TIERS.map(t => `<button class="pick" type="button" data-campdiff="${t}" aria-pressed="${uiState.campDiff === t}">${t}</button>`).join('')}
           </div>
         </div>` : ''}
         ${a.kind === 'exam' ? `
         <div class="field">
-          <div class="field-label"><span>试卷难度</span><span>${(DIFFS[state.ui.diff] || DIFFS.prelim).desc}</span></div>
+          <div class="field-label"><span>试卷难度</span><span>${(DIFFS[uiState.diff] || DIFFS.prelim).desc}</span></div>
           <div class="picks">
-            ${DIFF_ORDER.map(id => `<button class="pick" type="button" data-diff="${id}" aria-pressed="${state.ui.diff === id}">${DIFFS[id].name}</button>`).join('')}
+            ${DIFF_ORDER.map(id => `<button class="pick" type="button" data-diff="${id}" aria-pressed="${uiState.diff === id}">${DIFFS[id].name}</button>`).join('')}
           </div>
         </div>` : ''}
         ${renderPreview()}
@@ -1095,7 +1095,7 @@
 
   function renderContestCard() {
     const hist = state.contestHistory || [];
-    const viewing = state.ui.contestView;
+    const viewing = uiState.contestView;
     let e = null;
     if (viewing != null && hist[viewing]) e = hist[viewing];
     else if (state.lastContest && state.lastContest.week === state.week - 1) e = state.lastContest;
@@ -1154,7 +1154,7 @@
         else if (h.id === 'prov') summary = `省一 ${(h.awards && h.awards['一等'] || []).length} · 晋级 ${(h.qualifiedIds || []).length} 人`;
         else summary = `金 ${(h.awards && h.awards['金牌'] || []).length} · 银 ${(h.awards && h.awards['银牌'] || []).length} · 铜 ${(h.awards && h.awards['铜牌'] || []).length} · 集训队 ${(h.teamIds || []).length}`;
       }
-      const on = state.ui.contestView === idx;
+      const on = uiState.contestView === idx;
       return `<button class="hist-row${on ? ' on' : ''}" data-contest-view="${idx}" type="button">
         <span class="hist-when">第 ${year} 年 · 第 ${h.week} 回合</span>
         <span class="hist-name">${esc(h.name)}</span>
@@ -1205,7 +1205,7 @@
   }
 
   function renderArchive() {
-    const sid = state.ui.archiveSid;
+    const sid = uiState.archiveSid;
     if (!sid) return '';
     const stu = state.students.find(x => x.id === sid);
     if (!stu) return '';
@@ -1215,7 +1215,7 @@
     const medals = logs.filter(x => ['金牌', '银牌', '铜牌'].includes(x.award)).length;
     const rows = logs.map(l => {
       const key = l.week + ':' + l.id;
-      const open = state.ui.archiveOpen === key;
+      const open = uiState.archiveOpen === key;
       const hist = (state.contestHistory || []).find(h => h.week === l.week && h.id === l.id);
       const res = hist && (hist.results || []).find(r => r.sid === sid);
       const detail = open && res && Array.isArray(res.qs)
@@ -1314,7 +1314,7 @@
   }
 
   function renderCampus() {
-    const tab = state.ui.tab;
+    const tab = uiState.tab;
     const next = nextContestInfo();
     const nextTxt = next ? `${next.c.name} · ${next.w - state.week} 回合后` : '本年赛程结束';
     const tile = (id, icon, name, sub) => `
@@ -1366,10 +1366,10 @@
   }
   function helpActiveSection() {
     const sections = helpSections();
-    return sections.find(x => x.id === state.ui.helpSection) || sections[0];
+    return sections.find(x => x.id === uiState.helpSection) || sections[0];
   }
   function helpFilteredSections() {
-    const term = (state.ui.helpSearch || '').trim().toLowerCase();
+    const term = (uiState.helpSearch || '').trim().toLowerCase();
     if (!term) return helpSections();
     return helpSections().filter(s => {
       const text = [s.title, s.group, ...(s.keywords || [])].join(' ').toLowerCase();
@@ -1407,47 +1407,47 @@
     }
   }
   function openHelp(section) {
-    state.ui.helpOpen = true;
-    state.ui.helpSearch = '';
-    if (section && helpSections().some(x => x.id === section)) state.ui.helpSection = section;
-    if (state.ui.helpSection === 'quickstart') state.ui.tutorialStep = 0;
-    setHelpHash(state.ui.helpSection);
+    uiState.helpOpen = true;
+    uiState.helpSearch = '';
+    if (section && helpSections().some(x => x.id === section)) uiState.helpSection = section;
+    if (uiState.helpSection === 'quickstart') uiState.tutorialStep = 0;
+    setHelpHash(uiState.helpSection);
     save();
     render();
   }
   function closeHelp() {
-    state.ui.helpOpen = false;
+    uiState.helpOpen = false;
     state.tutorialDone = true;
     clearHelpHash();
     save();
     render();
   }
   function helpNext() {
-    if (state.ui.tutorialStep < (window.HELP_QUICKSTART || []).length - 1) {
-      state.ui.tutorialStep += 1;
+    if (uiState.tutorialStep < (window.HELP_QUICKSTART || []).length - 1) {
+      uiState.tutorialStep += 1;
     } else {
       state.tutorialDone = true;
-      state.ui.helpOpen = false;
+      uiState.helpOpen = false;
       clearHelpHash();
     }
     save();
     render();
   }
   function helpPrev() {
-    state.ui.tutorialStep = Math.max(0, (state.ui.tutorialStep || 0) - 1);
+    uiState.tutorialStep = Math.max(0, (uiState.tutorialStep || 0) - 1);
     save();
     render();
   }
   function helpFinish() {
     state.tutorialDone = true;
-    state.ui.helpOpen = false;
+    uiState.helpOpen = false;
     clearHelpHash();
     save();
     render();
   }
   function renderQuickstart() {
     const steps = window.HELP_QUICKSTART || [];
-    const i = Math.max(0, Math.min(steps.length - 1, state.ui.tutorialStep || 0));
+    const i = Math.max(0, Math.min(steps.length - 1, uiState.tutorialStep || 0));
     const step = steps[i];
     if (!step) return '<h2>快速开始</h2><p>帮助内容加载失败。</p>';
     return `
@@ -1465,7 +1465,7 @@
   }
   function renderHelp() {
     const autoTutorial = !state.tutorialDone && state.week === 1;
-    if (!state.ui.helpOpen && !autoTutorial) return '';
+    if (!uiState.helpOpen && !autoTutorial) return '';
     const sections = helpSections();
     if (!sections.length) return '';
     const active = helpActiveSection();
@@ -1479,7 +1479,7 @@
             <div>
               <div class="help-title">帮助 · 物理竞赛教练模拟器</div>
               <div class="help-sub">先看「快速开始」，遇到机制问题按左侧目录查。</div>
-              <input class="help-search" data-help-search="1" type="search" placeholder="搜索机制，如：外培 / 省队 / 退役" value="${esc(state.ui.helpSearch || '')}">
+              <input class="help-search" data-help-search="1" type="search" placeholder="搜索机制，如：外培 / 省队 / 退役" value="${esc(uiState.helpSearch || '')}">
             </div>
             <button class="help-x" data-help-close="1" type="button" aria-label="关闭">×</button>
           </div>
@@ -1601,12 +1601,12 @@
 
   function openHistory() {
     const rows = state.yearly || [];
-    state.ui.historyOpen = true;
-    state.ui.alumniOpen = false;
-    state.ui.historyYear = rows.length ? rows[rows.length - 1].season : null;
+    uiState.historyOpen = true;
+    uiState.alumniOpen = false;
+    uiState.historyYear = rows.length ? rows[rows.length - 1].season : null;
     save(); render();
   }
-  function closeHistory() { state.ui.historyOpen = false; save(); render(); }
+  function closeHistory() { uiState.historyOpen = false; save(); render(); }
   function trendChart(series, title) {
     const reports = state.yearly || [];
     if (reports.length < 2) return '';
@@ -1631,11 +1631,11 @@
   }
 
   function openAlumni() {
-    state.ui.alumniOpen = true;
-    state.ui.historyOpen = false;
+    uiState.alumniOpen = true;
+    uiState.historyOpen = false;
     save(); render();
   }
-  function closeAlumni() { state.ui.alumniOpen = false; save(); render(); }
+  function closeAlumni() { uiState.alumniOpen = false; save(); render(); }
   function alumniCategory(a) {
     const u = a.university || '';
     if (u === 'top2') return 'top2';
@@ -1644,11 +1644,11 @@
     return '211';
   }
   function renderAlumniModal() {
-    if (!state.ui.alumniOpen) return '';
+    if (!uiState.alumniOpen) return '';
     const all = (state.alumni || []).slice().sort((a, b) => (b.season || 0) - (a.season || 0));
     const counts = { all: all.length, top2: 0, c9: 0, '985': 0, '211': 0 };
     all.forEach(a => { counts[alumniCategory(a)] += 1; });
-    const filter = state.ui.alumniFilter || 'all';
+    const filter = uiState.alumniFilter || 'all';
     const list = all.filter(a => filter === 'all' || alumniCategory(a) === filter);
     const filters = [['all','全部'],['top2','top2'],['c9','C9'],['985','985'],['211','211']].map(([id,label]) =>
       `<button class="alumni-filter ${filter === id ? 'on' : ''}" data-alumni-filter="${id}" type="button">${label} ${counts[id] || 0}</button>`).join('');
@@ -1678,9 +1678,9 @@
   }
 
   function renderHistoryModal() {
-    if (!state.ui.historyOpen) return '';
+    if (!uiState.historyOpen) return '';
     const reports = state.yearly || [];
-    const selected = reports.find(r => r.season === state.ui.historyYear) || reports[reports.length - 1];
+    const selected = reports.find(r => r.season === uiState.historyYear) || reports[reports.length - 1];
     const list = reports.map(r => `<button class="history-year ${selected && r.season === selected.season ? 'on' : ''}" data-history-year="${r.season}" type="button"><b>第 ${r.season} 学年</b><span>${r.awards.省一} 省一 · ${r.awards.省队} 省队 · ${r.awards.集训队} 集训队</span></button>`).join('');
     let detail = '<div class="roster-empty">还没有学年记录。完成第一学年后自动生成。</div>';
     if (selected) {
@@ -1724,7 +1724,7 @@
       ${renderArchive()}
       ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
       ${renderCampus()}
-      ${state.ui.tab === 'admin' ? renderAdmin() : state.ui.tab === 'academic' ? renderAcademic() : `
+      ${uiState.tab === 'admin' ? renderAdmin() : uiState.tab === 'academic' ? renderAcademic() : `
       ${renderGroupBar()}
       <div class="stats">${renderStats()}</div>
       <div class="grid">
@@ -1793,7 +1793,7 @@
   document.addEventListener('input', function (e) {
     const input = e.target && e.target.closest ? e.target.closest('[data-help-search]') : null;
     if (!input) return;
-    state.ui.helpSearch = input.value;
+    uiState.helpSearch = input.value;
     const nav = document.querySelector ? document.querySelector('.help-nav') : null;
     if (nav) nav.innerHTML = helpNavHtml(helpActiveSection());
   });
@@ -1802,14 +1802,14 @@
     window.addEventListener('hashchange', function () {
       const id = helpHashId();
       if (id && helpSections().some(x => x.id === id)) {
-        state.ui.helpOpen = true;
-        state.ui.helpSection = id;
-        state.ui.helpSearch = '';
+        uiState.helpOpen = true;
+        uiState.helpSection = id;
+        uiState.helpSearch = '';
         state.tutorialDone = true;
         save();
         render();
-      } else if (!id && state.ui.helpOpen) {
-        state.ui.helpOpen = false;
+      } else if (!id && uiState.helpOpen) {
+        uiState.helpOpen = false;
         save();
         render();
       }
@@ -1821,7 +1821,7 @@
     const row = e.target && e.target.closest ? e.target.closest('.row[data-sid]') : null;
     if (!row) return;
     e.preventDefault();
-    state.ui.sid = row.dataset.sid;
+    uiState.sid = row.dataset.sid;
     uiMsg = { text: '', tone: '' };
     save();
     render();
@@ -1842,23 +1842,23 @@
       if (el.dataset.helpFinish || el.dataset.helpSkip) { helpFinish(); return; }
       if (el.dataset.alumniOpen) { openAlumni(); return; }
       if (el.dataset.alumniClose) { closeAlumni(); return; }
-      if (el.dataset.alumniFilter) { state.ui.alumniFilter = el.dataset.alumniFilter; save(); render(); return; }
+      if (el.dataset.alumniFilter) { uiState.alumniFilter = el.dataset.alumniFilter; save(); render(); return; }
       if (el.dataset.historyOpen) { openHistory(); return; }
       if (el.dataset.historyClose) { closeHistory(); return; }
-      if (el.dataset.historyYear) { state.ui.historyYear = Number(el.dataset.historyYear); save(); render(); return; }
+      if (el.dataset.historyYear) { uiState.historyYear = Number(el.dataset.historyYear); save(); render(); return; }
       if (el.dataset.artClose) { closeArt(); return; }
       if (el.dataset.eventChoice) { resolveEvent(el.dataset.eventChoice); return; }
       if (el.dataset.academicCram) { if (!academicCram()) { setMsg('体力不足或没有学生。', 'bad'); render(); } return; }
       if (el.dataset.schoolClass) { if (!upgradeSchoolClass()) { setMsg('升级条件不足。', 'bad'); render(); } return; }
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
-      if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
-      if (el.dataset.achOpen) { state.ui.achOpen = true; save(); render(); return; }
-      if (el.dataset.achClose) { state.ui.achOpen = false; save(); render(); return; }
+      if (el.dataset.adminTab) { uiState.adminTab = el.dataset.adminTab; save(); render(); return; }
+      if (el.dataset.achOpen) { uiState.achOpen = true; save(); render(); return; }
+      if (el.dataset.achClose) { uiState.achOpen = false; save(); render(); return; }
       if (el.dataset.evalClose) { state.evalPopup = null; save(); render(); return; }
-      if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
+      if (el.dataset.tab) { uiState.tab = el.dataset.tab; save(); render(); return; }
       if (el.dataset.scrollWeek) {
-        state.ui.tab = 'coach'; save(); render();
+        uiState.tab = 'coach'; save(); render();
         const card = document.getElementById('weekCard');
         if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
@@ -1866,12 +1866,12 @@
       if (el.dataset.facility) { upgradeFacility(el.dataset.facility); return; }
       if (el.dataset.classroom) { upgradeClassroom(); return; }
       if (el.dataset.contestView !== undefined) {
-        state.ui.contestView = Number(el.dataset.contestView);
+        uiState.contestView = Number(el.dataset.contestView);
         render();
         return;
       }
       if (el.dataset.contestBack) {
-        state.ui.contestView = null;
+        uiState.contestView = null;
         render();
         return;
       }
@@ -1879,24 +1879,24 @@
       if (el.dataset.presetSave !== undefined) { savePreset(Number(el.dataset.presetSave)); render(); return; }
       if (el.dataset.presetClear !== undefined) { clearPreset(Number(el.dataset.presetClear)); render(); return; }
       if (el.dataset.archive) {
-        state.ui.archiveSid = el.dataset.archive;
-        state.ui.archiveOpen = null;
+        uiState.archiveSid = el.dataset.archive;
+        uiState.archiveOpen = null;
         render();
         return;
       }
       if (el.dataset.archiveClose) {
-        state.ui.archiveSid = null;
-        state.ui.archiveOpen = null;
+        uiState.archiveSid = null;
+        uiState.archiveOpen = null;
         render();
         return;
       }
       if (el.dataset.archiveRow) {
-        state.ui.archiveOpen = state.ui.archiveOpen === el.dataset.archiveRow ? null : el.dataset.archiveRow;
+        uiState.archiveOpen = uiState.archiveOpen === el.dataset.archiveRow ? null : el.dataset.archiveRow;
         render();
         return;
       }
       if (el.dataset.cq !== undefined) {
-        state.ui.contestOpen = state.ui.contestOpen === el.dataset.cq ? null : el.dataset.cq;
+        uiState.contestOpen = uiState.contestOpen === el.dataset.cq ? null : el.dataset.cq;
         render();
         return;
       }
@@ -1905,18 +1905,18 @@
       if (el.dataset.recauto) { autoRecruit(); return; }
       if (el.dataset.recskip) { skipRecruit(); return; }
       if (el.dataset.recconfirm) {
-        const sel = state.ui.recruitSel || {};
+        const sel = uiState.recruitSel || {};
         const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
         const total = Object.values(sel).reduce((n, v) => n + v, 0);
         if (total > space) { setMsg('教室空位不够。', 'bad'); render(); return; }
         recruitBatch(SOURCE_TIERS.map((t, i) => sel[i] || 0));
-        state.ui.recruitSel = {};
+        uiState.recruitSel = {};
         return;
       }
       if (el.dataset.recdec !== undefined) {
         const i = Number(el.dataset.recdec);
         const d = Number(el.dataset.delta);
-        const sel = state.ui.recruitSel || (state.ui.recruitSel = {});
+        const sel = uiState.recruitSel || (uiState.recruitSel = {});
         const q = scoutQuota(i);
         const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
         const total = Object.values(sel).reduce((n, v) => n + v, 0);
@@ -1950,43 +1950,43 @@
       if (el.dataset.group) { switchGroup(el.dataset.group); return; }
       if (el.dataset.recruit) { recruitCoach(); return; }
       if (el.dataset.act) {
-        state.ui.act = el.dataset.act;
-        if (!['camp', 'self'].includes(state.ui.act) && state.ui.mod === CAMP_ALL_MODULE) state.ui.mod = '力学';
+        uiState.act = el.dataset.act;
+        if (!['camp', 'self'].includes(uiState.act) && uiState.mod === CAMP_ALL_MODULE) uiState.mod = '力学';
         uiMsg = { text: '', tone: '' };
         save();
         render();
         return;
       }
       if (el.dataset.mod) {
-        state.ui.mod = el.dataset.mod;
+        uiState.mod = el.dataset.mod;
         uiMsg = { text: '', tone: '' };
         save();
         render();
         return;
       }
       if (el.dataset.campdiff) {
-        state.ui.campDiff = el.dataset.campdiff;
+        uiState.campDiff = el.dataset.campdiff;
         uiMsg = { text: '', tone: '' };
         save();
         render();
         return;
       }
       if (el.dataset.diff) {
-        state.ui.diff = el.dataset.diff;
+        uiState.diff = el.dataset.diff;
         uiMsg = { text: '', tone: '' };
         save();
         render();
         return;
       }
       if (el.dataset.sid) {
-        state.ui.sid = el.dataset.sid;
+        uiState.sid = el.dataset.sid;
         uiMsg = { text: '', tone: '' };
         save();
         render();
         return;
       }
       if (el.dataset.exec) {
-        applyAction(state.ui.act, state.ui.mod, state.ui.sid);
+        applyAction(uiState.act, uiState.mod, uiState.sid);
         return;
       }
 
@@ -1998,7 +1998,7 @@
         }
         if (state.recruitPending) {
           setMsg('先完成今年的招生，才能进入 8 月。', 'bad');
-          state.ui.tab = 'admin';
+          uiState.tab = 'admin';
           render();
           return;
         }

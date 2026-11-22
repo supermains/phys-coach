@@ -129,7 +129,7 @@ const points = st => st.students.reduce((n,s)=>n+MODS.reduce((k,m)=>{
   check(st2.groups.length === 2, '读档后分组丢失');
   check(st2.groups[1].stamina === G.getState().groups[1].stamina, '读档后分组体力丢失');
   check(st2.students.find(s => s.id === 's2').groupId === st2.groups[1].id, '读档后分组归属丢失');
-  check(st2.ui.groupId === G.getState().ui.groupId, '读档后当前分组丢失');
+  check(st2.ui.groupId === 'g1', '读档后 UI 选择应重置为第一组');
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
