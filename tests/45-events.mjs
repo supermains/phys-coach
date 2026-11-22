@@ -16,7 +16,7 @@ st.eventsEnabled = true;
 st.money = 50000;
 const stu = st.students[0];
 st.events.pending = { id: 'family_issue', sid: stu.id, targetType: 'student', week: st.week };
-sb.render();
+sb.GameUI.render();
 let html = els.get('app').innerHTML;
 check(html.includes('event-overlay') && html.includes('家里出事'), '事件弹窗没有渲染');
 check(html.includes('资助 ¥1,500'), '事件选项缺失');

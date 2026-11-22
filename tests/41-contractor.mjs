@@ -161,7 +161,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   st.money = 100000; st.fame = 200;
   st.ui.tab = 'admin';
   st.ui.adminTab = 'partner';
-  sb.render();
+  sb.GameUI.render();
   const html = els.get('app').innerHTML;
   check(html.includes('竞赛机构'), '行政楼没有竞赛机构卡');
   check(html.includes('外培资质'), '行政楼没有外培资质');

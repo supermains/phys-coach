@@ -35,6 +35,8 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `tests/` | 47 个 Node 测试 + 5 个浏览器测试 |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 
+> 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。全部是经典 script，`file://` 双击可玩。
+
 ## 3. 当前系统清单
 
 ### 时间

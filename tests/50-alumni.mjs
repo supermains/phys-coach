@@ -23,10 +23,10 @@ let html=els.get('app').innerHTML;
 check(html.includes('alumni-overlay')&&html.includes('校友'),'校友弹窗没有渲染');
 check(html.includes('top2')&&html.includes('校友乙')&&html.includes('校友丁'),'校友名单不完整');
 check(html.includes('top2</span><b>1')||html.includes('top2</span><b>1</b>'),'top2 统计不对');
-st.ui.alumniFilter='top2'; sb.render();
+st.ui.alumniFilter='top2'; sb.GameUI.render();
 html=els.get('app').innerHTML;
 check(html.includes('校友乙')&&!html.includes('校友甲'),'校友筛选没有生效');
-st.ui.alumniFilter='all'; sb.render();
+st.ui.alumniFilter='all'; sb.GameUI.render();
 html=els.get('app').innerHTML;
 check(html.includes('校友甲')&&html.includes('校友乙'),'取消筛选失败');
 if(fail.length){console.error('FAIL:\n'+fail.join('\n'));process.exit(1);}

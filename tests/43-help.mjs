@@ -11,7 +11,7 @@ const G = sb.window.PhysCoach;
 const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 
 G.reset({ neutral: true });
-sb.render();
+sb.GameUI.render();
 let html = els.get('app').innerHTML;
 check(html.includes('help-overlay'), '新开局没有自动弹出帮助');
 check(html.includes('快速开始'), '帮助里没有快速开始');
@@ -50,17 +50,17 @@ check(sb.window.HELP_SECTIONS.length === 8, '章节数量不是 8：' + sb.windo
   const st = G.getState();
   G.openHelp('quickstart');
   st.ui.helpSearch = '课内';
-  sb.render();
+  sb.GameUI.render();
   html = els.get('app').innerHTML;
   check(html.includes('课内考试'), '搜索“课内”没有匹配章节');
   check(!html.includes('学生与成长'), '搜索没有过滤掉无关章节');
   st.ui.helpSearch = '';
   st.ui.tab = 'admin'; st.ui.adminTab = 'partner'; st.ui.helpOpen = false;
-  sb.render();
+  sb.GameUI.render();
   html = els.get('app').innerHTML;
   check(html.includes('data-help-section="camp"'), '机构卡没有上下文帮助按钮');
   st.ui.tab = 'academic';
-  sb.render();
+  sb.GameUI.render();
   html = els.get('app').innerHTML;
   check(html.includes('data-help-section="academic"'), '课内卡没有上下文帮助按钮');
 }

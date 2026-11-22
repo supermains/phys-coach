@@ -31,7 +31,7 @@ check(G.getState().schoolClass===3,'没有升到拔尖班');
 check(G.classLearnMul()===1.05 && G.classPressureMul()===0.85 && G.classRetireMul()===0.85,'拔尖班倍率不对');
 check(!G.upgradeSchoolClass(),'满级还能升级');
 
-st=G.getState(); st.ui.tab='admin'; st.ui.adminTab='facility'; sb.render();
+st=G.getState(); st.ui.tab='admin'; st.ui.adminTab='facility'; sb.GameUI.render();
 check(els.get('app').innerHTML.includes('学校支持 · 竞赛班建制'),'行政楼没有竞赛班卡');
 
 if(fail.length){console.error('FAIL:\n'+fail.join('\n'));process.exit(1);}

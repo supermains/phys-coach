@@ -1837,96 +1837,6 @@
     });
   }
 
-  function renderExamCard() {
-    const e = state.lastExam;
-    if (!e) return '';
-
-    const paper = Array.isArray(e.paper) ? e.paper : [];
-    const paperMin = paper.length ? Math.min(...paper.map(q => q.points)) : 0;
-    const paperMax = paper.length ? Math.max(...paper.map(q => q.points)) : 0;
-    const paperLine = paper.length
-      ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
-      : '';
-    const chips = paper.length
-      ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
-      : '';
-
-    const qp = (en) => {
-      const list = Array.isArray(en.qs) ? en.qs : [];
-      if (list.length) {
-        return list.map(q => `<span class="qchip ${q.tag === 'up' ? 'q-up' : q.tag === 'down' ? 'q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`).join('');
-      }
-      return (en.parts || []).map(p => `<span class="qchip">${p.module} ${p.score}/${p.points}</span>`).join('');
-    };
-
-    let body;
-
-    if (e.kind === 'mock') {
-      const groups = Array.isArray(e.groups) ? e.groups : [];
-      const line = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
-      const excellentLine = line + 60;
-
-      body = groups.map(g => {
-        const paper = Array.isArray(g.paper) ? g.paper : [];
-        const paperMin = paper.length ? Math.min(...paper.map(q => q.points)) : 0;
-        const paperMax = paper.length ? Math.max(...paper.map(q => q.points)) : 0;
-        const paperLine = paper.length
-          ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
-          : '';
-        const chips = paper.length
-          ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
-          : '';
-        const rows = g.entries.map(en => `
-          <div class="contest-item">
-            <div class="ci-name">${esc(en.name)}</div>
-            <div class="ci-qs">${qp(en)}</div>
-            <div class="ci-score"><b>${en.total}</b></div>
-          </div>`).join('');
-
-        return `
-          <div class="mock-group">
-            <div class="exam-banner ${g.pass ? 'ok' : 'flat'}">
-              <b>${g.grade} · ${DIFFS[g.diff].name}</b> · 本年级平均 <b>${g.avg}</b> / ${EXAM_MAX}
-              · 达标线 ${line} · 优秀线 ${excellentLine}
-              <br>${g.excellent
-                ? `优秀 [[good:+¥${MOCK_BONUS_EXCELLENT}]]`
-                : g.pass
-                  ? `达标 [[good:+¥${MOCK_BONUS}]]`
-                  : '未达标，不扣经费'}
-            </div>
-            <div class="paper-line">${paperLine}</div>
-            ${chips}
-            <div class="contest-list">${rows}</div>
-          </div>`;
-      }).join('');
-
-    } else {
-      const rows = e.entries.map(en => `
-        <div class="contest-item">
-          <div class="ci-name">${esc(en.name)}</div>
-          <div class="ci-qs">${qp(en)}<span class="ci-xp">折算 [[good:+${en.gain}]] XP</span></div>
-          <div class="ci-score"><b>${en.total}</b></div>
-        </div>
-      `).join('');
-
-      body = `
-        <div class="paper-line">${paperLine}</div>
-        ${chips}
-        <div class="contest-list">${rows}</div>
-      `;
-    }
-
-    return `
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">考试成绩 <span class="kind-badge ${e.kind === 'mock' ? 'mock' : 'manual'}">${e.kind === 'mock' ? '模拟考' : '手动考试'}</span></span>
-          <span class="card-note">${esc(e.title)} · ${weekInfo(e.week).label}</span>
-        </div>
-        <div class="exam-body">${body}</div>
-      </div>
-    `;
-  }
-
   /* ============================== 动作与渲染（恢复） ============================== */
 
   function pushLog(text, tone) {
@@ -2179,7 +2089,7 @@
           }
         }
 
-        const critTag = critAny ? '<span class="crit">状态爆发</span>' : '';
+        const critTag = critAny ? '[[crit:状态爆发]]' : '';
         const scope = isAllMod ? '全模块，' : '';
         return `${s.name} [[good:+${total}]]${critTag}（${scope}压力 +${sd}）`;
       }
@@ -2195,7 +2105,7 @@
       const before = s.stress;
       coachAddStress(s, realDelta);
       const drop = Math.round(before - s.stress);
-      const critTag = isCrit ? '<span class="crit">格外舒畅</span>' : '';
+      const critTag = isCrit ? '[[crit:格外舒畅]]' : '';
       let cured = '';
 
       // 散步：50% 消任意负面；体育：15% 消习惯类负面
@@ -2212,7 +2122,7 @@
         cured = `，[[good:改掉了「${TALENTS[pick].name}」]]`;
       }
 
-      return `${s.name} 压力 <span class="calm">-${drop}</span>${critTag}${cured}`;
+      return `${s.name} 压力 [[calm:-${drop}]]${critTag}${cured}`;
     });
 
     // 单人行动：其余健康学生自动顺带自习（效果打折，不额外消耗体力）
@@ -3158,10 +3068,10 @@
       if (!Array.isArray(obj.log)) obj.log = [];
       // 旧存档：日志里的 HTML 标记迁移成 UI 渲染用的 [[tone:...]] 记号
       obj.log = obj.log.map(it => {
-        if (!it || typeof it.text !== 'string' || !/<b>|<\/b>|<span class="(?:up|down|warn)">/.test(it.text)) return it;
+        if (!it || typeof it.text !== 'string' || !/<b>|<\/b>|<span class="(?:up|down|warn|crit|calm)">/.test(it.text)) return it;
         const text = it.text
           .replace(/<span class="up">/g, '[[good:').replace(/<span class="down">/g, '[[bad:')
-          .replace(/<span class="warn">/g, '[[warn:').replace(/<\/span>/g, ']]')
+          .replace(/<span class="warn">/g, '[[warn:').replace(/<span class="crit">/g, '[[crit:').replace(/<span class="calm">/g, '[[calm:').replace(/<\/span>/g, ']]')
           .replace(/<b>/g, '[[b:').replace(/<\/b>/g, ']]');
         return { w: it.w, text, tone: it.tone || '' };
       });
@@ -3174,4 +3084,42 @@
     }
   }
 
-  window.GameEngine = { init: initEngine };
+  window.GameEngine = {
+    init: initEngine,
+    api: {
+    initEngine, seasonOf, contestWeek, contestKey, facLevel, facValues,
+    facLevelOf, facValue, cohortOf, coachGradeOf, coachOfGroup, contractorById,
+    currentContractor, contractorCampMul, contractorCoachGrowth, contractorCoachCostMul, contractorCampCostMul, contractorDailyMul,
+    giftCoachOf, makeGiftCoach, syncGiftCoach, unlockCamp, terminateContract, signContractor,
+    processContract, coachLevelFor, coachValueFor, coachBonus, coachSoftBonus, bankBonus,
+    roomCut, dormCut, virtualScores, competitionRoute, academicSensitivity, academicReadyOf,
+    studentBestAward, high3AcademicAvg, contractorHandover, recordHigh3Outcome, retireStudent, awardKey,
+    repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
+    weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
+    makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
+    sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
+    upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,
+    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce,
+    closeArt, eventById, eventTargets, eventStaminaGroups, eventSkillLevel, eventChoiceLock,
+    eventApplyEffects, resolveEvent, maybeTriggerEvent, eventText, hasTalent, talentById,
+    addTalent, removeTalent, talentStudyMul, talentStressMul, talentScoreMul, negativeTalents,
+    positiveTalents, examMul, talentStudyMulAvg, studentMul, groupStaminaMax, withStaminaAlias,
+    randomStartXP, newState, clampXP, clampStress, tierIndex, tierLabel,
+    tierProgress, studentPoints, totalPoints, newbieSubsidy, weeklyIncome, currentGroup,
+    groupMembers, healthyStudents, findStudent, facilityMaintenance, coachSalary, coachSkill,
+    schoolClassDef, classLearnMul, classPressureMul, classRetireMul, academicAddStress, academicAddDisposition,
+    upgradeSchoolClass, coachLevelForXp, gainCoachXp, coachMilestone, coachTeachingMul, coachStressMul,
+    coachDispositionMul, coachManageCostMul, coachManageMaintMul, coachAddStress, coachAddDisposition, allocateCoachSkill,
+    respecCoach, weeklyCost, rnd, rollAround, rollStress, rollCampActual,
+    estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
+    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, bondRetireMul, bondAcademicMul,
+    bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
+    runContest, runMockExam, pushLog, setMsg, examHeatKey, examPrice,
+    actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
+    monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
+    runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,
+    classroomCost, buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents,
+    skipRecruitSeason, investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach,
+    upgradeFacilityLevel, resetGame, save, isValidSave, migrate, load
+    }
+  };

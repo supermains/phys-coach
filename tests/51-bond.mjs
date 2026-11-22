@@ -53,7 +53,7 @@ check(G.getState().money>=12000,'高关系毕业捐赠没有到账：'+G.getStat
 check(G.getState().reputation>=2,'高关系捐赠没有加关系点');
 
 /* 名单显示关系 */
-st=G.getState(); st.ui.tab='coach'; sb.render();
+st=G.getState(); st.ui.tab='coach'; sb.GameUI.render();
 check(els.get('app').innerHTML.includes('bond-tag'),'名单没有关系标签');
 
 if(fail.length){console.error('FAIL:\n'+fail.join('\n'));process.exit(1);}

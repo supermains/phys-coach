@@ -1,18 +1,19 @@
+  const U = window.GameUI;
   // 注入 UI 回调：engine 通过 uiRender 刷新，不直接引用 render
-  if (window.GameEngine) window.GameEngine.init({ render });
+  if (window.GameEngine) window.GameEngine.init({ render: U.render });
 
   const loaded = load();
   state = loaded || newState();
   if (loaded) syncGiftCoach();
-  const deepHelp = typeof helpHashId === 'function' ? helpHashId() : '';
+  const deepHelp = typeof U.helpHashId === 'function' ? U.helpHashId() : '';
   if (deepHelp && (window.HELP_SECTIONS || []).some(x => x.id === deepHelp)) {
     state.ui.helpOpen = true;
     state.ui.helpSection = deepHelp;
     state.tutorialDone = true;
   }
   save();
-  renderFoot();
-  render();
+  U.renderFoot();
+  U.render();
 
   /* 调试接口：控制台可调用，也用于自动化冒烟测试 */
   window.PhysCoach = {
@@ -20,24 +21,24 @@
     act: (a, m, s) => applyAction(a, m, s),
     advance: () => advanceWeek(),
     reset: opts => resetGame(opts),
-    recruit: () => recruitCoach(),
-    hireCoach: () => hireCoach(),
-    trainCoach: id => trainCoach(id),
-    assignCoach: (id, gid) => assignCoach(id, gid),
-    fireCoach: id => dismissCoach(id),
-    upgrade: id => upgradeFacility(id),
-    classroom: () => upgradeClassroom(),
+    recruit: () => U.recruitCoach(),
+    hireCoach: () => U.hireCoach(),
+    trainCoach: id => U.trainCoach(id),
+    assignCoach: (id, gid) => U.assignCoach(id, gid),
+    fireCoach: id => U.dismissCoach(id),
+    upgrade: id => U.upgradeFacility(id),
+    classroom: () => U.upgradeClassroom(),
     scout: i => upgradeScout(i),
-    invest: (kind, n) => investMethod(kind, n),
+    invest: (kind, n) => U.investMethod(kind, n),
     savePreset: i => savePreset(i),
     runPreset: i => runPreset(i),
     clearPreset: i => clearPreset(i),
-    autoRecruit: () => autoRecruit(),
-    skipRecruit: () => skipRecruit(),
-    recruitBatch: plan => recruitBatch(plan),
+    autoRecruit: () => U.autoRecruit(),
+    skipRecruit: () => U.skipRecruit(),
+    recruitBatch: plan => U.recruitBatch(plan),
     grade: sid => { const stu = state.students.find(x => x.id === sid); return stu ? gradeLabel(stu) : null; },
-    switchGroup: id => switchGroup(id),
-    move: (sid, gid) => moveStudent(sid, gid),
+    switchGroup: id => U.switchGroup(id),
+    move: (sid, gid) => U.moveStudent(sid, gid),
     train: (sid, mod) => startTraining(sid, mod),
     unlockCamp: () => unlockCamp(),
     gainCoachXp: (n) => gainCoachXp(n, '调试'),
@@ -50,8 +51,8 @@
     competitionRoute: (sid) => { const st = state.students.find(x => x.id === sid); return st ? competitionRoute(st) : null; },
     academicSensitivity: (sid) => { const st = state.students.find(x => x.id === sid); return st ? academicSensitivity(st) : null; },
     recordYearReport: (season) => recordYearReport(season),
-    openHistory: () => openHistory(),
-    openAlumni: () => openAlumni(),
+    openHistory: () => U.openHistory(),
+    openAlumni: () => U.openAlumni(),
     classLearnMul: () => classLearnMul(),
     classPressureMul: () => classPressureMul(),
     classRetireMul: () => classRetireMul(),
@@ -59,11 +60,11 @@
     maybeTriggerEvent: () => maybeTriggerEvent(),
     queueArt: (id) => queueArtOnce(id),
     closeArt: () => closeArt(),
-    openHelp: (section) => openHelp(section),
-    closeHelp: () => closeHelp(),
-    helpNext: () => helpNext(),
-    helpPrev: () => helpPrev(),
-    helpFinish: () => helpFinish(),
+    openHelp: (section) => U.openHelp(section),
+    closeHelp: () => U.closeHelp(),
+    helpNext: () => U.helpNext(),
+    helpPrev: () => U.helpPrev(),
+    helpFinish: () => U.helpFinish(),
     signContractor: id => signContractor(id),
     constants: {
       MAX_GROUPS, ASSIST_BONUS, ASSIST_SALARY, ASSIST_COSTS, ASSIST_SALARIES, GROUP_CAP_BASE, GROUP_CAP_STEP, GROUP_CAP_MAX, CLASSROOM_COST_PER_HEAD,

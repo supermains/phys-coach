@@ -505,6 +505,11 @@
   .log-item .log-good{color:var(--ok);font-weight:600}
   .log-item .log-bad{color:var(--bad);font-weight:600}
   .log-item .log-warn{color:#b45309;font-weight:600}
+  .log-item .log-calm{color:#0b7a5b;font-weight:600}
+  .log-item .log-crit{
+    display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;
+    background:#fff2d8;color:#9a5b00;font-size:10.5px;font-weight:600;
+  }
   .log-item .up{color:var(--ok);font-weight:600}
   .log-item .down{color:var(--bad);font-weight:600}
   .log-item .calm{color:#0b7a5b;font-weight:600}

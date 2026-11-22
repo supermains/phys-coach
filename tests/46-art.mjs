@@ -20,7 +20,7 @@ let st = G.getState();
 check(st.artQueue[0] === 'first_camp', '优先级排序不对：' + st.artQueue.join(','));
 check(st.artQueue.length === 4, '队列数量不对：' + st.artQueue.length);
 
-sb.render();
+sb.GameUI.render();
 let html = els.get('app').innerHTML;
 check(html.includes('art-overlay') && html.includes('首次集训队'), '插画弹窗没有渲染');
 check(html.includes('assets/art/first-camp.webp'), '插画路径不对');

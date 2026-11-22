@@ -30,7 +30,7 @@ check(G.recordYearReport(2)===true,'第 2 学年记录失败');
 check(st.yearly.length===2,'第 2 学年没有写入');
 
 st.ui.historyOpen=true; st.ui.historyYear=2;
-sb.render();
+sb.GameUI.render();
 const html=els.get('app').innerHTML;
 check(html.includes('校史馆')&&html.includes('第 2 学年'),'校史馆没有渲染');
 check(html.includes('trend-svg'),'校史馆没有趋势图');

@@ -1,3 +1,23 @@
+(function (Engine) {
+  // UI 对 engine 的依赖全部从 GameEngine.api 解构，不再直接读全局函数
+  const {
+    contestWeek, contestKey, facValues, coachOfGroup, currentContractor, contractorCampMul,
+    contractorCoachCostMul, unlockCamp, terminateContract, signContractor, fameTitle, repCostOf,
+    weekInfo, fitCurve, heatRule, learnMul, selectionQuantile, schoolTier,
+    scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
+    eventTargets, eventChoiceLock, resolveEvent, eventText, examMul, groupStaminaMax,
+    clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
+    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance,
+    coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
+    weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
+    setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
+    academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
+    advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
+    buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
+    investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach, upgradeFacilityLevel,
+    resetGame, save
+  } = Engine.api;
+
   function esc(s) {
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
@@ -5,7 +25,7 @@
   /** 日志文本：[[tone:...]] 由 UI 上色，其余一律转义 */
   function logHtml(text) {
     const s = String(text);
-    const re = /\[\[(b|good|bad|warn):([\s\S]*?)\]\]/g;
+    const re = /\[\[(b|good|bad|warn|crit|calm):([\s\S]*?)\]\]/g;
     let out = '', last = 0, m;
     while ((m = re.exec(s))) {
       out += esc(s.slice(last, m.index));
@@ -1873,4 +1893,111 @@
 
   /* ============================== 启动 ============================== */
 
-  window.GameUI = { render };
+  function renderExamCard() {
+    const e = state.lastExam;
+    if (!e) return '';
+
+    const paper = Array.isArray(e.paper) ? e.paper : [];
+    const paperMin = paper.length ? Math.min(...paper.map(q => q.points)) : 0;
+    const paperMax = paper.length ? Math.max(...paper.map(q => q.points)) : 0;
+    const paperLine = paper.length
+      ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
+      : '';
+    const chips = paper.length
+      ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
+      : '';
+
+    const qp = (en) => {
+      const list = Array.isArray(en.qs) ? en.qs : [];
+      if (list.length) {
+        return list.map(q => `<span class="qchip ${q.tag === 'up' ? 'q-up' : q.tag === 'down' ? 'q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`).join('');
+      }
+      return (en.parts || []).map(p => `<span class="qchip">${p.module} ${p.score}/${p.points}</span>`).join('');
+    };
+
+    let body;
+
+    if (e.kind === 'mock') {
+      const groups = Array.isArray(e.groups) ? e.groups : [];
+      const line = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
+      const excellentLine = line + 60;
+
+      body = groups.map(g => {
+        const paper = Array.isArray(g.paper) ? g.paper : [];
+        const paperMin = paper.length ? Math.min(...paper.map(q => q.points)) : 0;
+        const paperMax = paper.length ? Math.max(...paper.map(q => q.points)) : 0;
+        const paperLine = paper.length
+          ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
+          : '';
+        const chips = paper.length
+          ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
+          : '';
+        const rows = g.entries.map(en => `
+          <div class="contest-item">
+            <div class="ci-name">${esc(en.name)}</div>
+            <div class="ci-qs">${qp(en)}</div>
+            <div class="ci-score"><b>${en.total}</b></div>
+          </div>`).join('');
+
+        return `
+          <div class="mock-group">
+            <div class="exam-banner ${g.pass ? 'ok' : 'flat'}">
+              <b>${g.grade} · ${DIFFS[g.diff].name}</b> · 本年级平均 <b>${g.avg}</b> / ${EXAM_MAX}
+              · 达标线 ${line} · 优秀线 ${excellentLine}
+              <br>${g.excellent
+                ? `优秀 [[good:+¥${MOCK_BONUS_EXCELLENT}]]`
+                : g.pass
+                  ? `达标 [[good:+¥${MOCK_BONUS}]]`
+                  : '未达标，不扣经费'}
+            </div>
+            <div class="paper-line">${paperLine}</div>
+            ${chips}
+            <div class="contest-list">${rows}</div>
+          </div>`;
+      }).join('');
+
+    } else {
+      const rows = e.entries.map(en => `
+        <div class="contest-item">
+          <div class="ci-name">${esc(en.name)}</div>
+          <div class="ci-qs">${qp(en)}<span class="ci-xp">折算 [[good:+${en.gain}]] XP</span></div>
+          <div class="ci-score"><b>${en.total}</b></div>
+        </div>
+      `).join('');
+
+      body = `
+        <div class="paper-line">${paperLine}</div>
+        ${chips}
+        <div class="contest-list">${rows}</div>
+      `;
+    }
+
+    return `
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">考试成绩 <span class="kind-badge ${e.kind === 'mock' ? 'mock' : 'manual'}">${e.kind === 'mock' ? '模拟考' : '手动考试'}</span></span>
+          <span class="card-note">${esc(e.title)} · ${weekInfo(e.week).label}</span>
+        </div>
+        <div class="exam-body">${body}</div>
+      </div>
+    `;
+  }
+
+  window.GameUI = {
+    esc, logHtml, shortfallText, avgStress, renderGroupBar,
+    switchGroup, upgradeClassroom, recruitCoach, moveStudent, renderStats,
+    renderStress, renderModCell, renderRetireRisk, recruitBatch, autoRecruit,
+    skipRecruit, renderSourceCard, renderRecruitPanel, renderMethodCard, investMethod,
+    renderContractCard, renderCoachCard, hireCoach, trainCoach, assignCoach,
+    dismissCoach, renderTrainingCard, renderSchoolClassCard, renderFacilityCards, renderAdmin,
+    upgradeFacility, nextContestHint, renderTalents, renderRoster, renderActs,
+    rangeText, renderPreview, renderActionCard, renderWeekCard, renderContestCard,
+    renderContestHistory, renderPresetCard, renderArchive, renderLog, renderAcademic,
+    renderTabs, maintenanceOf, helpSections, helpActiveSection, helpFilteredSections,
+    helpNavHtml, helpHashId, setHelpHash, clearHelpHash, openHelp,
+    closeHelp, helpNext, helpPrev, helpFinish, renderQuickstart,
+    renderHelp, renderCoachProfileCard, renderEventModal, renderArtModal, openHistory,
+    closeHistory, trendChart, openAlumni, closeAlumni, alumniCategory,
+    renderAlumniModal, renderHistoryModal, render, renderFoot, renderExamCard
+  };
+})(window.GameEngine);
