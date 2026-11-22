@@ -24,17 +24,20 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
 /* 1 项达标 → 警示，信任 -10 */
 {
   const st = fresh();
-  st.yearEval = { provFirst: 0, academicPass: 2, academicTaken: 10, deficits: 0 };
+  st.yearEval = { provFirst: 0, deficits: 0 };
   const ev = G.evaluate(1);
   check(ev.result === 'warn', '1 项达标应为警示：' + ev.result);
   check(ev.trustAfter === 40, '警示信任应为 40：' + ev.trustAfter);
-  check(st.yearEval.provFirst === 0 && st.yearEval.academicTaken === 0, '评估后年度计数没清零');
+  check(st.yearEval.provFirst === 0 && st.yearEval.deficits === 0, '评估后年度计数没清零');
 }
 
 /* 3 项达标 → 优秀，发奖金与评级拨款 */
 {
   const st = fresh();
-  st.yearEval = { provFirst: 4, academicPass: 8, academicTaken: 10, deficits: 0 };
+  st.yearEval = { provFirst: 4, deficits: 0 };
+  st.facilities.bank = 3; st.facilities.room = 3; st.facilities.dorm = 3;
+  st.coachList = [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }];
+  st.schoolClass = 2;
   const money = st.money;
   const ev = G.evaluate(3);
   check(ev.result === 'excellent', '3 项达标应为优秀：' + ev.result);
@@ -65,7 +68,7 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
 {
   const st = fresh();
   st.eduTrust = 5;
-  st.yearEval = { provFirst: 0, academicPass: 0, academicTaken: 10, deficits: 3 };
+  st.yearEval = { provFirst: 0, deficits: 3 };
   const ev = G.evaluate(3);
   check(ev.result === 'fail', '全不达标应为不合格：' + ev.result);
   check(st.eduTrust === 0, '不合格后信任应为 0：' + st.eduTrust);

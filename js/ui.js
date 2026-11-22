@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason,
+    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -643,11 +643,11 @@
     const e = state.evalPopup;
     if (!e) return '';
     const rows = e.checks.map(c => {
-      const val = c.id === 'academic' ? `${c.value}%` : c.id === 'finance' ? `${c.value} 次` : `${c.value} 个`;
-      const tgt = c.id === 'academic' ? `${c.target}%` : c.id === 'finance' ? `≤ ${c.target} 次` : `${c.target} 个`;
+      const val = c.id === 'finance' ? `${c.value} 次` : `${c.value}`;
+      const tgt = c.id === 'finance' ? `≤ ${c.target} 次` : `${c.target}`;
       return `<div class="eval-row ${c.ok ? 'ok' : 'bad'}">
         <span>${c.ok ? '✓' : '✗'} ${c.label}</span>
-        <b>${val} / ${tgt}</b>
+        <span class="eval-val"><b>${val} / ${tgt}</b>${c.detail ? `<small>${c.detail}</small>` : ''}</span>
       </div>`;
     }).join('');
     return `<div class="eval-overlay">
@@ -694,7 +694,8 @@
           <div class="col">${renderTrainingCard()}</div>
         </div>`;
     } else if (adminTab === 'facility') {
-      body = `${renderSchoolClassCard()}${renderFacilityCards()}`;
+      const cond = schoolCondition();
+      body = `<div class="cond-line">办学条件 <b>${cond.total}</b> / 目标 ${conditionTarget()} <span>设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}</span></div>${renderSchoolClassCard()}${renderFacilityCards()}`;
     } else {
       body = `<div class="grid single"><div class="col">${renderContractCard()}</div></div>`;
     }

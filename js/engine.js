@@ -503,15 +503,27 @@
     return r;
   }
 
+  function schoolCondition() {
+    const facilities = facLevel('bank') + facLevel('room') + facLevel('dorm');
+    const coaches = (state.coachList || []).length;
+    const schoolClass = Math.max(0, (state.schoolClass || 1) - 1);
+    return { facilities, coaches, schoolClass, total: facilities + coaches + schoolClass };
+  }
+
+  function conditionTarget(season) {
+    const sn = Number(season) || seasonOf(state.week);
+    return EDU.targets[Math.min(EDU.targets.length, Math.max(1, sn)) - 1].condition;
+  }
+
   function runEvaluation(season) {
     const sn = Number(season) || seasonOf(state.week);
     const t = EDU.targets[Math.min(EDU.targets.length, Math.max(1, sn)) - 1];
-    const ye = state.yearEval || { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 };
-    const rate = ye.academicTaken ? ye.academicPass / ye.academicTaken : 0;
+    const ye = state.yearEval || { provFirst: 0, deficits: 0 };
+    const cond = schoolCondition();
     const checks = [
-      { id: 'contest', label: '竞赛', value: ye.provFirst || 0, target: t.provFirst, ok: (ye.provFirst || 0) >= t.provFirst, unit: '个省一' },
-      { id: 'academic', label: '课内', value: Math.round(rate * 100), target: Math.round(t.academic * 100), ok: rate >= t.academic, unit: '% 达标' },
-      { id: 'finance', label: '财务', value: ye.deficits || 0, target: 0, ok: (ye.deficits || 0) === 0, unit: '次赤字' }
+      { id: 'contest', label: '竞赛', value: ye.provFirst || 0, target: t.provFirst, ok: (ye.provFirst || 0) >= t.provFirst },
+      { id: 'condition', label: '办学条件', value: cond.total, target: t.condition, ok: cond.total >= t.condition, detail: `设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}` },
+      { id: 'finance', label: '财务', value: ye.deficits || 0, target: 0, ok: (ye.deficits || 0) === 0 }
     ];
     const passed = checks.filter(c => c.ok).length;
     const result = passed === 3 ? 'excellent' : passed === 2 ? 'pass' : passed === 1 ? 'warn' : 'fail';
@@ -524,12 +536,12 @@
     state.money += reward + grant;
     if (result === 'excellent') state.reputation += EDU.reward.repExcellent;
     if (result === 'pass') state.reputation += EDU.reward.repPass;
-    const ev = { season: sn, checks, result, trustBefore: before, trustAfter: state.eduTrust, rating: rating.name, reward, grant, raw: { provFirst: ye.provFirst, academicPass: ye.academicPass, academicTaken: ye.academicTaken, deficits: ye.deficits } };
+    const ev = { season: sn, checks, result, trustBefore: before, trustAfter: state.eduTrust, rating: rating.name, reward, grant, condition: cond, raw: { provFirst: ye.provFirst, deficits: ye.deficits, condition: cond.total } };
     state.lastEval = ev;
     state.evalPopup = ev;
     const label = { excellent: '优秀', pass: '合格', warn: '警示', fail: '不合格' }[result];
-    pushLog(`[[b:教育局评估]]：第 ${sn} 学年${label}（省一 ${ye.provFirst || 0}/${t.provFirst}，课内 ${Math.round(rate * 100)}%/${Math.round(t.academic * 100)}%，赤字 ${ye.deficits || 0} 次）；信任 ${before} → ${state.eduTrust}，评级 ${rating.name}。`);
-    state.yearEval = { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 };
+    pushLog(`[[b:教育局评估]]：第 ${sn} 学年${label}（省一 ${ye.provFirst || 0}/${t.provFirst}，办学条件 ${cond.total}/${t.condition}，赤字 ${ye.deficits || 0} 次）；信任 ${before} → ${state.eduTrust}，评级 ${rating.name}。`);
+    state.yearEval = { provFirst: 0, deficits: 0 };
     if (state.eduTrust <= 0) state.ended = { season: sn, reason: '连续评估不达标，教育局决定撤并学校。' };
     return ev;
   }
@@ -1159,7 +1171,7 @@
       degraded: {},
       ended: null,
       eduTrust: EDU.startTrust,
-      yearEval: { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 },
+      yearEval: { provFirst: 0, deficits: 0 },
       lastEval: null,
       evalPopup: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
@@ -2277,8 +2289,6 @@
       const pass = avg >= target;
       if (pass) fund += list.length * ACADEMIC.fundPerStudent;
       summary[g] = { avg, target, pass };
-      state.yearEval.academicTaken += 1;
-      if (pass) state.yearEval.academicPass += 1;
       list.forEach(e => {
         e.avg = avg;
         e.target = target;
@@ -3142,7 +3152,7 @@
       if (!obj.lastExam || (!Array.isArray(obj.lastExam.entries) && !Array.isArray(obj.lastExam.groups))) obj.lastExam = null;
       if (!obj.mock || typeof obj.mock.taken !== 'number') obj.mock = { taken: 0, passed: 0, excellent: 0 };
       if (typeof obj.eduTrust !== 'number') obj.eduTrust = EDU.startTrust;
-      if (!obj.yearEval) obj.yearEval = { provFirst: 0, academicPass: 0, academicTaken: 0, deficits: 0 };
+      if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
@@ -3167,7 +3177,7 @@
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,
-    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, runEvaluation,
+    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, runEvaluation, schoolCondition, conditionTarget,
     closeArt, eventById, eventTargets, eventStaminaGroups, eventSkillLevel, eventChoiceLock,
     eventApplyEffects, resolveEvent, maybeTriggerEvent, eventText, hasTalent, talentById,
     addTalent, removeTalent, talentStudyMul, talentStressMul, talentScoreMul, negativeTalents,

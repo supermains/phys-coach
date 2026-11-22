@@ -1207,3 +1207,9 @@ body{
 [data-theme="8bit"] .eval-row{border:2px solid var(--line)}
 [data-theme="8bit"] .eval-title{color:var(--ink)}
 [data-theme="8bit"] .eval-quote{background:var(--accent-soft);border-left:4px solid var(--accent)}
+.eval-val{display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right}
+.eval-val small{font-size:10px;color:var(--muted);font-weight:400}
+.cond-line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:9px 12px;margin-bottom:12px;border:1px solid var(--line);background:var(--accent-soft);font-size:12px;color:var(--ink)}
+.cond-line b{font-size:15px}
+.cond-line span{font-size:11px;color:var(--muted)}
+[data-theme="8bit"] .cond-line{border:2px solid var(--line);box-shadow:3px 3px 0 #140c1c}

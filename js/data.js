@@ -47,9 +47,9 @@ const EDU = {
   startTrust: 50,
   // 目标按学年序号取（第 3 年起沿用最后一档）
   targets: [
-    { provFirst: 1, academic: 0.50 },
-    { provFirst: 2, academic: 0.55 },
-    { provFirst: 4, academic: 0.60 }
+    { provFirst: 1, condition: 2 },
+    { provFirst: 2, condition: 5 },
+    { provFirst: 4, condition: 10 }
   ],
   trust: { excellent: 15, pass: 5, warn: -10, fail: -25 },
   reward: { excellent: 15000, pass: 6000, repExcellent: 8, repPass: 3 },
