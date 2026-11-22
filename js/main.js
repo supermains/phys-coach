@@ -1,4 +1,10 @@
   const U = window.GameUI;
+  // 主题开关：?theme=paper 回退旧皮肤，?theme=8bit 强制像素主题
+  try {
+    const t = new URLSearchParams(location.search).get('theme');
+    if (t === 'paper') document.documentElement.removeAttribute('data-theme');
+    else if (t === '8bit') document.documentElement.setAttribute('data-theme', '8bit');
+  } catch (e) {}
   // 注入 UI 回调：engine 通过 uiRender 刷新，不直接引用 render
   if (window.GameEngine) window.GameEngine.init({ render: U.render });
 

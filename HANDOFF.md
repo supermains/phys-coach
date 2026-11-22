@@ -36,6 +36,8 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 
 > 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。全部是经典 script，`file://` 双击可玩。
+>
+> 主题：默认 `<html data-theme="8bit">` 像素皮肤；地址后加 `?theme=paper` 可回退旧皮肤。像素中文字体尚未内置（见 §8 待办）。
 
 ## 3. 当前系统清单
 
