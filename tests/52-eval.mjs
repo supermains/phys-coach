@@ -43,7 +43,7 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
   check(ev.result === 'excellent', '3 项达标应为优秀：' + ev.result);
   check(ev.trustAfter === 65, '优秀信任应为 65：' + ev.trustAfter);
   check(ev.rating === '市重点', '65 信任应升到市重点：' + ev.rating);
-  check(st.money - money === 15000 + 12000, '奖金+拨款金额不对：' + (st.money - money));
+  check(st.money - money === 8000 + 6000, '奖金+拨款金额不对：' + (st.money - money));
 }
 
 /* 评级门槛：省重点 / 全国 */

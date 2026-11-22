@@ -47,13 +47,13 @@ const EDU = {
   startTrust: 50,
   // 目标按学年序号取（第 3 年起沿用最后一档）
   targets: [
-    { provFirst: 1, condition: 2 },
-    { provFirst: 2, condition: 5 },
-    { provFirst: 4, condition: 10 }
+    { provFirst: 1, condition: 3 },
+    { provFirst: 2, condition: 6 },
+    { provFirst: 4, condition: 13 }
   ],
   trust: { excellent: 15, pass: 5, warn: -10, fail: -25 },
-  reward: { excellent: 15000, pass: 6000, repExcellent: 8, repPass: 3 },
-  grants: [0, 0, 5000, 12000, 20000],
+  reward: { excellent: 8000, pass: 6000, repExcellent: 8, repPass: 3 },
+  grants: [0, 0, 3000, 6000, 10000],
   ratings: [
     { id: 0, name: '待整改', min: 0 },
     { id: 1, name: '普通', min: 20 },
