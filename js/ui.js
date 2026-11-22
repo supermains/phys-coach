@@ -991,7 +991,7 @@
     const subLeft = Math.max(0, NEWBIE_SUBSIDY.weeks - state.week + 1);
     const subLine = subLeft > 0 ? `<br>教育局补贴期：剩 ${subLeft} 回合 · 本周 +¥${newbieSubsidy(state)}` : '';
     return `
-      <div class="card week-card">
+      <div class="card week-card" id="weekCard">
         <div class="week-line">
           <span class="k">${weekInfo(state.week).label} · 第 ${weekInfo(state.week).weekInMonth} 周 · ${esc(currentGroup().name)}</span>
           <span class="v tabnum">${left} 点</span>
@@ -1222,12 +1222,47 @@
       </div>`;
   }
 
-  function renderTabs() {
-    return `<nav class="tabs">
-      <button class="tab ${state.ui.tab === 'coach' ? 'on' : ''}" data-tab="coach" type="button">物竞教室</button>
-      <button class="tab ${state.ui.tab === 'academic' ? 'on' : ''}" data-tab="academic" type="button">教学楼</button>
-      <button class="tab ${state.ui.tab === 'admin' ? 'on' : ''}" data-tab="admin" type="button">行政楼</button>
-    </nav>`;
+  function nextContestInfo() {
+    return CONTESTS.map(c => ({ c, w: contestWeek(c) })).filter(x => x.w >= state.week).sort((a, b) => a.w - b.w)[0] || null;
+  }
+
+  function renderCampus() {
+    const tab = state.ui.tab;
+    const next = nextContestInfo();
+    const nextTxt = next ? `${next.c.name} · ${next.w - state.week} 回合后` : '本年赛程结束';
+    const tile = (id, icon, name, sub) => `
+      <button class="campus-tile ${tab === id ? 'on' : ''}" data-tab="${id}" type="button">
+        <span class="tile-icon">${icon}</span>
+        <span class="tile-text"><b>${name}</b><small>${sub}</small></span>
+      </button>`;
+    return `<div class="campus">
+      <div class="campus-head">校园 · ${weekInfo(state.week).label}</div>
+      <div class="campus-row">
+        ${tile('coach', '训', '物竞教室', `${state.students.length} 人 · ${state.groups.length} 组`)}
+        ${tile('academic', '课', '教学楼', '课内考试与准备度')}
+        ${tile('admin', '政', '行政楼', '招生 · 设施 · 外培')}
+        <button class="campus-tile campus-contest" data-scroll-week="1" type="button">
+          <span class="tile-icon">赛</span>
+          <span class="tile-text"><b>赛场</b><small>${nextTxt}</small></span>
+        </button>
+      </div>
+    </div>`;
+  }
+
+  function renderDock() {
+    const g = currentGroup();
+    const cap = groupStaminaMax(g);
+    const next = nextContestInfo();
+    const pips = Array.from({ length: cap }, (_, i) => `<i class="dpip${i < state.stamina ? ' on' : ''}"></i>`).join('');
+    return `<div class="dock">
+      <div class="dock-inner">
+        <span class="dock-group">${esc(g.name)}</span>
+        <span class="dock-pips">${pips}</span>
+        <span class="dock-info">${state.stamina}/${cap} 体力 · ${groupMembers().length} 人</span>
+        <span class="dock-next">${next ? `下一场 ${esc(next.c.name)} · ${next.w - state.week} 回合后` : '本年赛程结束'}</span>
+        <button class="btn-primary dock-advance" type="button" data-advance="1">推进到下一周 ▶</button>
+      </div>
+    </div>`;
   }
 
   function maintenanceOf(key, lv) {
@@ -1601,7 +1636,7 @@
       ${state.recruitPending ? renderRecruitPanel() : ''}
       ${renderArchive()}
       ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
-      ${renderTabs()}
+      ${renderCampus()}
       ${state.ui.tab === 'admin' ? renderAdmin() : state.ui.tab === 'academic' ? renderAcademic() : `
       ${renderGroupBar()}
       <div class="stats">${renderStats()}</div>
@@ -1631,6 +1666,7 @@
           ${renderWeekCard()}
         </div>
       </div>`}
+      ${renderDock()}
       ${renderAlumniModal()}
       ${renderHistoryModal()}
       ${renderArtModal()}
@@ -1697,7 +1733,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart]')
       : null;
 
     if (el) {
@@ -1721,6 +1757,12 @@
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
       if (el.dataset.adminTab) { state.ui.adminTab = el.dataset.adminTab; save(); render(); return; }
       if (el.dataset.tab) { state.ui.tab = el.dataset.tab; save(); render(); return; }
+      if (el.dataset.scrollWeek) {
+        state.ui.tab = 'coach'; save(); render();
+        const card = document.getElementById('weekCard');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       if (el.dataset.facility) { upgradeFacility(el.dataset.facility); return; }
       if (el.dataset.classroom) { upgradeClassroom(); return; }
       if (el.dataset.contestView !== undefined) {
@@ -1993,7 +2035,7 @@
     upgradeFacility, nextContestHint, renderTalents, renderRoster, renderActs,
     rangeText, renderPreview, renderActionCard, renderWeekCard, renderContestCard,
     renderContestHistory, renderPresetCard, renderArchive, renderLog, renderAcademic,
-    renderTabs, maintenanceOf, helpSections, helpActiveSection, helpFilteredSections,
+    renderCampus, renderDock, nextContestInfo, maintenanceOf, helpSections, helpActiveSection, helpFilteredSections,
     helpNavHtml, helpHashId, setHelpHash, clearHelpHash, openHelp,
     closeHelp, helpNext, helpPrev, helpFinish, renderQuickstart,
     renderHelp, renderCoachProfileCard, renderEventModal, renderArtModal, openHistory,

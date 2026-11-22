@@ -1134,3 +1134,49 @@ body{
 [data-theme="8bit"] .tal{border:1px solid var(--line)}
 [data-theme="8bit"] .bar{background:#d9cfae;border:1px solid var(--line);height:5px}
 [data-theme="8bit"] .cost{border:1px solid var(--line)}
+
+/* ============================== 校园瓦片 + 底部行动坞 ============================== */
+.campus{margin:0 0 14px}
+.campus-head{font-size:11px;color:var(--muted);letter-spacing:.08em;margin:0 0 6px 2px}
+.campus-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.campus-tile{display:flex;align-items:center;gap:10px;padding:9px 11px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;font:inherit;color:var(--ink);text-align:left;transition:background .12s,border-color .12s}
+.campus-tile:hover{background:var(--accent-soft)}
+.campus-tile.on{border-color:var(--accent)}
+.tile-icon{width:30px;height:30px;flex:none;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);border:1px solid var(--line);font-size:15px;font-weight:700}
+.tile-text b{display:block;font-size:12.5px;line-height:1.3}
+.tile-text small{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--card);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom))}
+.dock-inner{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:12px}
+.dock-group{font-weight:700;font-size:12.5px}
+.dock-pips{display:flex;gap:3px}
+.dpip{width:9px;height:9px;background:#d9cfae;border:1px solid var(--line)}
+.dpip.on{background:var(--accent)}
+.dock-info{font-size:11.5px;color:var(--muted)}
+.dock-next{font-size:11.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.dock-advance{padding:7px 16px;font-size:12px;white-space:nowrap}
+.wrap{padding-bottom:110px}
+@media (max-width:760px){
+  .campus-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dock-inner{flex-wrap:wrap}
+  .dock-next{display:none}
+  .dock-advance{margin-left:auto}
+  .dock-info{font-size:11px}
+}
+
+/* 8bit 覆盖 */
+[data-theme="8bit"] .campus-tile{border:2px solid var(--line);box-shadow:3px 3px 0 #140c1c !important}
+[data-theme="8bit"] .campus-tile.on{background:var(--ink);border-color:var(--ink);color:var(--accent-soft)}
+[data-theme="8bit"] .campus-tile.on small{color:#b9ae8f}
+[data-theme="8bit"] .tile-icon{background:var(--accent-soft);color:var(--ink);border:2px solid var(--line)}
+[data-theme="8bit"] .campus-tile.on .tile-icon{background:var(--accent);color:#fff;border-color:#000}
+[data-theme="8bit"] .dock{background:var(--ink);border-top:3px solid #000}
+[data-theme="8bit"] .dock-group{color:var(--accent-soft)}
+[data-theme="8bit"] .dock-info,[data-theme="8bit"] .dock-next{color:#b9ae8f}
+[data-theme="8bit"] .dpip{background:#3a3050;border:1px solid #000}
+[data-theme="8bit"] .dpip.on{background:var(--accent)}
+[data-theme="8bit"] .dock-advance{background:var(--accent);color:#fff;border:2px solid #000;box-shadow:3px 3px 0 #000 !important}
+[data-theme="8bit"] .dock-advance:hover{background:#e25a58;color:#fff}
+.dock-group{white-space:nowrap;flex:none}
+.dock-info{white-space:nowrap;flex:none}
+.dock-pips{flex:none}
+.dock-advance{flex:none;width:auto}
