@@ -224,7 +224,7 @@
               ${extra > 0 ? `<span class="coach-tag">+${extra}</span>` : ''}
               ${unlocked ? '' : `<span class="coach-tag bad">${scoutLockReason(i)}</span>`}
             </div>
-            <div class="scout-sub">每年 ${quotaText} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}${t.fameReq ? ` · 名声 ≥${t.fameReq}` : ''}</div>
+            <div class="scout-sub">每年 ${quotaText} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}${t.fameReq ? ` · 名声 >=${t.fameReq}` : ''}</div>
             <div class="scout-pips">${pips}</div>
           </div>
           <div class="scout-action">
@@ -374,7 +374,7 @@
         <div class="contract-row ${isCur ? 'on' : ''}">
           <div class="contract-main">
             <div class="contract-name">${x.name} <span class="fac-lv">${x.level === 3 ? '全能' : '普通'}机构</span>${isCur ? '<span class="coach-tag">当前</span>' : ''}</div>
-            <div class="scout-sub">年费 ¥${x.annualFee.toLocaleString('zh-CN')}${x.fameReq ? ` · 名声 ≥${x.fameReq}` : ''} · 教练成长 ×${x.coachGrowth}${x.coachCostMul !== 1 ? ` · 培训费 ×${x.coachCostMul}` : ''}${x.giftCoach ? ` · 赠 Lv${x.giftCoach.level} 教练` : ''}${x.campCostMul !== 1 ? ` · 外培费 ×${x.campCostMul}` : ''}</div>
+            <div class="scout-sub">年费 ¥${x.annualFee.toLocaleString('zh-CN')}${x.fameReq ? ` · 名声 >=${x.fameReq}` : ''} · 教练成长 ×${x.coachGrowth}${x.coachCostMul !== 1 ? ` · 培训费 ×${x.coachCostMul}` : ''}${x.giftCoach ? ` · 赠 Lv${x.giftCoach.level} 教练` : ''}${x.campCostMul !== 1 ? ` · 外培费 ×${x.campCostMul}` : ''}</div>
             <div class="camp-muls"><b>外培</b> ${muls(x)}</div>
             <div class="camp-muls"><b>日常</b> ${dmuls(x)}</div>
           </div>
@@ -632,7 +632,7 @@
   }
 
   function renderRouteModal() {
-    const s = findStudent(uiState.routeSid);
+    const s = uiState.routeSid ? state.students.find(x => x.id === uiState.routeSid) : null;
     if (!s) return '';
     const cur = routeOf(s);
     const locked = gradeLabel(s) === '高三' && ((state.week - 1) % SEASON_WEEKS) >= 9;
@@ -704,9 +704,9 @@
     if (!e) return '';
     const rows = e.checks.map(c => {
       const val = c.id === 'finance' ? `${c.value} 次` : `${c.value}`;
-      const tgt = c.id === 'finance' ? `≤ ${c.target} 次` : `${c.target}`;
+      const tgt = c.id === 'finance' ? `<= ${c.target} 次` : `${c.target}`;
       return `<div class="eval-row ${c.ok ? 'ok' : 'bad'}">
-        <span>${c.ok ? '✓' : '✗'} ${c.label}</span>
+        <span>${c.ok ? '对' : '错'} ${c.label}</span>
         <span class="eval-val"><b>${val} / ${tgt}</b>${c.detail ? `<small>${c.detail}</small>` : ''}</span>
       </div>`;
     }).join('');
@@ -953,7 +953,7 @@
       }
       if (skipped.length) lines.push(`病假缺考：${skipped.map(t => esc(t.name)).join('、')}`);
       if (takers.some(t => t.stress >= STRESS_HIGH)) {
-        lines.push('<span class="warn">队里有学生压力 ≥70，临场发挥会打折扣</span>');
+        lines.push('<span class="warn">队里有学生压力 >=70，临场发挥会打折扣</span>');
       }
     } else if (a.kind === 'study') {
       const scopeLabel = mod === CAMP_ALL_MODULE ? '全模块' : esc(mod);
@@ -979,7 +979,7 @@
           lines.push('学生等级越高，上课收益越低（D 100% → S 72%）');
         }
         if (state.students.some(s => !s.sick && s.stress >= STRESS_HIGH)) {
-          lines.push('<span class="warn">其中压力 ≥70 的学生收益打八折</span>');
+          lines.push('<span class="warn">其中压力 >=70 的学生收益打八折</span>');
         }
         if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
       } else {
@@ -1310,7 +1310,7 @@
             </div>
             ${ac ? `
               <div class="acad-summary">${ac.month} 月 · 全队平均 <b>${ac.avg}</b> 分${lag ? ` · <span class="down">${lag} 人偏低</span>` : ''}${ac.fund ? ` · 拨款 <span class="up">+¥${ac.fund}</span>` : ''}
-                ${ac.byGrade ? Object.keys(ac.byGrade).map(g => `<span class="acad-grade">${g} ${ac.byGrade[g].avg}/${ac.byGrade[g].target}${ac.byGrade[g].pass ? ' ✓' : ''}</span>`).join(' ') : ''}
+                ${ac.byGrade ? Object.keys(ac.byGrade).map(g => `<span class="acad-grade">${g} ${ac.byGrade[g].avg}/${ac.byGrade[g].target}${ac.byGrade[g].pass ? ' ·达标' : ''}</span>`).join(' ') : ''}
               </div>
               <div class="acad-list">${rows}</div>` : '<div class="roster-empty">还没有进行过课内考试。9、10 月不考，11 月起每月一次（进入全国决赛的 11 月免考）。</div>'}
           </div>
@@ -1365,7 +1365,7 @@
         <span class="dock-pips">${pips}</span>
         <span class="dock-info">${state.stamina}/${cap} 体力 · ${groupMembers().length} 人</span>
         <span class="dock-next">${next ? `下一场 ${esc(next.c.name)} · ${next.w - state.week} 回合后` : '本年赛程结束'}</span>
-        <button class="btn-primary dock-advance" type="button" data-advance="1">推进到下一周 ▶</button>
+        <button class="btn-primary dock-advance" type="button" data-advance="1">推进到下一周 ></button>
       </div>
     </div>`;
   }
@@ -2063,10 +2063,10 @@
       `每个分组每周 3 点体力（教练时间，组内共用）。默认只有 1 组；每招募 1 名助理教练可多开 1 组（一次性 ¥${ASSIST_COSTS[1]} / ¥${ASSIST_COSTS[2]} / ¥${ASSIST_COSTS[3]}，每周 ¥${ASSIST_SALARIES[1]} / ¥${ASSIST_SALARIES[2]} / ¥${ASSIST_SALARIES[3]}）。` +
       `名单右侧的「组」下拉可以把学生调到别的组；不同组的体力、安排互不影响。自习是<b>全队同修</b>（可选单模块或全模块），效果随等级上升后趋稳。` +
       `统一上课前期最划算，学生等级越高收益越低（D 100% → S 72%）；外培要选难度（标称会上下浮动一档），<b>难度略高于学生水平时最有效</b>，还可以选“全模块”。` +
-      `单人行动时其余人会顺带自习（收益低、不额外耗体力）。周结算时压力 <b>超过 ${STRESS_MAX}</b> 会病倒；压力 ≥${STRESS_HIGH} 时学习收益打八折。` +
+      `单人行动时其余人会顺带自习（收益低、不额外耗体力）。周结算时压力 <b>超过 ${STRESS_MAX}</b> 会病倒；压力 >=${STRESS_HIGH} 时学习收益打八折。` +
       `考试是<b>全队同考一张卷</b>（6–8 题、满分 ${EXAM_MAX}），可选预赛 / 复赛 / 决赛；` +
       `收益看“难度与水平的匹配度”，考得太顺或考崩了都不长进，考崩还会额外加压。<b>同一档同一模块连续买卷会涨价</b>：预赛会逐渐稳定、复赛近线性、决赛越涨越快，停手后按档位缓慢回落。` +
-      `模拟考每个月一次，按年级分卷：每届第 1~4 次预赛、第 5~12 次复赛、之后决赛，本年级平均 ≥ 当前生源达标线 奖 +${MOCK_BONUS}、≥ 达标线+60 奖 +${MOCK_BONUS_EXCELLENT}，不达标不扣钱。` +
+      `模拟考每个月一次，按年级分卷：每届第 1~4 次预赛、第 5~12 次复赛、之后决赛，本年级平均 >= 当前生源达标线 奖 +${MOCK_BONUS}、>= 达标线+60 奖 +${MOCK_BONUS_EXCELLENT}，不达标不扣钱。` +
       `进度保存在浏览器 <code>localStorage</code>，刷新不丢。` + '</div></details>';
   }
 

@@ -190,9 +190,9 @@ const TALENTS = {
   adrenaline:   { name: '肾上腺素使用者', short: '肾上腺素', cat: 'B', good: true,  desc: '模拟考周成绩 ×1.05~1.15' },
   mental_math:  { name: '心算惯犯', short: '心算', cat: 'B', good: false, desc: '每道题有 6% 概率直接判零' },
   stage_fright: { name: '怯场者', short: '怯场', cat: 'B', good: false, desc: '考试成绩 ×0.9~0.95' },
-  depression:   { name: '抑郁倾向', short: '抑郁', cat: 'C', good: false, desc: '压力 ≥60 时 XP ×0.85~0.95' },
-  optimist:     { name: '乐天派', short: '乐天', cat: 'C', good: true,  desc: '压力 ≤60 时 XP ×1.05~1.15' },
-  tough:        { name: '抗压狂魔', short: '抗压', cat: 'C', good: true,  desc: '压力 ≥60 时压力增幅 ×0.85~0.95' }
+  depression:   { name: '抑郁倾向', short: '抑郁', cat: 'C', good: false, desc: '压力 >=60 时 XP ×0.85~0.95' },
+  optimist:     { name: '乐天派', short: '乐天', cat: 'C', good: true,  desc: '压力 <=60 时 XP ×1.05~1.15' },
+  tough:        { name: '抗压狂魔', short: '抗压', cat: 'C', good: true,  desc: '压力 >=60 时压力增幅 ×0.85~0.95' }
 };
 const TALENT_IDS = Object.keys(TALENTS);
 // 拖尾分布：极个别天才不受档位限制
@@ -476,7 +476,7 @@ const TIER_NOISE = 0.10;   // 单题波动（原 ±18%，现 ±10%）
 
 const SURNAMES = ['林', '周', '陈', '沈', '顾', '许', '唐', '裴', '苏', '江', '陆', '叶', '宋', '温', '谢', '程', '韩', '秦', '白', '柳'];
 
-const GIVEN = ['知远', '雨桐', '亦舟', '青禾', '行舟', '知微', '未晞', '之远', '书宁', '若川', '亦辰', '明澈', '思齐', '允言', '望舒', '星河', '云舒', '清和', '疏桐', '初霁'];
+const GIVEN = ['知远', '雨桐', '亦舟', '青禾', '行舟', '知微', '未晞', '之远', '书宁', '若川', '亦辰', '明澈', '思齐', '允言', '望舒', '星河', '云舒', '清和', '疏桐', '初晴'];
 
 const MOCK_GRACE = 4;        // 入学前 4 个回合（7、8 月）不参加模拟考
 

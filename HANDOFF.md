@@ -30,6 +30,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `js/help.js` | 帮助页章节数据 |
 | `js/art.js` | 里程碑插画数据 |
 | `js/main.js` | 启动 + `PhysCoach` 调试接口 |
+| `assets/fonts/` | 像素字体子集 + Cubic 11 兜底（OFL） |
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `HANDOFF.md` | 本文件 |
 | `tests/` | 52 个 Node 测试 + 5 个浏览器测试 |

@@ -16,6 +16,7 @@
 | `js/art.js` | 27 | 里程碑插画数据 |
 | `js/main.js` | 71 | 启动 + `PhysCoach` 调试接口 |
 | `tests/` | — | 52 个 Node 测试 + 5 个浏览器测试（`run-all.mjs` 负责调度） |
+| `assets/fonts/` | — | 像素字体子集与兜底字体（OFL，见该目录 README） |
 | `backup/` | — | 拆分过程的历史快照（step0 / step1 / step2 / step3-css / step4 / step5 / step6-before-national-source / step7-before-doc-sync） |
 
 ## 1. 怎么跑
