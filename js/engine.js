@@ -294,10 +294,9 @@
     stu.route = routeId;
     coachAddStress(stu, 8);
     stu.bond = Math.max(0, (stu.bond || 50) - 3);
-    const hint = routeConflict(stu) > 0.25 ? routeHint(stu) : '';
-    pushLog(`[[b:路线]]：${stu.name} → ${r.name}${hint ? `。${hint}` : '。'}`);
+    pushLog(`[[b:路线]]：${stu.name} → ${r.name}。`);
     save();
-    return { ok: true, hint };
+    return { ok: true };
   }
 
   function setGroupRoute(gid, routeId) {

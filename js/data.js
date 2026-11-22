@@ -139,9 +139,9 @@ const FLAVOR_EVENTS = [
 
 // 学生路线
 const ROUTES = [
-  { id: 'comp', name: '竞赛', short: '竞', value: 1,   desc: '比赛 +3% · 课内 −2%' },
-  { id: 'bal',  name: '均衡', short: '均', value: 0.5, desc: '无加成' },
-  { id: 'gao',  name: '高考', short: '高', value: 0,   desc: '课内 +2% · 比赛 −3%' }
+  { id: 'comp', name: '竞赛', short: '竞', value: 1 },
+  { id: 'bal',  name: '均衡', short: '均', value: 0.5 },
+  { id: 'gao',  name: '高考', short: '高', value: 0 }
 ];
 
 // 教育局年度评估

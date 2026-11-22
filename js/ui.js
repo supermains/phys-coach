@@ -642,9 +642,9 @@
         <div class="route-head"><b>${esc(s.name)}</b><span>学习路线</span><button class="btn-ghost" data-route-close="1" type="button">关闭</button></div>
         <div class="route-opts">${ROUTES.map(r => `
           <button class="route-opt ${r.id === cur ? 'on' : ''}" data-route-set="${r.id}" type="button" ${open && !locked ? '' : 'disabled'}>
-            <b>${r.name}</b><small>${r.desc}</small>
+            <b>${r.name}</b>
           </button>`).join('')}</div>
-        <div class="route-note">${locked ? '高三决赛后路线已锁定。' : open ? '调整会让学生压力 +8、关系 -3，并可能阳奉阴违。' : '只能在 7 月招生季或 1 月调整。'}</div>
+        <div class="route-note">${locked ? '高三决赛后路线已锁定。' : '可在 7 月招生季或 1 月调整。'}</div>
       </div>
     </div>`;
   }
@@ -1753,7 +1753,7 @@
               <span class="card-note note-roster">点学生选对象 · 体力全队共用</span>
             </div>
             <div class="roster-toolbar">全组设为
-              ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="${r.desc}">${r.short}</button>`).join('')}
+              ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="设为${r.name}">${r.short}</button>`).join('')}
             </div>
             ${renderRoster()}
           </div>
@@ -2004,7 +2004,7 @@
       if (el.dataset.routeClose) { uiState.routeSid = null; render(); return; }
       if (el.dataset.routeSet) {
         const r = setStudentRoute(uiState.routeSid, el.dataset.routeSet);
-        setMsg(r.ok ? (r.hint || '路线已调整。') : r.msg, r.ok ? 'ok' : 'bad');
+        setMsg(r.ok ? '路线已调整。' : r.msg, r.ok ? 'ok' : 'bad');
         if (r.ok) uiState.routeSid = null;
         render();
         return;
