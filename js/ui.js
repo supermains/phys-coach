@@ -1274,16 +1274,10 @@
   }
 
   /** v8 习题课：模式与风格选择（只列已解锁风格） */
-  function renderDrillPanel() {
+  /** 习题模式选择：固定放在模块/风格选择器之前 */
+  function renderDrillModePanel() {
     const modeId = DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo';
     const mode = DRILL_MODES[modeId];
-    const styles = unlockedStyles();
-    const curStyle = drillStyleId();
-    const members = groupMembers();
-    const styleTip = (st) => {
-      const avg = Math.round(members.reduce((n, s) => n + styleProfOf(s, st.id), 0) / (members.length || 1));
-      return `${st.name}：全组平均熟练 ${avg}/100（初始 4 个风格，考纲改革后解锁更多）`;
-    };
     return `
       <div class="field">
         <div class="field-label"><span>习题模式</span><span>${esc(mode.name)} · 效率 ×${mode.eff.toFixed(2)} · 压力 +${mode.stress - 4} ~ +${mode.stress + 4}</span></div>
@@ -1294,7 +1288,20 @@
               title="${esc(m.name)}：效率 ×${m.eff.toFixed(2)}，压力约 +${m.stress}${m.affinity ? '，受风格×模块亲和影响' : '，不受亲和影响'}">${esc(m.name)}</button>`;
           }).join('')}
         </div>
-      </div>
+      </div>`;
+  }
+
+  /** 模块/风格/覆盖范围说明（模式选择在 renderDrillModePanel 中，排在最上面） */
+  function renderDrillPanel() {
+    const modeId = DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo';
+    const styles = unlockedStyles();
+    const curStyle = drillStyleId();
+    const members = groupMembers();
+    const styleTip = (st) => {
+      const avg = Math.round(members.reduce((n, s) => n + styleProfOf(s, st.id), 0) / (members.length || 1));
+      return `${st.name}：全组平均熟练 ${avg}/100（初始 4 个风格，考纲改革后解锁更多）`;
+    };
+    return `
       ${modeId === 'single' ? `
       <div class="field">
         <div class="field-label"><span>风格</span><span>单科练习只练模块熟练，不需要选择风格</span></div>
@@ -1491,10 +1498,10 @@
       }
       if (act === 'drill') {
         const drillMode = DRILL_MODES[slot.mode] ? slot.mode : 'combo';
-        if (drillMode !== 'style' && drillMode !== 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
-          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
         extra += `<div class="schedule-field"><span class="schedule-field-label">模式</span><div class="picks">${Object.keys(DRILL_MODES).map(id =>
           `<button class="pick" type="button" data-schedule-drillmode="${id}" data-schedule-slot="${i}" aria-pressed="${(slot.mode || 'combo') === id}" title="${esc(DRILL_MODES[id].name)}：效率 ×${DRILL_MODES[id].eff.toFixed(2)}，压力约 +${DRILL_MODES[id].stress}">${esc(DRILL_MODES[id].name)}</button>`).join('')}</div></div>`;
+        if (drillMode !== 'style' && drillMode !== 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
+          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
         if (drillMode === 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">覆盖范围</span><span class="schedule-hintbad">随机 2~4 科 + 2~3 种风格（结算时抽定，不需要选择）</span></div>`;
         if (drillMode !== 'single' && drillMode !== 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">风格</span><div class="picks">${styles.length
           ? styles.map(st => `<button class="pick" type="button" data-schedule-style="${st.id}" data-schedule-slot="${i}" aria-pressed="${slot.style === st.id}" title="${esc(st.name)}：对应风格题目得分最高 ±10%">${esc(st.short)}</button>`).join('')
@@ -1638,6 +1645,7 @@
           <span class="card-note">体力 ${state.stamina} / ${groupStaminaMax()}</span>
         </div>
         <div class="acts">${renderActs()}</div>
+        ${a.kind === 'drill' ? renderDrillModePanel() : ''}
         ${a.id === 'camp' ? renderCampPanel() : ''}
         ${a.kind === 'experiment' ? `
         <div class="field">
