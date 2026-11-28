@@ -13,6 +13,8 @@
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
     profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf,
     coachBonus, bankBonus,
+    campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
+    labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     groupSchedule, setGroupSchedule, staleMulOf, advanceToNextStop,
@@ -41,8 +43,13 @@
   /* ===== v8：风格短名 / 习题课风格 ===== */
   function styleDefOf(id) { return (STYLE_DEFS || []).find(x => x.id === id) || null; }
   function styleShortOf(id) { const d = styleDefOf(id); return d ? d.short : ''; }
-  /** 题目风格后缀「 · 对称」；旧数据没有 style 字段时不输出，避免 undefined */
+  /** 实验操作题：无风格标签（复赛/决赛固定 80 分） */
+  function isExperimentQ(q) {
+    return !!q && (q.special === 'experiment' || q.module === EXPERIMENT.module);
+  }
+  /** 题目风格后缀「 · 对称」；实验题写「 · 无风格」；旧数据没有 style 字段时不输出，避免 undefined */
   function qStyleTag(q) {
+    if (isExperimentQ(q)) return ' · 无风格';
     const short = q && q.style ? styleShortOf(q.style) : '';
     return short ? ` · ${short}` : '';
   }
@@ -51,11 +58,56 @@
     const list = unlockedStyles();
     return list.some(x => x.id === uiState.drillStyle) ? uiState.drillStyle : (list[0] ? list[0].id : 'est');
   }
-  /** 单题标签：模块 · 风格（有则显示） · 难度 + 得分；答题卡/赛事卡共用 */
+  /** 单题标签：模块 · 风格（有则显示，实验题写「无风格」） · 难度 + 得分；答题卡/赛事卡共用 */
   function qChipHtml(q, styleId) {
-    const style = styleId || (q && q.style) || '';
+    const exp = isExperimentQ(q);
+    const style = exp ? '' : (styleId || (q && q.style) || '');
     const short = style ? styleShortOf(style) : '';
-    return `<span class="qchip${q.tag === 'up' ? ' q-up' : q.tag === 'down' ? ' q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${short ? ` · ${short}` : ''}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`;
+    const tag = exp ? ' · 无风格' : (short ? ` · ${short}` : '');
+    return `<span class="qchip${q.tag === 'up' ? ' q-up' : q.tag === 'down' ? ' q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${tag}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`;
+  }
+
+  /* ===== v8 切片 C/D：考纲改革 / 外培 4 类 / 实验室 ===== */
+
+  /** 当前外培类型（旧档/异常值回退模块外培） */
+  function campTypeNow() {
+    return CAMP_TYPES[uiState.campType] ? uiState.campType : 'module';
+  }
+  /** 综合集训强制按全模块计价；其余看模块选择 */
+  function campAllModuleNow() {
+    return campTypeNow() === 'mixed' || uiState.mod === CAMP_ALL_MODULE;
+  }
+  /** 当前外培实际费用（按类型 × 人数 × 机构折扣） */
+  function campCostNow() {
+    return campMoney(campAllModuleNow(), campTypeNow());
+  }
+  /** 外培选定风格：未解锁时回退到第一个已解锁风格（与引擎一致） */
+  function campStyleNow() {
+    const list = unlockedStyles();
+    return list.some(x => x.id === uiState.campStyle) ? uiState.campStyle : (list[0] ? list[0].id : 'est');
+  }
+  /** 行动卡/预览里的实际花费：外培按类型计价，其余沿用引擎 */
+  function actMoneyNow(a) {
+    return a && a.id === 'camp' ? campCostNow() : actionMoney(a);
+  }
+  /** 当前可训练的模块（基础 5 + 已解锁改革模块） */
+  function trainableModules() {
+    const list = availableModules();
+    return list && list.length ? list : MODULES.slice();
+  }
+  /** 已解锁的进阶模块（实验操作 + 决赛专属模块），用于名单/详情 */
+  function advancedModules() {
+    const out = [];
+    if (experimentUnlocked()) out.push(EXPERIMENT.module);
+    trainableModules().forEach(m => { if (!MODULES.includes(m) && !out.includes(m)) out.push(m); });
+    return out;
+  }
+  function moduleLabel(mod) {
+    return esc(mod);
+  }
+  /** 实验室维护费（未建设为 0） */
+  function labMaintenance() {
+    return LAB_FACILITY.maintenance[labLevel()] || 0;
   }
 
   /** 差额提示：还差多少钱 / 关系点 */
@@ -648,6 +700,38 @@
     addCard('bank', FACILITIES.bank, FACILITIES.bank.name, state.facilities.bank || 0);
     addCard('room', FACILITIES.room, FACILITIES.room.name, state.facilities.room || 0);
     addCard('dorm', FACILITIES.dorm, FACILITIES.dorm.name, state.facilities.dorm || 0);
+
+    // 实验室：实验课解锁 + 实验知识/熟练上限（改革预告后可训练）
+    {
+      const lv = labLevel();
+      const def = labDef(lv);
+      const next = LAB_FACILITY.levels[lv + 1];
+      const repCost = next ? next.rep : 0;
+      const canBuy = !!next && state.money >= next.cost && state.reputation >= repCost;
+      const expOk = experimentUnlocked();
+      const steps = [1, 2, 3].map(i => {
+        const d = LAB_FACILITY.levels[i];
+        return `<span class="fac-step ${lv >= i ? 'on' : ''}">Lv.${i} 知识 ${d.knowledgeCap} · 熟练 ${d.profCap}</span>`;
+      }).join('');
+      cards.push(`
+        <div class="fac lab-fac">
+          <div class="fac-info">
+            <div class="fac-name">实验室 <span class="fac-lv">Lv.${lv} / 3</span></div>
+            <div class="fac-desc">解锁课表动作「实验课」；实验室路线可持续但实验知识/熟练上限低于外培。实验操作在第 1 次考纲改革后固定占复赛/决赛 80 分。</div>
+            <div class="fac-steps">${steps}</div>
+          </div>
+          <div class="fac-action">
+            ${next
+              ? `<button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost.toLocaleString('zh-CN')} · 关系点 ${repCost}</button>`
+              : '<span class="fac-max">已满级</span>'}
+            ${next && !canBuy ? `<div class="fac-maint bad">${shortfallText(next.cost, repCost)}</div>` : ''}
+            <div class="fac-now">当前：${lv > 0 ? `实验知识上限 ${def.knowledgeCap} · 熟练上限 ${def.profCap}` : '未建设，实验课不可用'}</div>
+            <div class="fac-maint">维护 ${lv > 0 ? '¥' + labMaintenance() + '/周' : '无'}${expOk ? '' : ' · 第 1 次考纲改革预告后可训练实验'}</div>
+            ${expOk ? (lv > 0 ? '<div class="fac-maint ok">实验课已开放</div>' : '<div class="fac-maint">建好后即可排实验课，或直接去外培练实验</div>')
+              : '<div class="fac-maint bad">第 1 次考纲改革预告后可训练实验</div>'}
+          </div>
+        </div>`);
+    }
     return `
       <div class="card">
         <div class="card-head">
@@ -789,6 +873,7 @@
     return `
       <div class="stats">${renderStats()}</div>
       <div class="subtabs">${tabs}</div>
+      <div class="msg ${uiMsg.tone}" aria-live="polite">${uiMsg.text}</div>
       ${body}`;
   }
 
@@ -827,14 +912,24 @@
       const sel = s.id === uiState.sid;
       const acts = s.weekActs || 0;
       // 当前选中模块（习题课/复习等）的熟练与记忆：名单上给一小段，五科明细收进 title
-      const curMod = MODULES.includes(uiState.mod) ? uiState.mod : MODULES[0];
+      const curMod = trainableModules().includes(uiState.mod) ? uiState.mod : MODULES[0];
       const curProf = Math.round(profOf(s, curMod));
       const curLv = memLevelOf((s.drillCount && s.drillCount[curMod]) || 0);
       const fiveTitle = MODULES.map(m => `${m} 熟练 ${Math.round(profOf(s, m))}/100 · 记忆 Lv${memLevelOf((s.drillCount && s.drillCount[m]) || 0)}`).join('；');
+      // 改革后解锁的进阶内容（实验操作 / 决赛模块）：不占名单网格，收进姓名下的细节行与 title
+      const advMods = advancedModules();
+      const advMeta = advMods.map(m => {
+        const tier = TIERS[tierIndex(clampXP((s.xp && s.xp[m]) || 0))];
+        return `${m} ${tier} · 熟练 ${Math.round(profOf(s, m))}/100`;
+      }).join(' · ');
+      const allTitle = fiveTitle + (advMeta ? '；' + advMeta : '');
+      const advHtml = advMods.length
+        ? `<small class="stu-extra" title="进阶内容（只能外培或实验课训练）：${esc(advMeta)}">${esc(advMeta)}</small>`
+        : '';
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
-          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。五科：${esc(fiveTitle)}">熟练 ${curProf} · 记忆 Lv${curLv}</small></span>
+          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
           ${renderTalents(s)}${renderRetireRisk(s)}
@@ -899,6 +994,11 @@
               : a.kind === 'expel'
                 ? '<span class="cost stress-up">全队 +10</span>'
                 : `<span class="cost stress-up">压力 +${a.stress}</span>`;
+        const need = actMoneyNow(a);
+        const extraChip = id === 'experiment'
+          ? (!experimentUnlocked() ? '<span class="cost stress-down">需改革预告</span>'
+            : labLevel() < 1 ? '<span class="cost stress-down">需实验室</span>' : '')
+          : '';
         return `
           <button class="act" type="button" data-act="${id}" aria-pressed="${on}">
             <span>
@@ -907,7 +1007,8 @@
             </span>
             <span class="act-cost">
               <span class="cost">体力 ${a.stamina}</span>
-              ${actionMoney(a) > 0 ? `<span class="cost money">¥${actionMoney(a)}</span>` : ''}
+              ${need > 0 ? `<span class="cost money">¥${need}</span>` : ''}
+              ${extraChip}
               ${stressChip}
             </span>
           </button>
@@ -994,8 +1095,24 @@
         lines.push('<span class="warn">队里有学生压力 >=70，临场发挥会打折扣</span>');
       }
     } else if (a.kind === 'study') {
-      const scopeLabel = mod === CAMP_ALL_MODULE ? '全模块' : esc(mod);
+      const campKind = a.id === 'camp' ? campTypeNow() : null;
+      const campStyle = campKind === 'style' ? campStyleNow() : null;
+      const scopeLabel = (campKind === 'mixed' || mod === CAMP_ALL_MODULE) ? '全模块' : esc(mod);
       lines.push(`目标：<b>${all ? `全体 ${healthyN} 人` : esc(stu.name)}</b> · ${scopeLabel}`);
+
+      if (a.id === 'camp') {
+        const cdef = CAMP_TYPES[campKind] || CAMP_TYPES.module;
+        lines.push(`外培类型：<b>${esc(cdef.name)}</b> · ¥${cdef.moneyPerHead}/人 × ${Math.max(1, groupMembers().length)} 人 = <b>¥${campCostNow()}</b>`);
+        if (campKind === 'exp') {
+          if (!experimentUnlocked()) lines.push('<span class="warn">实验外培：第 1 次考纲改革预告后解锁</span>');
+          else if (labLevel() < 1) lines.push('实验操作可练到 S 级；也可在行政楼建实验室走可持续但低上限的路线');
+        } else if (campKind === 'style') {
+          const sd = styleDefOf(campStyle) || { name: campStyle, short: campStyle };
+          lines.push(`训练风格：<b>${esc(sd.name)}</b>（只涨风格熟练、所选模块熟练 +1，不涨知识）`);
+        } else if (campKind === 'mixed') {
+          lines.push('综合集训：覆盖五科，单科收益按全模块分摊（¥220/人）');
+        }
+      }
 
       if (a.campDiff) {
         lines.push(`标称 <b>${uiState.campDiff}</b> 级训练，实际难度会在上下浮动一档`);
@@ -1003,7 +1120,23 @@
         else if (currentContractor()) lines.push(`机构加成：<b>×${contractorCampMul(uiState.campDiff).toFixed(2)}</b>（${currentContractor().name}）`);
       }
 
-      if (all) {
+      if (a.id === 'camp' && campKind === 'style') {
+        lines.push(`预计风格熟练：每人约 <b>+4 ~ +12</b>（难度与水平越匹配越多；接近 100 时收益变小）`);
+        lines.push('风格熟练只影响对应风格的题（最多 ±10%），不涨知识');
+        if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
+      } else if (a.id === 'camp' && campKind === 'exp') {
+        if (experimentUnlocked()) {
+          const takers = state.students.filter(t => !t.sick);
+          if (takers.length) {
+            const tiers = takers.map(t => tierIndex(clampXP(t.xp[EXPERIMENT.module] || 0)));
+            const lo = CAMP_EXP_GAIN[Math.min(...tiers)];
+            const hi = CAMP_EXP_GAIN[Math.max(...tiers)];
+            lines.push(`预计：每人实验知识 <b>+${lo} ~ +${hi}</b> · 熟练 <b>+4 ~ +8</b>（按当前实验知识档位；难度匹配后浮动）`);
+          }
+          lines.push('实验知识可练到 S（常规实验室上限更低）；实验题固定 80 分、不吃风格修正');
+        }
+        if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
+      } else if (all) {
         const per = state.students.filter(t => !t.sick).map(t => estimateStudyGain(a, t, mod));
         if (a.levelGain) {
           const tag = mod === CAMP_ALL_MODULE ? '五科合计' : '';
@@ -1037,6 +1170,27 @@
       }
 
       lines.push(`压力：${all ? '每人 ' : ''}+${a.stress - a.stressSpread} ~ +${a.stress + a.stressSpread}（勤奋越高，压力涨得越少）`);
+    } else if (a.kind === 'experiment') {
+      const lv = labLevel();
+      lines.push(`目标：<b>全体 ${healthyN} 人</b> · 实验操作（无风格）`);
+      if (!experimentUnlocked()) {
+        lines.push('<span class="warn">第 1 次考纲改革预告后才会出现实验课（目前只能用其他科目训练）</span>');
+      } else if (lv < 1) {
+        lines.push('<span class="warn">还没有实验室：先到行政楼建实验室，或去外培做实验</span>');
+      } else {
+        const def = labDef(lv);
+        lines.push(`实验室 Lv.${lv}：实验知识上限 <b>${def.knowledgeCap}</b> · 熟练上限 <b>${def.profCap}</b> · 维护 ¥${labMaintenance()}/周`);
+        if (lv < 3) {
+          const next = LAB_FACILITY.levels[lv + 1];
+          lines.push(`升级到 Lv.${lv + 1}：知识上限 ${next.knowledgeCap} · 熟练上限 ${next.profCap}（¥${next.cost.toLocaleString('zh-CN')} + ${next.rep} 关系点）`);
+        }
+        const xp = Math.max(1, Math.round(60 * def.gain));
+        const prof = Math.max(1, Math.round(6 * def.gain));
+        lines.push(`预计：每人 实验知识 <b>+${xp}</b> 左右 · 熟练 <b>+${prof}</b> 左右（已到上限则不再涨）`);
+        lines.push('实验题固定 80 分、无风格修正；常规知识课/习题课练不了实验操作');
+      }
+      lines.push(`压力：每人约 +${a.stress - a.stressSpread} ~ +${a.stress + a.stressSpread}（勤奋越高涨得越少）`);
+      if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
     } else if (a.kind === 'drill') {
       const modeId = DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo';
       const mode = DRILL_MODES[modeId];
@@ -1095,12 +1249,13 @@
       lines.push(`其余 ${healthyN - 1} 人顺带自习「${label}」：${amount}（不额外消耗体力）`);
     }
 
-    const needMoney = actionMoney(a);
+    const needMoney = actMoneyNow(a);
+    const costLine = a.id === 'camp' ? `体力 ${a.stamina} · ¥${needMoney} · 压力 +${a.stress}` : costText(a);
     const enoughStamina = state.stamina >= a.stamina;
     const enoughMoney = state.money >= needMoney;
     lines.push(enoughStamina
-      ? `消耗：${costText(a)} ｜ 剩余体力 <b>${state.stamina}</b> → <b>${state.stamina - a.stamina}</b>`
-      : `消耗：${costText(a)} ｜ 体力只有 <b>${state.stamina}</b> 点，需要 ${a.stamina} 点`);
+      ? `消耗：${costLine} ｜ 剩余体力 <b>${state.stamina}</b> → <b>${state.stamina - a.stamina}</b>`
+      : `消耗：${costLine} ｜ 体力只有 <b>${state.stamina}</b> 点，需要 ${a.stamina} 点`);
     if (!enoughMoney) lines.push(`<span class="warn">经费不够：还差 ¥${needMoney - state.money}</span>`);
 
     return `<div class="preview">${lines.join('<br>')}</div>`;
@@ -1140,8 +1295,8 @@
 
   /* ===== v8 切片 B：组级课表 / 调课弹窗 / 自动推进小结 ===== */
 
-  const SCHEDULE_UI_ACTS = ['class', 'self', 'drill', 'sport', 'walk', 'meal', 'camp'];
-  const SCHEDULE_UI_LABEL = { class: '知识课', self: '复习', drill: '习题课', sport: '体育', walk: '散步', meal: '聚餐', camp: '外培' };
+  const SCHEDULE_UI_ACTS = ['class', 'self', 'drill', 'camp', 'experiment', 'sport', 'walk', 'meal'];
+  const SCHEDULE_UI_LABEL = { class: '知识课', self: '复习', drill: '习题课', sport: '体育', walk: '散步', meal: '聚餐', camp: '外培', experiment: '实验课' };
 
   /** 课表动作中文名（schedule 里的 act 与 ACTS 键名一致） */
   function scheduleActLabel(id) {
@@ -1176,6 +1331,11 @@
     }
     if (slot.act === 'class' || slot.act === 'self') return slot.mod || MODULES[0];
     if (slot.act === 'camp') return `${slot.mod || MODULES[0]} · 按人数收费`;
+    if (slot.act === 'experiment') {
+      const lv = labLevel();
+      const def = labDef(lv);
+      return lv > 0 ? `实验室 Lv.${lv} · 知识上限 ${def.knowledgeCap}` : '还没有实验室';
+    }
     if (a && typeof a.stress === 'number') return `压力 ${a.stress}`;
     return '';
   }
@@ -1191,8 +1351,9 @@
   /** 切换动作后补齐该动作需要的字段（与引擎 normalizeSchedule 对齐） */
   function scheduleNormalizeSlot(prev, act) {
     const slot = { act };
+    const mods = trainableModules();
     if (['class', 'self', 'drill', 'camp'].includes(act)) {
-      slot.mod = (prev && MODULES.includes(prev.mod)) ? prev.mod : MODULES[0];
+      slot.mod = (prev && mods.includes(prev.mod)) ? prev.mod : mods[0];
     }
     if (act === 'drill') {
       slot.mode = (prev && DRILL_MODES[prev.mode]) ? prev.mode : 'combo';
@@ -1261,7 +1422,7 @@
     const weekCost = list.reduce((n, s) => n + scheduleSlotCost(s), 0);
     const onlySport = list.length > 0 && list.every(s => s && s.act === 'sport');
     const rows = list.map((slot, i) => {
-      const locked = slot && slot.act === 'camp' && !state.campUnlocked;
+      const locked = !!(slot && ((slot.act === 'camp' && !state.campUnlocked) || (slot.act === 'experiment' && labLevel() < 1)));
       const detail = scheduleDetail(slot);
       return `
         <div class="schedule-slot">
@@ -1298,23 +1459,30 @@
     const cap = groupStaminaMax(g);
     const totalCost = draft.reduce((n, s) => n + scheduleSlotCost(s), 0);
     const styles = unlockedStyles();
+    const schedMods = trainableModules();
     const rows = draft.map((slot, i) => {
       const act = slot && slot.act;
-      const actChips = SCHEDULE_UI_ACTS.map(id =>
-        `<button class="pick" type="button" data-schedule-act="${id}" data-schedule-slot="${i}" aria-pressed="${act === id}">${scheduleActLabel(id)}</button>`).join('');
+      const expReady = experimentUnlocked() && labLevel() >= 1;
+      const actChips = SCHEDULE_UI_ACTS.filter(id => id !== 'experiment' || expReady || act === 'experiment').map(id =>
+        `<button class="pick" type="button" data-schedule-act="${id}" data-schedule-slot="${i}" aria-pressed="${act === id}"${id === 'experiment' && !expReady ? ' disabled title="需要实验室 + 第 1 次考纲改革预告"' : ''}>${scheduleActLabel(id)}</button>`).join('');
       let extra = '';
       if (['class', 'self', 'camp'].includes(act)) {
-        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${MODULES.map(m =>
-          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || MODULES[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
+        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
+          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
       }
       if (act === 'drill') {
-        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${MODULES.map(m =>
-          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || MODULES[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
+        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
+          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
         extra += `<div class="schedule-field"><span class="schedule-field-label">模式</span><div class="picks">${Object.keys(DRILL_MODES).map(id =>
           `<button class="pick" type="button" data-schedule-drillmode="${id}" data-schedule-slot="${i}" aria-pressed="${(slot.mode || 'combo') === id}" title="${esc(DRILL_MODES[id].name)}：效率 ×${DRILL_MODES[id].eff.toFixed(2)}，压力约 +${DRILL_MODES[id].stress}">${esc(DRILL_MODES[id].name)}</button>`).join('')}</div></div>`;
         extra += `<div class="schedule-field"><span class="schedule-field-label">风格</span><div class="picks">${styles.length
           ? styles.map(st => `<button class="pick" type="button" data-schedule-style="${st.id}" data-schedule-slot="${i}" aria-pressed="${slot.style === st.id}" title="${esc(st.name)}：对应风格题目得分最高 ±10%">${esc(st.short)}</button>`).join('')
           : '<span class="warn">没有已解锁风格</span>'}</div></div>`;
+      }
+      if (act === 'experiment') {
+        const lv = labLevel();
+        const def = labDef(lv);
+        extra += `<div class="schedule-field"><span class="schedule-field-label">实验</span><span class="schedule-hintbad">${lv > 0 ? `实验室 Lv.${lv} · 知识上限 ${def.knowledgeCap} / 熟练上限 ${def.profCap}` : '还没有实验室，无法排实验课'}</span></div>`;
       }
       return `
         <div class="schedule-edit-slot">
@@ -1331,6 +1499,12 @@
     if (draft.some(s => s && s.act === 'camp')) {
       if (!state.campUnlocked) warns.push('外培未解锁：这个槽位自动执行时会失败跳过，先到行政楼解锁外培资质。');
       warns.push('外培按人数扣费，排课前先确认经费够。');
+    }
+    if (draft.some(s => s && s.act === 'experiment') && labLevel() < 1) {
+      warns.push('还没有实验室：实验课槽位会执行失败，先在行政楼建实验室。');
+    }
+    if (draft.some(s => s && s.act === 'experiment') && !experimentUnlocked()) {
+      warns.push('实验课要等第 1 次考纲改革预告后才开放。');
     }
     return `
       <div class="schedule-overlay">
@@ -1380,12 +1554,59 @@
       </div>`;
   }
 
+  /** 外培 4 类 chips：模块 / 风格 / 实验 / 综合集训（实验需改革预告） */
+  function renderCampPanel() {
+    const cur = campTypeNow();
+    const heads = Math.max(1, groupMembers().length);
+    const expOk = experimentUnlocked();
+    const chips = Object.keys(CAMP_TYPES).map(id => {
+      const t = CAMP_TYPES[id];
+      const locked = id === 'exp' && !expOk;
+      const price = Math.round((t.moneyPerHead || CAMP_PER_STUDENT) * heads);
+      const tip = `${t.name}：¥${price}（本组 ${heads} 人）${id === 'exp' ? ' · 实验知识可练到 S' : id === 'mixed' ? ' · 覆盖五科' : ''}${locked ? ' · 第 1 次考纲改革预告后解锁' : ''}`;
+      return `<button class="pick" type="button" data-camp-type="${id}" aria-pressed="${cur === id}"${locked ? ' disabled' : ''} title="${esc(tip)}">${esc(t.name)}</button>`;
+    }).join('');
+    const hint = !expOk
+      ? '<div class="camp-hint bad">实验外培：第 1 次考纲改革预告后解锁</div>'
+      : cur === 'mixed'
+        ? '<div class="camp-hint">综合集训自动按「全模块」计价与训练</div>'
+        : cur === 'exp'
+          ? '<div class="camp-hint">实验外培：实验知识可练到 S，实验题固定 80 分</div>'
+          : '';
+    return `
+      <div class="field camp-panel">
+        <div class="field-label"><span>外培类型</span><span>本组 ${heads} 人 · 合计 <b>¥${campCostNow()}</b></span></div>
+        <div class="picks camp-type-picks">${chips}</div>
+        ${hint}
+      </div>`;
+  }
+
+  /** 风格外培：选择要练的风格（只涨该风格熟练） */
+  function renderCampStylePanel() {
+    if (campTypeNow() !== 'style') return '';
+    const styles = unlockedStyles();
+    const cur = campStyleNow();
+    return `
+      <div class="field">
+        <div class="field-label"><span>训练风格</span><span>已解锁 ${styles.length} / ${STYLE_DEFS.length} · 只涨风格熟练</span></div>
+        <div class="picks drill-picks">
+          ${styles.length
+            ? styles.map(st => `<button class="pick" type="button" data-camp-style="${st.id}" aria-pressed="${cur === st.id}" title="${esc(st.name)}：对应风格题目最多 ±10%">${esc(st.short)}</button>`).join('')
+            : '<span class="warn">没有已解锁风格</span>'}
+        </div>
+      </div>`;
+  }
+
   function renderActionCard() {
     const a = ACTS[uiState.act];
-    const needsModule = a.kind === 'study' || a.exam === 'module' || a.kind === 'drill';
+    const campKind = a.id === 'camp' ? campTypeNow() : null;
+    const showModulePick = (a.kind === 'study' && !(a.id === 'camp' && (campKind === 'exp' || campKind === 'mixed'))) || a.exam === 'module' || a.kind === 'drill';
     const sel = findStudent(uiState.sid);
-    const ok = state.stamina >= a.stamina && state.money >= actionMoney(a) &&
+    const needMoney = actMoneyNow(a);
+    const ok = state.stamina >= a.stamina && state.money >= needMoney &&
       (a.id !== 'camp' || state.campUnlocked) &&
+      (a.id !== 'camp' || campKind !== 'exp' || experimentUnlocked()) &&
+      (a.kind !== 'experiment' || (experimentUnlocked() && labLevel() >= 1)) &&
       (a.target === 'all' ? healthyStudents().length > 0 : !!sel && !sel.sick);
 
     return `
@@ -1395,17 +1616,22 @@
           <span class="card-note">体力 ${state.stamina} / ${groupStaminaMax()}</span>
         </div>
         <div class="acts">${renderActs()}</div>
-        ${needsModule ? `
+        ${a.id === 'camp' ? renderCampPanel() : ''}
+        ${a.kind === 'experiment' ? `
         <div class="field">
-          <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : '知识模块'}</span><span>${a.target === 'all' ? '作用于全体学生' : '作用于所选学生'}</span></div>
+          <div class="field-label"><span>实验操作</span><span>无风格 · 只能外培或实验室训练</span></div>
+        </div>` : showModulePick ? `
+        <div class="field">
+          <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : (a.id === 'camp' ? '外培模块' : '知识模块')}</span><span>${a.target === 'all' ? '作用于全体学生' : '作用于所选学生'}</span></div>
           <div class="picks">
-            ${MODULES.map(m => `<button class="pick" type="button" data-mod="${m}" aria-pressed="${uiState.mod === m}">${m}</button>`).join('')}
+            ${trainableModules().map(m => `<button class="pick" type="button" data-mod="${esc(m)}" aria-pressed="${uiState.mod === m}">${esc(m)}</button>`).join('')}
             ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${uiState.mod === CAMP_ALL_MODULE}">${CAMP_ALL_MODULE}</button>` : ''}
           </div>
         </div>` : `
         <div class="field">
-          <div class="field-label"><span>知识模块</span><span>${a.kind === 'exam' ? '综合考试不需要选模块' : '放松不需要选模块'}</span></div>
+          <div class="field-label"><span>知识模块</span><span>${a.kind === 'exam' ? '综合考试不需要选模块' : a.id === 'camp' ? (campKind === 'mixed' ? '综合集训覆盖五科' : '实验外培固定训练实验操作') : '放松不需要选模块'}</span></div>
         </div>`}
+        ${a.id === 'camp' ? renderCampStylePanel() : ''}
         ${a.kind === 'drill' ? renderDrillPanel() : ''}
         ${a.id === 'camp' ? `
         <div class="field">
@@ -2085,6 +2311,83 @@
       </div>`;
   }
 
+  /* ============================== v8 切片 D：考纲改革状态条 ============================== */
+
+  /** 改革训练门槛文案（0 无门槛 / 1 需外校教练 / 2 需 Lv2 教练） */
+  function reformGateText(gen) {
+    const gate = (REFORM.coachGate && REFORM.coachGate[gen]) || 0;
+    if (!gate) return '无额外门槛';
+    return gate === 1 ? '需聘请至少 1 名外校教练' : '需外校教练 Lv.2';
+  }
+
+  /** 主界面顶部常驻的改革状态条：已生效代 / 倒计时 / 新增内容 / 门槛 / 权重 */
+  function renderReformBanner() {
+    const ri = reformInfo();
+    const gen = ri.gen || 1;
+    const announced = ri.announced || 1;
+    const nextGen = gen + 1;
+    const hasNext = nextGen <= 4;
+    const preview = hasNext && announced >= nextGen;
+    const effWeek = hasNext ? effectiveWeekOfGen(nextGen) : 0;
+    const announceWeek = hasNext ? effWeek - REFORM.announceLead : 0;
+    const yearOf = w => Math.floor((Math.max(1, w) - 1) / 24) + 1;
+    const left = w => Math.max(0, w - state.week);
+
+    let status = '<span class="reform-tag on">已生效</span>';
+    let countdown = '';
+    if (preview) {
+      status = '<span class="reform-tag preview">预告期 · 现在可以提前训练</span>';
+      countdown = `第 ${nextGen} 代还有 <b>${left(effWeek)}</b> 回合生效（第 ${yearOf(effWeek)} 学年）`;
+    } else if (hasNext) {
+      countdown = `第 ${nextGen} 代预告还有 <b>${left(announceWeek)}</b> 回合 · 生效还有 <b>${left(effWeek)}</b> 回合（第 ${yearOf(effWeek)} 学年）`;
+    } else {
+      countdown = '4 代考纲已全部生效';
+    }
+
+    const curStyles = gen > 1 ? STYLE_DEFS.filter(x => (x.gen || 1) === gen).map(x => x.name) : [];
+    const curMods = EXTRA_MODULES.filter(x => x.gen === gen).map(x => x.id);
+    const curParts = [];
+    if (gen >= 2) curParts.push(`实验操作固定 <b>${EXPERIMENT.points}</b> 分（复赛/决赛，无风格）`);
+    if (curStyles.length) curParts.push('新增风格 ' + curStyles.map(n => `「${n}」`).join(''));
+    if (curMods.length) curParts.push('决赛专属模块 ' + curMods.join('、'));
+    const curLine = gen <= 1 ? '第 1 代：基础 5 科 + 4 个初始风格' : curParts.join(' · ');
+
+    let nextLine = '';
+    if (hasNext) {
+      const nx = [];
+      if (nextGen === EXPERIMENT.gen) nx.push(`新增 <b>实验操作</b>（固定 ${EXPERIMENT.points} 分，需外培或实验室）`);
+      const ns = STYLE_DEFS.filter(x => (x.gen || 1) === nextGen).map(x => x.name);
+      if (ns.length) nx.push('新增风格 ' + ns.map(n => `「${n}」`).join(''));
+      const nm = EXTRA_MODULES.filter(x => x.gen === nextGen).map(x => x.id);
+      if (nm.length) nx.push('新增决赛模块 ' + nm.join('、'));
+      nextLine = `第 ${nextGen} 代：${nx.join(' · ')}`;
+    }
+
+    const gainGen = preview || gen < 4 ? Math.max(2, nextGen) : gen;
+    const gainText = (REFORM.gainMul && REFORM.gainMul[gainGen]) || 1;
+    const expNote = experimentUnlocked()
+      ? (labLevel() > 0 ? '实验课/实验外培已开放' : '实验外培已开放（实验室未建，只能外培练实验）')
+      : '实验外培/实验课等第 1 次改革预告（第 4 学年）后开放';
+    const ageMul = gen >= 2 ? contentAgeMul(gen) : 1;
+    const ageNote = gen >= 2
+      ? (ageMul < 1 ? `当前第 ${gen} 代内容生效未满 2 学年：考察权重 ×${ageMul}` : `第 ${gen} 代内容权重已恢复 ×1`)
+      : '';
+
+    return `
+      <div class="card reform-banner${preview ? ' is-preview' : ''}">
+        <div class="card-head">
+          <span class="card-title">📜 考纲改革 · 第 ${gen} 代</span>
+          <span class="card-note">${countdown}</span>
+        </div>
+        <div class="reform-body">
+          <div class="reform-line">${status}${curLine}</div>
+          ${nextLine ? `<div class="reform-line next">${nextLine}</div>` : ''}
+          <div class="reform-line">训练门槛：${esc(reformGateText(preview ? nextGen : gen))} · 新内容成长更慢（新代知识/熟练收益 ×${gainText}，越早加入越快） · 生效后前 2 学年考察权重 ×${REFORM.contentExamMul}${ageNote ? ' · ' + esc(ageNote) : ''}</div>
+          <div class="reform-note">${esc(expNote)}。新增模块只在<b>全国决赛</b>出现；预告期即可提前训练，但新内容成长更慢。</div>
+        </div>
+      </div>`;
+  }
+
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -2095,6 +2398,7 @@
       ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
       ${renderCampus()}
       ${uiState.tab === 'admin' ? renderAdmin() : uiState.tab === 'academic' ? renderAcademic() : `
+      ${renderReformBanner()}
       ${renderGroupBar()}
       <div class="stats">${renderStats()}</div>
       <div class="grid">
@@ -2217,7 +2521,7 @@
     if (mask && mask.contains('schedule-overlay')) { closeSchedule(); return; }
     if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -2324,6 +2628,26 @@
         return;
       }
       if (el.dataset.campUnlock) { unlockCamp(); return; }
+      if (el.dataset.campType) {
+        uiState.campType = CAMP_TYPES[el.dataset.campType] ? el.dataset.campType : 'module';
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.campStyle) {
+        uiState.campStyle = el.dataset.campStyle;
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.labUpgrade) {
+        const r = upgradeLab();
+        setMsg(r.ok ? '实验室已升级。' : r.msg, r.ok ? 'ok' : 'bad');
+        render();
+        return;
+      }
       if (el.dataset.contract) { signContractor(el.dataset.contract); return; }
       if (el.dataset.contractTerminate) {
         const ct = currentContractor();
@@ -2435,8 +2759,17 @@
         return;
       }
       if (el.dataset.exec) {
-        const opts = uiState.act === 'drill' ? { mode: uiState.drillMode, style: uiState.drillStyle } : undefined;
-        applyAction(uiState.act, uiState.mod, uiState.sid, opts);
+        let execMod = uiState.mod;
+        let opts;
+        if (uiState.act === 'drill') {
+          opts = { mode: uiState.drillMode, style: uiState.drillStyle };
+        } else if (uiState.act === 'camp') {
+          const campKind = campTypeNow();
+          opts = { campType: campKind, style: campStyleNow() };
+          if (campKind === 'mixed') execMod = CAMP_ALL_MODULE;
+          else if (campKind === 'exp') execMod = EXPERIMENT.module;
+        }
+        applyAction(uiState.act, execMod, uiState.sid, opts);
         return;
       }
 

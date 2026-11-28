@@ -188,9 +188,10 @@ const rate = (s, tier = 'B', style = 'sym') => API.questionRate(s, { module: '�
 {
   const st = reset();
   check(API.unlockedStyles().length === 4, '初始风格数不是 4：' + API.unlockedStyles().length);
-  st.reform.generation = 2;
+  st.week = API.effectiveWeekOfGen(2);
   check(API.unlockedStyles().length === 5, '第 2 代没有解锁微元积分');
-  st.reform.generation = 4;
+  st.coachList = [{ id: 'co1', name: '测试教练', level: 2, groupId: null, training: null, degraded: false }];
+  st.week = API.effectiveWeekOfGen(4);
   check(API.unlockedStyles().length === 7, '第 4 代没有解锁全部风格');
 }
 

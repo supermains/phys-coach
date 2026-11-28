@@ -31,6 +31,9 @@
     advanceToNextStop: (n) => advanceToNextStop(n),
     lastAutoAdvance: () => state.lastAutoAdvance || null,
     getAttention: () => ({ attention: state.attention, cap: state.attentionCap }),
+    upgradeLab: () => upgradeLab(),
+    reformInfo: () => reformInfo(),
+    labLevel: () => labLevel(),
     reset: opts => resetGame(opts),
     recruit: () => U.recruitCoach(),
     hireCoach: () => U.hireCoach(),
@@ -90,6 +93,7 @@
       MODULES, TIERS, TIER_XP, ACTS, MAX_STAMINA, WEEKLY_COST_PER_STUDENT, TALENTS, SEASON_WEEKS,
       BASE_INCOME, INCOME_PER_POINT, STRESS_MAX, STRESS_HIGH, FACILITIES, MAINTENANCE, COACH_HIRE_COST, COACH_SALARY, SOURCE_TIERS, sourceTier, startXPForTier, COACH_TRAIN, COACH_FIRE, coachSalary, coachBonus, coachLevelFor, bankBonus, REP_MOCK_STEP, REP_AWARD, REP_GRADE_MULT, REP_FACILITY, REP_LV3_UPKEEP, REP_UPKEEP_EVERY, REP_TO_MONEY, MONEY_TO_REP, OFFSET_MAX_RATIO, METHOD, MAX_PLAN_ACTIONS, GENIUS_MINOR_CHANCE, GENIUS_MAJOR_CHANCE, learnMul, selectionQuantile, MOCK_LINES, MOCK_BONUS, MOCK_BONUS_EXCELLENT, MOCK_INTERVAL, MOCK_GRACE, roomCut, facilityMaintenance, fameTitle, FAME_AWARD, FAME_TITLES, FAME_DIMINISH, mockDiffByCount,
       ATTENTION, STALE, AUTO_ADVANCE, SCHEDULE_ACTS, SCHEDULE_DEFAULT,
+      CAMP_TYPES, CAMP_EXP_GAIN, CAMP_EXP_PROF, EXTRA_MODULES, EXPERIMENT, REFORM, LAB_FACILITY, MODULE_WEIGHTS,
       STYLE_DEFS, STYLE_AFFINITY, STYLE_WEIGHTS, DRILL_MODES, BASE_PROF_GAIN, BASE_STYLE_GAIN, TIER_RATE, STYLE_SWING, MEMORY_DECAY, MEMORY_LEVEL_AT, KNOWLEDGE_DECAY, PROF_INIT_BASE, PROF_INIT_PER_TIER, STYLE_INIT, AFFINITY_EXAM_MIN, EXAM_K_WEIGHT, EXAM_P_WEIGHT, GLOBAL_LEARN_MUL,
       CONTEST_FIELDS, FIELD_BELL_SCALE, NEWBIE_SUBSIDY, newbieSubsidy, weeklyIncome, totalPoints, ELITE_GROUP_CAP, groupStaminaMax, TRAIN_PROGRAM, CONTRACTORS, CAMP_UNLOCK_REP, CONTRACT_GRACE_WEEKS, CONTRACT_SWITCH_CD, currentContractor, contractorCampMul, contractorDailyMul, contractorCoachGrowth, contractorCampCostMul, CONTRACTOR_ID_MAP, COACH_LEVEL_XP, COACH_SKILL_MAX, COACH_SKILLS, COACH_RESPEC, SCHOOL_CLASSES, campMoney, estimateStudyGain, unlockCamp, signContractor
     }

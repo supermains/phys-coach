@@ -506,6 +506,11 @@ const ACTS = {
     stress: 14, stressSpread: 4,
     desc: '选择模式与模块/风格：组合练习涨熟练+风格（受亲和影响），单科/单风格/综合卷各有取舍'
   },
+  experiment: {
+    id: 'experiment', kind: 'experiment', name: '实验课', stamina: 1, money: 0, target: 'all',
+    stress: 14, stressSpread: 4,
+    desc: '在实验室做实验：涨实验操作的知识与熟练，知识上限受实验室等级限制'
+  },
   moduleExam: {
     id: 'moduleExam', kind: 'exam', name: '模块考试', stamina: 2, target: 'all',
     moneyByDiff: { prelim: 100, semi: 140, final: 180 },
@@ -552,7 +557,7 @@ const ACTS = {
 };
 
 const ACT_GROUPS = [
-  { title: '学习安排', ids: ['self', 'class', 'drill', 'camp'] },
+  { title: '学习安排', ids: ['self', 'class', 'drill', 'camp', 'experiment'] },
   { title: '考核安排', ids: ['moduleExam', 'fullExam'] },
   { title: '安抚学生', ids: ['talk', 'visit'], onlyWhenRetire: true },
   { title: '学生管理', ids: ['expel', 'heartTalk'] },
@@ -592,9 +597,17 @@ const STYLE_AFFINITY = {
 
 // 各阶段风格出现权重（初始 4 风格；改革新增风格由解锁后加入并重新归一化）
 const STYLE_WEIGHTS = {
-  prelim: { est: 0.30, sym: 0.27, crit: 0.22, math: 0.21 },
-  semi:   { est: 0.25, sym: 0.25, crit: 0.24, math: 0.26 },
-  final:  { est: 0.20, sym: 0.24, crit: 0.26, math: 0.30 }
+  prelim: { est: 0.28, sym: 0.26, crit: 0.18, math: 0.20, calc: 0.04, approx: 0.02, var: 0.02 },
+  semi:   { est: 0.22, sym: 0.24, crit: 0.18, math: 0.22, calc: 0.06, approx: 0.04, var: 0.04 },
+  final:  { est: 0.15, sym: 0.20, crit: 0.16, math: 0.20, calc: 0.10, approx: 0.10, var: 0.09 }
+};
+
+// 模块阶段权重；nation 才含改革新增模块（权重表；未解锁模块会被过滤后归一化）
+const MODULE_WEIGHTS = {
+  prelim: { '力学': 0.25, '电磁学': 0.25, '热学': 0.18, '光学': 0.17, '近代物理': 0.15 },
+  semi:   { '力学': 0.25, '电磁学': 0.25, '热学': 0.18, '光学': 0.17, '近代物理': 0.15 },
+  nation: { '力学': 0.14, '电磁学': 0.14, '热学': 0.10, '光学': 0.10, '近代物理': 0.12,
+            '理论力学': 0.12, '统计力学': 0.11, '电动力学': 0.09, '量子力学': 0.08 }
 };
 
 const AFFINITY_EXAM_MIN = 0.95;   // 复赛/决赛只出「亲和不会太低」的组合
@@ -638,10 +651,58 @@ const STALE = { graceWeeks: 2, perWeek: 0.05, minMul: 0.75, stressPerWeek: 2 };
 const AUTO_ADVANCE = { maxWeeks: 8, stageWeeks: 4 };
 
 // 课表允许的动作（每槽位 1 体力；camp 占 2 体力）
-const SCHEDULE_ACTS = ['class', 'self', 'drill', 'sport', 'walk', 'meal', 'camp'];
+const SCHEDULE_ACTS = ['class', 'self', 'drill', 'sport', 'walk', 'meal', 'camp', 'experiment'];
 
 const SCHEDULE_DEFAULT = [
   { act: 'class', mod: '力学' },
   { act: 'self', mod: '力学' },
   { act: 'sport' }
 ];
+
+
+/* ============================== v8 切片 C/D：外培类型 / 实验室 / 实验操作 / 考纲改革 ============================== */
+
+// 外培 4 类
+const CAMP_TYPES = {
+  module: { id: 'module', name: '模块外培', moneyPerHead: 220, stress: 40, icon: '模块' },
+  style:  { id: 'style',  name: '风格外培', moneyPerHead: 220, stress: 40, icon: '风格' },
+  exp:    { id: 'exp',    name: '实验外培', moneyPerHead: 260, stress: 40, icon: '实验', trainGen: 2 },
+  mixed:  { id: 'mixed',  name: '综合集训', moneyPerHead: 220, stress: 36, icon: '综合' }
+};
+
+// 外培·实验的收益（标称等级 D~S；乘难度匹配/机构倍率/内容代际后）
+const CAMP_EXP_GAIN = [80, 96, 112, 128, 140];
+const CAMP_EXP_PROF = [4, 5, 6, 7, 8];
+
+// 实验操作：第 1 次改革（examGen>=2）后，复赛/决赛固定 80 分，无风格
+const EXPERIMENT = { module: '实验操作', points: 80, minExamGen: 2, gen: 2 };
+
+// 考纲改革新增模块（只在决赛考；gen=对应的考纲代）
+const EXTRA_MODULES = [
+  { id: '理论力学', gen: 3, stage: 'nation', minCoach: 1 },
+  { id: '统计力学', gen: 3, stage: 'nation', minCoach: 1 },
+  { id: '电动力学', gen: 4, stage: 'nation', minCoach: 2 },
+  { id: '量子力学', gen: 4, stage: 'nation', minCoach: 2 }
+];
+
+// 考纲改革：4 学年一次；提前 1 学年预告；新内容前 2 学年考察权重 ×0.6；越晚加入成长越慢
+const REFORM = {
+  cycle: 96, announceLead: 24,
+  firstEffective: 97,
+  contentExamMul: 0.6, contentAgeWindow: 48,
+  gainMul: { 1: 1.0, 2: 0.85, 3: 0.70, 4: 0.55 },
+  // 各代内容门槛：gen2 无教练要求（实验需外培/实验室）；gen3 需外校教练；gen4 需外校教练 Lv2
+  coachGate: { 2: 0, 3: 1, 4: 2 }
+};
+
+// 行政楼 · 实验室（实验课解锁；知识/熟练上限低于外培路线）
+const LAB_FACILITY = {
+  name: '实验室',
+  levels: [
+    { cost: 0,    rep: 0,  gain: 0,    knowledgeCap: 0,    profCap: 0  },
+    { cost: 3000, rep: 5,  gain: 0.8,  knowledgeCap: 600,  profCap: 60 },
+    { cost: 5000, rep: 12, gain: 1.0,  knowledgeCap: 1000, profCap: 70 },
+    { cost: 8000, rep: 20, gain: 1.2,  knowledgeCap: 1200, profCap: 80 }
+  ],
+  maintenance: [0, 120, 200, 300]
+};

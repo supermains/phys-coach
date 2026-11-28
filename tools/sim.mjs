@@ -138,6 +138,15 @@ function run(seed) {
       if (s.money > cost + 2500) G.upgrade(key);
     }
     if ((s.coachList || []).length < s.groups.length && s.money > C.COACH_HIRE_COST + 5000) G.hireCoach();
+    // v8 C：改革预告后建/升实验室（实验卷 80 分）
+    if (G.reformInfo && G.reformInfo().trainGen >= 2) {
+      const lab = G.labLevel ? G.labLevel() : 0;
+      const lv = C.LAB_FACILITY.levels[lab + 1];
+      if (lv && s.money > lv.cost + 12000 && s.reputation >= lv.rep + 5) {
+        const needExp = s.students.some(x => (x.xp[C.EXPERIMENT.module] || 0) < (C.LAB_FACILITY.levels[lab + 1].knowledgeCap - 100));
+        if (needExp) G.upgradeLab();
+      }
+    }
     if (s.money > 20000 && s.scout[1] < 6) G.scout(1);
     else if (s.money > 80000 && s.scout[1] >= 4 && s.scout[2] < 4) G.scout(2);
     const spaces = s.groups.reduce((n, g) => n + (s.capacity - countIn(g.id)), 0);
@@ -230,6 +239,17 @@ function run(seed) {
       const stressAvg = avg(members.map(x => x.stress));
       const stressed = members.filter(x => x.stress >= 85).length;
       if (stressAvg >= 62 || stressed >= Math.ceil(members.length / 2)) { G.act('sport', '力学'); continue; }
+      // v8 C：改革预告后补实验操作（复赛/决赛固定 80 分）
+      if (G.reformInfo && G.reformInfo().trainGen >= 2) {
+        const labLv = G.labLevel ? G.labLevel() : 0;
+        const expCap = labLv > 0 ? C.LAB_FACILITY.levels[labLv].knowledgeCap : 600;
+        const avgExp = avg(members.map(x => x.xp[C.EXPERIMENT.module] || 0));
+        if (labLv > 0 && avgExp < expCap - 60) { G.act('experiment', '力学', members[0].id); continue; }
+        if (labLv === 0 && campMode && G.getState().campUnlocked && G.getState().stamina >= 2 && G.getState().money > 4000 && avgExp < 600) {
+          G.act('camp', C.EXPERIMENT.module, members[0].id, { campType: 'exp' });
+          continue;
+        }
+      }
       // v8：知识课为主，熟练低于 50 才练专项；最久没练的科目用复习防遗忘
       const wp = weakestProfMod(members);
       const stale = staleMod(members);

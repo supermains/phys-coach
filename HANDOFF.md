@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（54 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
+# 规则测试（55 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -34,7 +34,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `DESIGN-v8.md` | v8 训练/考试系统重构设计稿 + `design/` UI 稿（**未实现**） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 54 个 Node 测试 + 5 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
+| `tests/` | 55 个 Node 测试 + 5 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 
 > 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。UI 状态（页签/选中学生/难度）的 `uiState` 实际定义在 `engine.js` 内（不在 `ui.js`），以非枚举 getter 挂在 `state.ui` 上，不进存档。全部是经典 script，`file://` 双击可玩。
@@ -119,18 +119,18 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 
 最近提交不在文档里写死（手抄会过期）：以 `git log --oneline -10` 为准。
 
-- 最近 50 个种子模拟（10 年，默认策略，`node tools/sim.mjs --seeds 50 --quiet`）：省一 47.5 / 省队 9.7 / 集训队 1.4 / top2 8.1 / C9 6.9，经费 ¥96 万。
+- 最近 10 个种子模拟（10 年，v8 含考纲改革，`node tools/sim.mjs --seeds 10 --quiet`）：省一 34.8 / 省队 4.7 / 集训队 0.1 / top2 4.6 / C9 6.6，经费 ¥61 万。
 - 外培+机构 10 seeds（`node tools/sim.mjs --seeds 10 --camp --quiet`）：见 `tools/sim.mjs` 输出（v8 校准后重跑）。
-- top2 前期（前 5 年）0.7、后期 7.4，符合“前期没有、后期出现”的设计；学生生涯约 57 回合 ≈ 2.4 年。
+- top2 前期（前 5 年）0.6、后期 4.0，符合“前期没有、后期出现”的设计；学生生涯约 57 回合 ≈ 2.4 年。
 
 ## 6. 已知问题 / 待办
 
-1. **方差仍偏大**：10 seeds 省一 25~63（均值 46.1），主要来自“招生吞吐 → 经费 → 容量”的正反馈，已通过容量 8 缓解一部分。
-2. **集训队偏少**：50 seeds 10 年平均 1.4 个，通常要更长时间才稳定。
-3. **经费偏高**：默认策略 50 seeds 10 年约 ¥96 万，高投入策略更高；仍高于“几十万”的预期，下一步查收益率。
+1. **方差仍偏大**：10 seeds 省一 28~49（均值 34.8），主要来自“招生吞吐 → 经费 → 容量”的正反馈，已通过容量 8 缓解一部分。
+2. **集训队偏少**：v8 10 seeds 10 年平均 0.1 个；实验/改革内容分流后需要更长时间才稳定。
+3. **经费偏高**：v8 10 seeds 10 年约 ¥61 万，高投入策略更高；下一步查收益率。
 4. 模拟脚本见 `tools/sim.mjs`（`--help` 看参数）；测试没有覆盖模拟策略。
-5. **评估有淘汰风险**：默认策略 10 seeds 0 撤并、信任 25~100；`--bare` 3/3 第 5 年撤并。
-6. **v8 重做进行中**：切片 A（双指数/记忆/风格/习题课 4 模式/考试公式/存档 v8）与切片 B（组级课表+自动推进+教练注意力+同课表 debuff）已实现；C（外培 4 类+实验室+实验操作）、D（考纲改革周期）尚未实现，见 `DESIGN-v8.md`。
+5. **评估有淘汰风险**：v8 默认策略 10 seeds 0 撤并、信任 10~75；`--bare` 3/3 第 5 年撤并。
+6. **v8 已完成切片 A~D**：双指数/记忆/风格/习题课 4 模式；组级课表/自动推进/教练注意力/同课表 debuff；外培 4 类/实验室/实验操作 80 分；考纲改革周期（4 学年一次、提前 1 年预告并开训、教练门槛、新内容权重 ×0.6、决赛专属模块）。见 `DESIGN-v8.md`。
 
 ## 7. 新会话开场建议
 

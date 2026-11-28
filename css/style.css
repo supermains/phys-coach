@@ -1467,3 +1467,40 @@ body{
   .dock-auto{padding:5px 8px;font-size:11px}
 }
 [data-theme="8bit"] .schedule-card.stale{border-color:var(--bad) !important;border-left-width:4px}
+
+/* ============================== v8 切片 D：考纲改革 / 外培 4 类 / 实验室 ============================== */
+/* 改革状态条：主界面顶部常驻 */
+.reform-banner{border-left:4px solid var(--accent);margin-bottom:14px}
+.reform-banner.is-preview{border-left-color:#c2760a;background:linear-gradient(90deg,rgba(194,118,10,.06),transparent 30%)}
+.reform-body{padding:9px 16px 12px;display:flex;flex-direction:column;gap:4px}
+.reform-line{font-size:12px;color:var(--ink-2);line-height:1.75}
+.reform-line.next{color:var(--ink-2)}
+.reform-line b{color:var(--ink);font-weight:650}
+.reform-note{font-size:11px;color:var(--muted);line-height:1.7;margin-top:2px}
+.reform-tag{display:inline-block;margin-right:7px;font-size:10.5px;line-height:1.6;padding:1px 7px;border-radius:999px;background:#e9f6f1;color:#0b7a5b;font-weight:600;vertical-align:1px;white-space:nowrap}
+.reform-tag.preview{background:#fdf4e7;color:#9a5b00}
+[data-theme="8bit"] .reform-banner{border:2px solid var(--line);border-left:6px solid var(--accent);box-shadow:4px 4px 0 #140c1c !important}
+[data-theme="8bit"] .reform-banner.is-preview{border-left-color:#d27d2c}
+[data-theme="8bit"] .reform-tag{border:2px solid var(--line);background:var(--accent-soft);color:var(--ink);font-weight:700;border-radius:0}
+[data-theme="8bit"] .reform-tag.preview{background:var(--accent);color:#fff}
+[data-theme="8bit"] .reform-note{color:var(--muted)}
+
+/* 外培 4 类 chips */
+.camp-type-picks .pick{padding:5px 10px}
+.camp-hint{padding:6px 2px 0;font-size:11px;color:var(--muted);line-height:1.6}
+.camp-hint.bad{color:#b42318;font-weight:600}
+[data-theme="8bit"] .camp-hint{color:var(--muted)}
+[data-theme="8bit"] .camp-hint.bad{color:var(--bad)}
+.pick:disabled{opacity:.45;cursor:not-allowed}
+
+/* 学生名单里的进阶内容细节（实验操作 / 决赛模块） */
+.name .stu-extra{
+  display:block;font-size:10px;font-weight:400;color:#7c5aa6;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;
+}
+[data-theme="8bit"] .name .stu-extra{color:#8a5a00}
+
+/* 实验室卡 / 维护说明 */
+.fac-maint.ok{color:#0b7a5b}
+[data-theme="8bit"] .fac-maint.ok{color:var(--ok)}
+.schedule-hintbad{font-size:11px;color:var(--muted);line-height:1.6}

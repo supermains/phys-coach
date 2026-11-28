@@ -63,7 +63,7 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
 {
   const gainAt = (lvl) => {
     const arr = [];
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 120; i++) {
       G.reset({ neutral: true });
       const st = G.getState();
       if (lvl > 0) {
