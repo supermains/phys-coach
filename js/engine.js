@@ -2501,13 +2501,16 @@
       const mode = DRILL_MODES[modeId] || DRILL_MODES.combo;
       const styles = unlockedStyles();
       const styleId = (opts && opts.style && styles.some(x => x.id === opts.style)) ? opts.style : styles[0].id;
+      // 综合卷不指定模块/风格：结算时随机覆盖 2~4 科、2~3 个风格
+      const mixedMods = modeId === 'mixed' ? shuffle(MODULES).slice(0, 2 + Math.floor(Math.random() * 3)) : null;
+      const mixedStyles = modeId === 'mixed' ? shuffle(styles.map(x => x.id)).slice(0, 2 + Math.floor(Math.random() * 2)) : null;
+      const mods = mixedMods || [mod];
+      const sts = mixedStyles || [styleId];
       const parts = targets.map(s => {
         s.weekActs = (s.weekActs || 0) + 1;
         s.prof = s.prof || {}; s.styleProf = s.styleProf || {};
         s.weekPractice = s.weekPractice || {}; s.weekStylePractice = s.weekStylePractice || {};
         const aff = mode.affinity ? affinityOf(styleId, mod) : 1;
-        const mods = modeId === 'mixed' ? [mod].concat(MODULES.filter(m => m !== mod).slice(0, 2)) : [mod];
-        const sts = modeId === 'mixed' ? [styleId].concat(styles.filter(x => x.id !== styleId).slice(0, 1).map(x => x.id)) : [styleId];
         let profSum = 0, styleSum = 0;
         if (modeId !== 'style') {
           mods.forEach(m => {
@@ -2522,7 +2525,9 @@
         if (modeId !== 'single') {
           const styleTier = modeId === 'style'
             ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)
-            : tierIndex(s.xp[mod] || 0);
+            : modeId === 'mixed'
+              ? Math.round(mods.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / mods.length)
+              : tierIndex(s.xp[mod] || 0);
           sts.forEach(id => {
             const base = BASE_STYLE_GAIN[styleTier] * mode.eff * (modeId === 'combo' ? aff : 1) * scheduledGainMul * styleGainMul(id);
             const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
@@ -2539,7 +2544,7 @@
       const styleName = (STYLE_DEFS.find(x => x.id === styleId) || {}).name || '';
       const affTag = modeId === 'combo' ? `，亲和 ×${affinityOf(styleId, mod).toFixed(2)}` : '';
       const drillLabel = modeId === 'style' ? `风格「${styleName}」`
-        : modeId === 'mixed' ? `${mod}（综合） × ${styleName}`
+        : modeId === 'mixed' ? `综合卷 ${mods.join('、')} × ${sts.map(id => (STYLE_DEFS.find(x => x.id === id) || {}).short || id).join('、')}`
         : modeId === 'combo' ? `${mod} × ${styleName}` : mod;
       pushLog(`[[b:习题课]] ${mode.name}「${drillLabel}${affTag}」：${parts.join('，')}`);
       setMsg(`已安排习题课（${mode.name}）。剩余体力 ${state.stamina} 点。`, 'ok');

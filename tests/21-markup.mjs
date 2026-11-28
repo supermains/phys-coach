@@ -88,19 +88,23 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(/data-drillstyle=/.test(style), '单风格练习缺少风格选择');
   const combo = htmlFor('combo');
   check(/data-mod="/.test(combo) && /data-drillstyle=/.test(combo), '组合练习缺少模块或风格选择');
+  const mixed = htmlFor('mixed');
+  check(!/data-mod="/.test(mixed) && !/data-drillstyle=/.test(mixed), '综合卷仍显示模块/风格选择');
+  check(/随机覆盖 2~4 科/.test(mixed), '综合卷没有说明随机覆盖范围');
 
   st.ui.scheduleOpen = true;
   st.ui.scheduleDraft = [
     { act: 'drill', mod: '力学', mode: 'single', style: 'est' },
     { act: 'drill', mod: '力学', mode: 'style', style: 'est' },
-    { act: 'drill', mod: '力学', mode: 'combo', style: 'est' }
+    { act: 'drill', mod: '力学', mode: 'mixed', style: 'est' }
   ];
   sb.GameUI.render();
   const sched = els.get('app').innerHTML;
   const styleCount = (sched.match(/data-schedule-style=/g) || []).length;
   const modCount = (sched.match(/data-schedule-mod=/g) || []).length;
-  check(styleCount === 8, '课表单科槽位仍显示风格：' + styleCount);
-  check(modCount === 10, '课表单风格槽位仍显示模块：' + modCount);
+  check(styleCount === 4, '课表单科槽位仍显示风格：' + styleCount);
+  check(modCount === 5, '课表单风格槽位仍显示模块：' + modCount);
+  check(/随机 2~4 科/.test(sched), '课表综合卷没有说明随机覆盖范围');
   st.ui.scheduleOpen = false; st.ui.scheduleDraft = null;
   st.ui.act = 'self';
 }

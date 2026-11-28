@@ -109,7 +109,9 @@ const rate = (s, tier = 'B', style = 'sym') => API.questionRate(s, { module: '�
   G.act('drill', '力学', 's1', { mode: 'mixed', style: 'sym' });
   const d = G.getState().students[0];
   const gained = MODS.filter(m => d.prof[m] > 0).length;
+  const stylesGained = STYLES.filter(st => d.styleProf[st.id] > 0).length;
   check(gained >= 2, `综合卷只练了 ${gained} 个模块`);
+  check(stylesGained >= 2, `综合卷只练了 ${stylesGained} 种风格`);
 }
 
 /* 5. 亲和影响组合练习收益：好搭配 > 坏搭配 */
