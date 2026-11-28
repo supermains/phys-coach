@@ -1442,18 +1442,27 @@
 
   /* ===== v8 切片 B：组级课表 / 调课弹窗 / 自动推进小结 ===== */
 
-  const SCHEDULE_UI_ACTS = ['class', 'self', 'drill', 'camp', 'experiment', 'sport', 'walk', 'meal'];
-  const SCHEDULE_UI_LABEL = { class: '知识课', self: '复习', drill: '习题课', sport: '体育', walk: '散步', meal: '聚餐', camp: '外培', experiment: '实验课' };
+  const SCHEDULE_UI_ACTS = ['class', 'self', 'drill', 'camp', 'experiment', 'moduleExam', 'fullExam', 'sport', 'walk', 'meal'];
+  const SCHEDULE_UI_LABEL = { class: '知识课', self: '复习', drill: '习题课', sport: '体育', walk: '散步', meal: '聚餐', camp: '外培', experiment: '实验课', moduleExam: '模块考试', fullExam: '综合考试' };
 
   /** 课表动作中文名（schedule 里的 act 与 ACTS 键名一致） */
   function scheduleActLabel(id) {
     const a = ACTS[id];
     return SCHEDULE_UI_LABEL[id] || (a && a.name) || String(id || '');
   }
-  /** 槽位体力消耗：外培 2 点，其余 1 点 */
+  /** 槽位体力消耗：外培/考试 2 点，其余 1 点 */
   function scheduleSlotCost(slot) {
     const a = slot && ACTS[slot.act];
     return (a && a.stamina) || 1;
+  }
+  /** 考试槽位的实际费用（含同档连考热度） */
+  function scheduleExamCost(slot) {
+    const a = slot && ACTS[slot.act];
+    if (!a || a.kind !== 'exam') return 0;
+    const diff = DIFFS[slot.diff] ? slot.diff : 'prelim';
+    const base = a.moneyByDiff ? (a.moneyByDiff[diff] || 0) : 0;
+    const heat = state.heat[examHeatKey(a)] || 0;
+    return Math.round(base * heatRule(diff).curve(heat));
   }
   /** 顶栏/课表卡共用的注意力读数（旧档缺字段时按默认值兜底） */
   function scheduleAttention() {
@@ -1488,6 +1497,11 @@
       const def = labDef(lv);
       return lv > 0 ? `实验室 Lv.${lv} · 知识上限 ${def.knowledgeCap}` : '还没有实验室';
     }
+    if (slot.act === 'moduleExam' || slot.act === 'fullExam') {
+      const diff = DIFFS[slot.diff] ? slot.diff : 'prelim';
+      const money = scheduleExamCost(slot);
+      return `${DIFFS[diff].name} · ${slot.act === 'moduleExam' ? (slot.mod || MODULES[0]) + ' · ' : ''}¥${money}`;
+    }
     if (a && typeof a.stress === 'number') return `压力 ${a.stress}`;
     return '';
   }
@@ -1511,6 +1525,10 @@
       slot.mode = (prev && DRILL_MODES[prev.mode]) ? prev.mode : 'combo';
       const styles = unlockedStyles().map(x => x.id);
       slot.style = (prev && styles.includes(prev.style)) ? prev.style : (styles[0] || 'est');
+    }
+    if (act === 'moduleExam' || act === 'fullExam') {
+      slot.diff = (prev && DIFFS[prev.diff]) ? prev.diff : 'prelim';
+      if (act === 'moduleExam') slot.mod = (prev && mods.includes(prev.mod)) ? prev.mod : mods[0];
     }
     return slot;
   }
@@ -1572,6 +1590,7 @@
     const cap = groupStaminaMax(g);
     const att = scheduleAttention();
     const weekCost = list.reduce((n, s) => n + scheduleSlotCost(s), 0);
+    const examMoney = list.reduce((n, s) => n + scheduleExamCost(s), 0);
     const onlySport = list.length > 0 && list.every(s => s && s.act === 'sport');
     const rows = list.map((slot, i) => {
       const locked = !!(slot && ((slot.act === 'camp' && !state.campUnlocked) || (slot.act === 'experiment' && labLevel() < 1)));
@@ -1597,7 +1616,7 @@
           <button class="btn-ghost schedule-edit" type="button" data-schedule-open="1">调课 ⚡${ATTENTION.scheduleCost}</button>
           <span class="schedule-note">${autoMode() ? '自动推进时按课表执行；调课下次结算生效' : '执行安排只跑当前组课表，不推进周；调课下次结算生效'}</span>
         </div>
-        <div class="schedule-hint">当前注意力 ⚡ ${att.val}/${att.cap} · 本周预计消耗 ⚡${weekCost}${weekCost > cap ? '（超出体力，后面的槽位会自动跳过）' : ''}${onlySport ? ' · 全是放松课，学习收益为 0' : ''}</div>
+        <div class="schedule-hint">当前注意力 ⚡ ${att.val}/${att.cap} · 本周预计消耗 ⚡${weekCost}${weekCost > cap ? '（超出体力，后面的槽位会自动跳过）' : ''}${examMoney > 0 ? ` · 考试费约 ¥${examMoney}` : ''}${onlySport ? ' · 全是放松课，学习收益为 0' : ''}</div>
       </div>`;
   }
 
@@ -1611,6 +1630,7 @@
     const cost = ATTENTION.scheduleCost;
     const cap = groupStaminaMax(g);
     const totalCost = draft.reduce((n, s) => n + scheduleSlotCost(s), 0);
+    const examMoney = draft.reduce((n, s) => n + scheduleExamCost(s), 0);
     const styles = unlockedStyles();
     const schedMods = trainableModules();
     const rows = draft.map((slot, i) => {
@@ -1639,6 +1659,16 @@
         const def = labDef(lv);
         extra += `<div class="schedule-field"><span class="schedule-field-label">实验</span><span class="schedule-hintbad">${lv > 0 ? `实验室 Lv.${lv} · 知识上限 ${def.knowledgeCap} / 熟练上限 ${def.profCap}` : '还没有实验室，无法排实验课'}</span></div>`;
       }
+      if (act === 'moduleExam' || act === 'fullExam') {
+        const diff = DIFFS[slot.diff] ? slot.diff : 'prelim';
+        extra += `<div class="schedule-field"><span class="schedule-field-label">难度</span><div class="picks">${Object.keys(DIFFS).map(id =>
+          `<button class="pick" type="button" data-schedule-diff="${id}" data-schedule-slot="${i}" aria-pressed="${diff === id}">${DIFFS[id].name}</button>`).join('')}</div></div>`;
+        if (act === 'moduleExam') {
+          extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${MODULES.map(m =>
+            `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || MODULES[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
+        }
+        extra += `<div class="schedule-field"><span class="schedule-field-label">费用</span><span class="schedule-hintbad">体力 2 · 考试费 ¥${scheduleExamCost(slot)}（同档连考会涨价；经费不足自动跳过）</span></div>`;
+      }
       return `
         <div class="schedule-edit-slot">
           <div class="schedule-edit-head">
@@ -1661,6 +1691,10 @@
     if (draft.some(s => s && s.act === 'experiment') && !experimentUnlocked()) {
       warns.push('实验课要等第 1 次考纲改革预告后才开放。');
     }
+    if (examMoney > 0) {
+      warns.push(`课表含考试：本周预计考试费 ¥${examMoney}，自动执行时按难度与连考热度扣费。`);
+      if (examMoney > state.money) warns.push('当前经费不足：考试槽位可能执行失败，建议先攒经费或降低难度。');
+    }
     return `
       <div class="schedule-overlay">
         <div class="schedule-panel">
@@ -1670,7 +1704,7 @@
           </div>
           <div class="schedule-body">
             ${rows || '<div class="roster-empty">这一组还没有可安排的槽位。</div>'}
-            <div class="schedule-est">预计消耗 <b>⚡${cost}</b> 注意力 · 当前注意力 <b>⚡ ${att.val}/${att.cap}</b> · 课表体力合计 <b>⚡${totalCost}/${cap}</b></div>
+            <div class="schedule-est">预计消耗 <b>⚡${cost}</b> 注意力 · 当前注意力 <b>⚡ ${att.val}/${att.cap}</b> · 课表体力合计 <b>⚡${totalCost}/${cap}</b>${examMoney > 0 ? ` · 考试费约 <b>¥${examMoney}</b>` : ''}</div>
             <div class="schedule-note2">调课下次结算生效，不会改变本周已经执行的安排。保存后注意力 −${cost}，连续同课表周数清零。${warns.map(w => `<br><span class="schedule-warn">${esc(w)}</span>`).join('')}</div>
           </div>
           <div class="schedule-actions">
@@ -2729,7 +2763,7 @@
     if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -2942,6 +2976,13 @@
         const i = Number(el.dataset.scheduleSlot);
         const draft = scheduleDraftOf();
         if (draft[i]) draft[i] = Object.assign({}, draft[i], { mod: el.dataset.scheduleMod });
+        render();
+        return;
+      }
+      if (el.dataset.scheduleDiff) {
+        const i = Number(el.dataset.scheduleSlot);
+        const draft = scheduleDraftOf();
+        if (draft[i] && DIFFS[el.dataset.scheduleDiff]) draft[i] = Object.assign({}, draft[i], { diff: el.dataset.scheduleDiff });
         render();
         return;
       }

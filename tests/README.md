@@ -58,10 +58,10 @@
 | `54-ui-state.mjs` | UI 状态（不入档 / 重置 / 旧档迁移 / 旧档 `facilities.coach` → 教练实体迁移） |
 | `55-route.mjs` | 学生路线（推导 / 指定 / 阳奉阴违 / 窗口 / 批量） |
 | `56-flavor.mjs` | 路线提醒时机 / 日志趣味事件 |
-| `61-reload-schedule.mjs` | 刷新读档保留课表（含习题课）/ week / 存档版本 |
+| `61-reload-schedule.mjs` | 刷新读档保留课表（含习题课/考试槽）/ week / 存档版本 |
 | `60-clock.mjs` | 自动时钟 / 暂停策略 / 存档 v9 / 旧档迁移 |
 | `59-reform-experiment.mjs` | 考纲改革 / 训练门槛 / 外培 4 类 / 实验室 / 实验操作 |
-| `58-timetable.mjs` | 组级课表 / 自动推进 / 暂停 / 教练注意力 / 同课表 debuff |
+| `58-timetable.mjs` | 组级课表 / 自动推进 / 暂停 / 教练注意力 / 同课表 debuff / 考试槽位 |
 | `57-v8-training.mjs` | 双指数 / 风格修正上限 / 亲和过滤 / 习题课 4 模式 / 记忆衰减 / 知识地板 / 风格解锁 / 存档迁移 |
 
 ### 浏览器测试（`tests/browser/`）

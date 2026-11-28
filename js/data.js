@@ -653,7 +653,7 @@ const STALE = { graceWeeks: 2, perWeek: 0.05, minMul: 0.75, stressPerWeek: 2 };
 const AUTO_ADVANCE = { maxWeeks: 8, stageWeeks: 4 };
 
 // 课表允许的动作（每槽位 1 体力；camp 占 2 体力）
-const SCHEDULE_ACTS = ['class', 'self', 'drill', 'sport', 'walk', 'meal', 'camp', 'experiment'];
+const SCHEDULE_ACTS = ['class', 'self', 'drill', 'sport', 'walk', 'meal', 'camp', 'experiment', 'moduleExam', 'fullExam'];
 
 const SCHEDULE_DEFAULT = [
   { act: 'class', mod: '力学' },

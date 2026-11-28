@@ -3170,7 +3170,7 @@
   let batching = false;
 
   function scheduleSignature(list) {
-    return (list || []).map(x => [x.act, x.mod || '', x.mode || '', x.style || ''].join(':')).join('|');
+    return (list || []).map(x => [x.act, x.mod || '', x.mode || '', x.style || '', x.diff || ''].join(':')).join('|');
   }
   function defaultScheduleFor(n) {
     const len = Math.max(1, Math.min(5, n || MAX_STAMINA));
@@ -3186,7 +3186,7 @@
       const raw = list[i];
       if (!raw || !SCHEDULE_ACTS.includes(raw.act)) { out.push({ act: 'sport' }); continue; }
       const slot = { act: raw.act };
-      if (['class', 'self', 'drill', 'camp'].includes(raw.act)) {
+      if (['class', 'self', 'drill', 'camp', 'moduleExam'].includes(raw.act)) {
         let m = raw.mod;
         if (!MODULES.includes(m)) {
           // 读档时 state 尚未建立，只保留已知模块名，训练门槛留到 setGroupSchedule/执行时校验
@@ -3198,6 +3198,10 @@
       if (raw.act === 'drill') {
         slot.mode = DRILL_MODES[raw.mode] ? raw.mode : 'combo';
         slot.style = STYLE_DEFS.some(x => x.id === raw.style) ? raw.style : 'est';
+      }
+      if (raw.act === 'moduleExam' || raw.act === 'fullExam') {
+        slot.diff = DIFFS[raw.diff] ? raw.diff : 'prelim';
+        if (raw.act === 'fullExam') delete slot.mod;
       }
       out.push(slot);
     }
@@ -3275,7 +3279,15 @@
         const a = ACTS[slot.act];
         if (!a) continue;
         if (state.stamina < (a.stamina || 1)) break;
-        const ok = applyAction(slot.act, slot.mod || MODULES[0], members[0].id, { scheduled: true, mode: slot.mode, style: slot.style });
+        const isExam = slot.act === 'moduleExam' || slot.act === 'fullExam';
+        const prevDiff = uiState.diff;
+        if (isExam) uiState.diff = slot.diff || uiState.diff;
+        let ok = false;
+        try {
+          ok = applyAction(slot.act, slot.mod || MODULES[0], members[0].id, { scheduled: true, mode: slot.mode, style: slot.style, diff: slot.diff });
+        } finally {
+          if (isExam) uiState.diff = prevDiff;
+        }
         if (ok) executed += 1; else failed += 1;
       }
       if (mul < 1) members.forEach(s => coachAddStress(s, STALE.stressPerWeek));
@@ -3313,7 +3325,14 @@
           const a = ACTS[slot.act];
           if (!a) continue;
           if (state.stamina < (a.stamina || 1)) break;
-          applyAction(slot.act, slot.mod || MODULES[0], members[0].id, { scheduled: true, mode: slot.mode, style: slot.style });
+          const isExam = slot.act === 'moduleExam' || slot.act === 'fullExam';
+          const prevDiff = uiState.diff;
+          if (isExam) uiState.diff = slot.diff || uiState.diff;
+          try {
+            applyAction(slot.act, slot.mod || MODULES[0], members[0].id, { scheduled: true, mode: slot.mode, style: slot.style, diff: slot.diff });
+          } finally {
+            if (isExam) uiState.diff = prevDiff;
+          }
         }
         if (scheduledGainMul < 1) members.forEach(s => coachAddStress(s, STALE.stressPerWeek));
       });

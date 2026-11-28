@@ -169,5 +169,40 @@ const st = () => G.getState();
   check(again.ok === false, '体力用完后还能再次执行安排');
 }
 
+/* 12. 课表考试槽位：消耗体力/经费、按槽位难度执行、不推进周 */
+{
+  reset();
+  const s = st();
+  s.money = 9999;
+  s.groups[0].schedule = [
+    { act: 'moduleExam', mod: '力学', diff: 'semi' },
+    { act: 'sport' },
+    { act: 'sport' }
+  ];
+  const money0 = st().money, week0 = st().week;
+  const r = API.runGroupSchedule('g1');
+  check(r.ok && r.executed >= 1, '课表考试槽位执行失败：' + JSON.stringify(r));
+  check(st().week === week0, '课表考试不应推进周');
+  check(st().lastExam && st().lastExam.kind === 'module' && st().lastExam.diff === 'semi', '考试没有按槽位难度执行：' + JSON.stringify(st().lastExam && { kind: st().lastExam.kind, diff: st().lastExam.diff }));
+  check(st().money < money0, '课表考试没有扣考试费：' + money0 + ' -> ' + st().money);
+  check(st().groups[0].stamina === 0, '课表考试+放松后的剩余体力不对：' + st().groups[0].stamina);
+}
+
+/* 13. 自动推进也能执行考试槽位 */
+{
+  reset();
+  const s = st();
+  s.money = 9999;
+  s.clock.pauseSettings = { contest: false, academic: false, eval: false, money: false, stress: false, retire: false, reform: false, stale: false, summary: false };
+  s.groups[0].schedule = [
+    { act: 'fullExam', diff: 'prelim' },
+    { act: 'sport' },
+    { act: 'sport' }
+  ];
+  const r = API.advanceAuto(1);
+  check(r.weeks === 1, '自动推进没有执行一周：' + JSON.stringify(r));
+  check(st().lastExam && st().lastExam.kind === 'full' && st().lastExam.diff === 'prelim', '自动推进没有执行综合考试槽位');
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
 console.log('PASS: 课表 / 自动推进 / 暂停 / 注意力 / 同课表 debuff / 多组 / 存档');

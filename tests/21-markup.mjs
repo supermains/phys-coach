@@ -110,6 +110,29 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(!/data-run-schedule/.test(els.get('app').innerHTML), '自动模式不应显示执行安排按钮');
 }
 
+/* 课表考试槽位：动作 chips / 难度 chips / 课表卡费用提示 */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.money = 9999;
+  st.groups[0].schedule = [
+    { act: 'moduleExam', mod: '力学', diff: 'semi' },
+    { act: 'fullExam', diff: 'prelim' },
+    { act: 'sport' }
+  ];
+  sb.GameUI.render();
+  const card = els.get('app').innerHTML;
+  check(/模块考试/.test(card) && /综合考试/.test(card), '课表卡没有显示考试槽位');
+  check(/考试费约 ¥/.test(card), '课表卡没有显示考试费用提示');
+  st.ui.scheduleOpen = true;
+  st.ui.scheduleDraft = st.groups[0].schedule.map(x => ({ ...x }));
+  sb.GameUI.render();
+  const modal = els.get('app').innerHTML;
+  check(/data-schedule-act="moduleExam"/.test(modal) && /data-schedule-act="fullExam"/.test(modal), '课表编辑没有考试动作');
+  check(/data-schedule-diff="semi"/.test(modal), '课表编辑没有考试难度选择');
+  st.ui.scheduleOpen = false; st.ui.scheduleDraft = null;
+}
+
 /* 课表卡：单科练习不能出现风格名（旧档/切换模式后残留 style 也不显示） */
 {
   G.reset({ neutral: true });
