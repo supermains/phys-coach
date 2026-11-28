@@ -1434,9 +1434,14 @@
     if (!slot) return '';
     const a = ACTS[slot.act];
     if (slot.act === 'drill') {
-      const mode = DRILL_MODES[slot.mode] || DRILL_MODES.combo;
+      const modeId = DRILL_MODES[slot.mode] ? slot.mode : 'combo';
+      const mode = DRILL_MODES[modeId];
       const st = (STYLE_DEFS || []).find(x => x.id === slot.style);
-      return `${mode.name}${st ? ' · ' + st.name : ''}`;
+      const mod = slot.mod || MODULES[0];
+      if (modeId === 'single') return `${mode.name} · ${mod}`;
+      if (modeId === 'mixed') return `${mode.name} · 随机 2~4 科`;
+      if (modeId === 'style') return `${mode.name} · ${st ? st.name : '风格'}`;
+      return `${mode.name} · ${mod}${st ? ' × ' + st.name : ''}`;
     }
     if (slot.act === 'class' || slot.act === 'self') return slot.mod || MODULES[0];
     if (slot.act === 'camp') return `${slot.mod || MODULES[0]} · 按人数收费`;

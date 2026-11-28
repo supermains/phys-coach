@@ -86,6 +86,23 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(/上半月|下半月/.test(tb) && /学年/.test(tb), '底部月份时间条缺失');
 }
 
+/* 课表卡：单科练习不能出现风格名（旧档/切换模式后残留 style 也不显示） */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.groups[0].schedule = [
+    { act: 'drill', mod: '力学', mode: 'single', style: 'math' },
+    { act: 'drill', mod: '力学', mode: 'combo', style: 'math' },
+    { act: 'drill', mod: '力学', mode: 'mixed', style: 'math' }
+  ];
+  sb.GameUI.render();
+  const sched = els.get('app').innerHTML;
+  check(!/单科练习 · 数学攻坚型/.test(sched), '单科练习仍显示了残留风格名');
+  check(/单科练习 · 力学/.test(sched), '单科练习没有显示模块名');
+  check(/组合练习 · 力学 × 数学攻坚型/.test(sched), '组合练习没有显示模块×风格');
+  check(/综合卷 · 随机 2~4 科/.test(sched), '综合卷仍显示具体风格');
+}
+
 /* 习题课选择器：单科练习不显示风格，单风格练习不显示模块（含课表编辑） */
 {
   G.reset({ neutral: true });
