@@ -15,6 +15,7 @@
     coachBonus, bankBonus,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
+    groupSchedule, setGroupSchedule, staleMulOf, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
     investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach, upgradeFacilityLevel,
     resetGame, save
@@ -1137,6 +1138,248 @@
       </div>`;
   }
 
+  /* ===== v8 切片 B：组级课表 / 调课弹窗 / 自动推进小结 ===== */
+
+  const SCHEDULE_UI_ACTS = ['class', 'self', 'drill', 'sport', 'walk', 'meal', 'camp'];
+  const SCHEDULE_UI_LABEL = { class: '知识课', self: '复习', drill: '习题课', sport: '体育', walk: '散步', meal: '聚餐', camp: '外培' };
+
+  /** 课表动作中文名（schedule 里的 act 与 ACTS 键名一致） */
+  function scheduleActLabel(id) {
+    const a = ACTS[id];
+    return SCHEDULE_UI_LABEL[id] || (a && a.name) || String(id || '');
+  }
+  /** 槽位体力消耗：外培 2 点，其余 1 点 */
+  function scheduleSlotCost(slot) {
+    const a = slot && ACTS[slot.act];
+    return (a && a.stamina) || 1;
+  }
+  /** 顶栏/课表卡共用的注意力读数（旧档缺字段时按默认值兜底） */
+  function scheduleAttention() {
+    const cap = state.attentionCap || ATTENTION.cap;
+    const val = typeof state.attention === 'number' ? state.attention : ATTENTION.start;
+    return { val: Math.max(0, Math.min(cap, val)), cap };
+  }
+  /** 同课表疲劳：staleWeeks > graceWeeks 才真正扣收益 */
+  function scheduleStaleInfo(g) {
+    const stale = (g && g.staleWeeks) || 0;
+    const mul = staleMulOf(g);
+    return { stale, mul, loss: Math.round((1 - mul) * 100), active: stale > STALE.graceWeeks };
+  }
+  /** 课表槽位的次级说明（模块 / 习题模式+风格 / 减压） */
+  function scheduleDetail(slot) {
+    if (!slot) return '';
+    const a = ACTS[slot.act];
+    if (slot.act === 'drill') {
+      const mode = DRILL_MODES[slot.mode] || DRILL_MODES.combo;
+      const st = (STYLE_DEFS || []).find(x => x.id === slot.style);
+      return `${mode.name}${st ? ' · ' + st.name : ''}`;
+    }
+    if (slot.act === 'class' || slot.act === 'self') return slot.mod || MODULES[0];
+    if (slot.act === 'camp') return `${slot.mod || MODULES[0]} · 按人数收费`;
+    if (a && typeof a.stress === 'number') return `压力 ${a.stress}`;
+    return '';
+  }
+  /** 取当前组的课表草稿；长度与体力上限不符时先复制一份真实课表 */
+  function scheduleDraftOf() {
+    const g = currentGroup();
+    const want = g ? groupStaminaMax(g) : 3;
+    if (!Array.isArray(uiState.scheduleDraft) || uiState.scheduleDraft.length !== want) {
+      uiState.scheduleDraft = g ? groupSchedule(g).map(x => ({ ...x })) : [];
+    }
+    return uiState.scheduleDraft;
+  }
+  /** 切换动作后补齐该动作需要的字段（与引擎 normalizeSchedule 对齐） */
+  function scheduleNormalizeSlot(prev, act) {
+    const slot = { act };
+    if (['class', 'self', 'drill', 'camp'].includes(act)) {
+      slot.mod = (prev && MODULES.includes(prev.mod)) ? prev.mod : MODULES[0];
+    }
+    if (act === 'drill') {
+      slot.mode = (prev && DRILL_MODES[prev.mode]) ? prev.mode : 'combo';
+      const styles = unlockedStyles().map(x => x.id);
+      slot.style = (prev && styles.includes(prev.style)) ? prev.style : (styles[0] || 'est');
+    }
+    return slot;
+  }
+
+  function openSchedule() {
+    const g = currentGroup();
+    if (!g) return;
+    uiState.scheduleDraft = groupSchedule(g).map(x => ({ ...x }));
+    uiState.scheduleOpen = true;
+    setMsg('', '');
+    render();
+  }
+  function closeSchedule() {
+    uiState.scheduleOpen = false;
+    uiState.scheduleDraft = null;
+    render();
+  }
+  function saveSchedule() {
+    const g = currentGroup();
+    if (!g) return;
+    const r = setGroupSchedule(g.id, scheduleDraftOf());
+    if (!r || !r.ok) {
+      setMsg((r && r.msg) || '调课失败。', 'bad');
+      render();
+      return;
+    }
+    uiState.scheduleOpen = false;
+    uiState.scheduleDraft = null;
+    setMsg('课表已更新，下次结算生效。', 'ok');
+    render();
+  }
+  function closeAutoSummary() {
+    uiState.autoSummaryOpen = false;
+    render();
+  }
+  /** 按课表自动推进到下一个暂停点（事件/比赛/考试/阈值/4 周复盘） */
+  function doAutoAdvance() {
+    if (state.ended) { render(); return; }
+    const r = advanceToNextStop(AUTO_ADVANCE.maxWeeks);
+    if (!r) return;
+    if (r.weeks > 0) {
+      uiState.autoSummaryOpen = true;
+      setMsg('', '');
+    } else {
+      // 返回 0 周时不能假装推进成功：把原因说清楚（事件/招生/高压等）
+      uiState.autoSummaryOpen = false;
+      const reason = (r.reason && r.reason.text) || '先处理当前弹窗或事件。';
+      setMsg('没有推进：' + reason, 'bad');
+    }
+    render();
+  }
+
+  /** 主界面课表卡：槽位 / 疲劳警告 / 调课入口 */
+  function renderScheduleCard() {
+    const g = currentGroup();
+    if (!g) return '';
+    const list = groupSchedule(g);
+    const stale = scheduleStaleInfo(g);
+    const cap = groupStaminaMax(g);
+    const att = scheduleAttention();
+    const weekCost = list.reduce((n, s) => n + scheduleSlotCost(s), 0);
+    const onlySport = list.length > 0 && list.every(s => s && s.act === 'sport');
+    const rows = list.map((slot, i) => {
+      const locked = slot && slot.act === 'camp' && !state.campUnlocked;
+      const detail = scheduleDetail(slot);
+      return `
+        <div class="schedule-slot">
+          <span class="schedule-idx">${i + 1}</span>
+          <span class="schedule-act">${esc(scheduleActLabel(slot && slot.act))}${locked ? ' <span class="schedule-lock">未解锁</span>' : ''}</span>
+          <span class="schedule-meta">${esc(detail)}</span>
+          <span class="schedule-cost">⚡${scheduleSlotCost(slot)}</span>
+        </div>`;
+    }).join('');
+    return `
+      <div class="card schedule-card${stale.active ? ' stale' : ''}">
+        <div class="card-head">
+          <span class="card-title">${esc(g.name)} · 课表</span>
+          <span class="card-note">${list.length} 槽位 · 按课表自动执行</span>
+        </div>
+        ${stale.active ? `<div class="schedule-stale">连续第 ${stale.stale} 周 · 学习效率 −${stale.loss}% · 压力 +${STALE.stressPerWeek}/周 · 建议调课</div>` : ''}
+        <div class="schedule-list">${rows || '<div class="roster-empty">这一组还没有学生，课表暂时不会执行。</div>'}</div>
+        <div class="schedule-foot">
+          <button class="btn-ghost schedule-edit" type="button" data-schedule-open="1">调课 ⚡${ATTENTION.scheduleCost}</button>
+          <span class="schedule-note">调课下次结算生效；注意力不足会提示</span>
+        </div>
+        <div class="schedule-hint">当前注意力 ⚡ ${att.val}/${att.cap} · 本周预计消耗 ⚡${weekCost}${weekCost > cap ? '（超出体力，后面的槽位会自动跳过）' : ''}${onlySport ? ' · 全是放松课，学习收益为 0' : ''}</div>
+      </div>`;
+  }
+
+  /** 课表编辑弹窗：动作 / 模块 / 习题模式 / 风格 chips */
+  function renderScheduleModal() {
+    if (!uiState.scheduleOpen) return '';
+    const g = currentGroup();
+    if (!g) return '';
+    const draft = scheduleDraftOf();
+    const att = scheduleAttention();
+    const cost = ATTENTION.scheduleCost;
+    const cap = groupStaminaMax(g);
+    const totalCost = draft.reduce((n, s) => n + scheduleSlotCost(s), 0);
+    const styles = unlockedStyles();
+    const rows = draft.map((slot, i) => {
+      const act = slot && slot.act;
+      const actChips = SCHEDULE_UI_ACTS.map(id =>
+        `<button class="pick" type="button" data-schedule-act="${id}" data-schedule-slot="${i}" aria-pressed="${act === id}">${scheduleActLabel(id)}</button>`).join('');
+      let extra = '';
+      if (['class', 'self', 'camp'].includes(act)) {
+        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${MODULES.map(m =>
+          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || MODULES[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
+      }
+      if (act === 'drill') {
+        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${MODULES.map(m =>
+          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || MODULES[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
+        extra += `<div class="schedule-field"><span class="schedule-field-label">模式</span><div class="picks">${Object.keys(DRILL_MODES).map(id =>
+          `<button class="pick" type="button" data-schedule-drillmode="${id}" data-schedule-slot="${i}" aria-pressed="${(slot.mode || 'combo') === id}" title="${esc(DRILL_MODES[id].name)}：效率 ×${DRILL_MODES[id].eff.toFixed(2)}，压力约 +${DRILL_MODES[id].stress}">${esc(DRILL_MODES[id].name)}</button>`).join('')}</div></div>`;
+        extra += `<div class="schedule-field"><span class="schedule-field-label">风格</span><div class="picks">${styles.length
+          ? styles.map(st => `<button class="pick" type="button" data-schedule-style="${st.id}" data-schedule-slot="${i}" aria-pressed="${slot.style === st.id}" title="${esc(st.name)}：对应风格题目得分最高 ±10%">${esc(st.short)}</button>`).join('')
+          : '<span class="warn">没有已解锁风格</span>'}</div></div>`;
+      }
+      return `
+        <div class="schedule-edit-slot">
+          <div class="schedule-edit-head">
+            <span class="schedule-idx">${i + 1}</span>
+            <b>${esc(scheduleActLabel(act))}</b>
+            <span class="schedule-edit-cost">体力 ${scheduleSlotCost(slot)}</span>
+          </div>
+          <div class="picks schedule-act-picks">${actChips}</div>
+          ${extra}
+        </div>`;
+    }).join('');
+    const warns = [];
+    if (draft.some(s => s && s.act === 'camp')) {
+      if (!state.campUnlocked) warns.push('外培未解锁：这个槽位自动执行时会失败跳过，先到行政楼解锁外培资质。');
+      warns.push('外培按人数扣费，排课前先确认经费够。');
+    }
+    return `
+      <div class="schedule-overlay">
+        <div class="schedule-panel">
+          <div class="schedule-head">
+            <span class="card-title">编辑课表 · ${esc(g.name)}</span>
+            <span class="schedule-head-note">调课消耗 ⚡${cost} 注意力</span>
+          </div>
+          <div class="schedule-body">
+            ${rows || '<div class="roster-empty">这一组还没有可安排的槽位。</div>'}
+            <div class="schedule-est">预计消耗 <b>⚡${cost}</b> 注意力 · 当前注意力 <b>⚡ ${att.val}/${att.cap}</b> · 课表体力合计 <b>⚡${totalCost}/${cap}</b></div>
+            <div class="schedule-note2">调课下次结算生效，不会改变本周已经执行的安排。保存后注意力 −${cost}，连续同课表周数清零。${warns.map(w => `<br><span class="schedule-warn">${esc(w)}</span>`).join('')}</div>
+          </div>
+          <div class="schedule-actions">
+            <button class="btn-ghost" type="button" data-schedule-cancel="1">取消</button>
+            <button class="btn-primary schedule-save" type="button" data-schedule-save="1">保存课表</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /** 自动推进小结（推进周数 / 暂停原因 / 最近摘要 / 当前周次与注意力） */
+  function renderAutoSummaryModal() {
+    if (!uiState.autoSummaryOpen) return '';
+    const last = state.lastAutoAdvance;
+    if (!last) return '';
+    const wi = weekInfo(state.week);
+    const att = scheduleAttention();
+    const reason = (last.reason && last.reason.text) || `已推进 ${last.weeks} 周。`;
+    const items = (last.summaries || []).slice(0, 12).map(t => `<li>${logHtml(t)}</li>`).join('');
+    return `
+      <div class="auto-summary-overlay">
+        <div class="auto-summary-panel">
+          <div class="auto-summary-head">
+            <b>自动推进小结</b>
+            <span>本次推进 ${last.weeks} 周</span>
+            <button class="btn-ghost" type="button" data-auto-summary-close="1">关闭</button>
+          </div>
+          <div class="auto-summary-body">
+            <div class="auto-summary-line">当前：<b>${wi.label} · ${wi.halfName}</b>（第 ${state.week} 回合）</div>
+            <div class="auto-summary-reason">暂停原因：${esc(reason)}</div>
+            <div class="auto-summary-stats">注意力 ⚡ ${att.val}/${att.cap} · ${esc(currentGroup().name)}体力 ${state.stamina}/${groupStaminaMax()} · 经费 ¥${state.money}</div>
+            ${items ? `<div class="auto-summary-log"><div class="auto-summary-label">最近摘要</div><ul>${items}</ul></div>` : '<div class="auto-summary-label">本次没有产生新日志。</div>'}
+          </div>
+          <button class="btn-primary auto-summary-close" type="button" data-auto-summary-close="1">继续</button>
+        </div>
+      </div>`;
+  }
+
   function renderActionCard() {
     const a = ACTS[uiState.act];
     const needsModule = a.kind === 'study' || a.exam === 'module' || a.kind === 'drill';
@@ -1465,13 +1708,15 @@
     const g = currentGroup();
     const cap = groupStaminaMax(g);
     const next = nextContestInfo();
+    const att = scheduleAttention();
     const pips = Array.from({ length: cap }, (_, i) => `<i class="dpip${i < state.stamina ? ' on' : ''}"></i>`).join('');
     return `<div class="dock">
       <div class="dock-inner">
         <span class="dock-group">${esc(g.name)}</span>
         <span class="dock-pips">${pips}</span>
-        <span class="dock-info">${state.stamina}/${cap} 体力 · ${groupMembers().length} 人</span>
+        <span class="dock-info">${state.stamina}/${cap} 体力 · ${groupMembers().length} 人 · ⚡ ${att.val}/${att.cap}</span>
         <span class="dock-next">${next ? `下一场 ${esc(next.c.name)} · ${next.w - state.week} 回合后` : '本年赛程结束'}</span>
+        <button class="btn-ghost dock-auto" type="button" data-auto-advance="1" title="按当前课表自动推进，遇到事件/比赛/考试/4 周复盘会暂停">推进到下一节点 >></button>
         <button class="btn-primary dock-advance" type="button" data-advance="1">推进到下一周 ></button>
       </div>
     </div>`;
@@ -1854,6 +2099,7 @@
       <div class="stats">${renderStats()}</div>
       <div class="grid">
         <div class="col">
+          ${renderScheduleCard()}
           <div class="card">
             <div class="card-head">
               <span class="card-title">学生与知识模块</span>
@@ -1889,6 +2135,8 @@
       ${renderAlumniModal()}
       ${renderHistoryModal()}
       ${renderArtModal()}
+      ${renderScheduleModal()}
+      ${renderAutoSummaryModal()}
       ${renderEventModal()}
       ${renderHelp()}
     `;
@@ -1896,6 +2144,12 @@
     showAchievementToasts();
     const badge = document.getElementById('weekBadge');
     if (badge) { const wi = weekInfo(state.week); badge.textContent = `${wi.label} · ${wi.halfName}`; }
+    const attBadge = document.getElementById('attentionBadge');
+    if (attBadge) {
+      const att = scheduleAttention();
+      attBadge.textContent = `⚡ ${att.val}/${att.cap}`;
+      if (attBadge.dataset) attBadge.dataset.attention = String(att.val);
+    }
     const eduBadge = document.getElementById('eduBadge');
     if (eduBadge) {
       const r = eduRating();
@@ -1958,8 +2212,12 @@
 
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
+    // 点遮罩关闭弹窗（弹窗本体不是遮罩，点击子元素不会命中这里）
+    const mask = e.target && e.target.classList ? e.target.classList : null;
+    if (mask && mask.contains('schedule-overlay')) { closeSchedule(); return; }
+    if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -2078,6 +2336,39 @@
       if (el.dataset.fireCoach) { dismissCoach(el.dataset.fireCoach); return; }
       if (el.dataset.group) { switchGroup(el.dataset.group); return; }
       if (el.dataset.recruit) { recruitCoach(); return; }
+      if (el.dataset.scheduleOpen) { openSchedule(); return; }
+      if (el.dataset.scheduleCancel) { closeSchedule(); return; }
+      if (el.dataset.scheduleSave) { saveSchedule(); return; }
+      if (el.dataset.scheduleAct) {
+        const i = Number(el.dataset.scheduleSlot);
+        const draft = scheduleDraftOf();
+        if (draft[i]) draft[i] = scheduleNormalizeSlot(draft[i], el.dataset.scheduleAct);
+        render();
+        return;
+      }
+      if (el.dataset.scheduleMod) {
+        const i = Number(el.dataset.scheduleSlot);
+        const draft = scheduleDraftOf();
+        if (draft[i]) draft[i] = Object.assign({}, draft[i], { mod: el.dataset.scheduleMod });
+        render();
+        return;
+      }
+      if (el.dataset.scheduleDrillmode) {
+        const i = Number(el.dataset.scheduleSlot);
+        const draft = scheduleDraftOf();
+        if (draft[i]) draft[i] = Object.assign({}, draft[i], { mode: el.dataset.scheduleDrillmode });
+        render();
+        return;
+      }
+      if (el.dataset.scheduleStyle) {
+        const i = Number(el.dataset.scheduleSlot);
+        const draft = scheduleDraftOf();
+        if (draft[i]) draft[i] = Object.assign({}, draft[i], { style: el.dataset.scheduleStyle });
+        render();
+        return;
+      }
+      if (el.dataset.autoAdvance) { doAutoAdvance(); return; }
+      if (el.dataset.autoSummaryClose) { closeAutoSummary(); return; }
       if (el.dataset.act) {
         uiState.act = el.dataset.act;
         if (!['camp', 'self'].includes(uiState.act) && uiState.mod === CAMP_ALL_MODULE) uiState.mod = '力学';

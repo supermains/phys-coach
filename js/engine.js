@@ -1348,6 +1348,7 @@
       archiveOpen: false, archiveSid: null, contestOpen: false, contestView: null,
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
       drillMode: 'combo', drillStyle: 'est',
+      scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false,
       recruitSel: {}, helpSearch: '', lastReportSeason: null
     };
   }
@@ -1362,6 +1363,9 @@
     if (!TIERS.includes(u.campDiff)) u.campDiff = 'C';
     if (!DRILL_MODES[u.drillMode]) u.drillMode = 'combo';
     if (!STYLE_DEFS.some(x => x.id === u.drillStyle)) u.drillStyle = 'est';
+    if (typeof u.scheduleOpen !== 'boolean') u.scheduleOpen = false;
+    if (!Array.isArray(u.scheduleDraft)) u.scheduleDraft = null;
+    if (typeof u.autoSummaryOpen !== 'boolean') u.autoSummaryOpen = false;
     if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
     return u;
   }
@@ -1435,7 +1439,9 @@
       artQueue: [],
       artSeen: {},
       contract: null,
-      groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA }],
+      groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA, schedule: SCHEDULE_DEFAULT.map(x => ({ ...x })), scheduleSig: '', staleWeeks: 0 }],
+      attention: ATTENTION.start,
+      attentionCap: ATTENTION.cap,
       coaches: 0,
       source: 0,
       scout: SOURCE_TIERS.map(t => t.startStep || 0),
@@ -2397,7 +2403,7 @@
         let profSum = 0, styleSum = 0;
         if (modeId !== 'style') {
           mods.forEach(m => {
-            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus());
+            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus()) * scheduledGainMul;
             const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
             const before = s.prof[m] || 0;
             s.prof[m] = Math.max(0, Math.min(100, before + gain));
@@ -2407,7 +2413,7 @@
         }
         if (modeId !== 'single') {
           sts.forEach(id => {
-            const base = BASE_STYLE_GAIN[tierIndex(s.xp[mod] || 0)] * mode.eff * (modeId === 'combo' ? aff : 1);
+            const base = BASE_STYLE_GAIN[tierIndex(s.xp[mod] || 0)] * mode.eff * (modeId === 'combo' ? aff : 1) * scheduledGainMul;
             const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
             const before = s.styleProf[id] || 0;
             s.styleProf[id] = Math.max(0, Math.min(100, before + gain));
@@ -2507,7 +2513,7 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s))), a.spread);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s) * scheduledGainMul)), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -2753,6 +2759,148 @@
     return done > 0;
   }
 
+  /* ============================== v8 切片 B：课表 / 自动推进 / 注意力 ============================== */
+
+  let scheduledGainMul = 1;
+  let batching = false;
+
+  function scheduleSignature(list) {
+    return (list || []).map(x => [x.act, x.mod || '', x.mode || '', x.style || ''].join(':')).join('|');
+  }
+  function defaultScheduleFor(n) {
+    const len = Math.max(1, Math.min(5, n || MAX_STAMINA));
+    const out = SCHEDULE_DEFAULT.map(x => ({ ...x }));
+    while (out.length < len) out.push({ act: 'sport' });
+    return out.slice(0, len);
+  }
+  function normalizeSchedule(list, n) {
+    const len = Math.max(1, Math.min(5, n || MAX_STAMINA));
+    if (!Array.isArray(list)) return defaultScheduleFor(len);
+    const out = [];
+    for (let i = 0; i < len; i++) {
+      const raw = list[i];
+      if (!raw || !SCHEDULE_ACTS.includes(raw.act)) { out.push({ act: 'sport' }); continue; }
+      const slot = { act: raw.act };
+      if (['class', 'self', 'drill', 'camp'].includes(raw.act)) slot.mod = MODULES.includes(raw.mod) ? raw.mod : MODULES[0];
+      if (raw.act === 'drill') {
+        slot.mode = DRILL_MODES[raw.mode] ? raw.mode : 'combo';
+        const unlocked = unlockedStyles().map(x => x.id);
+        slot.style = unlocked.includes(raw.style) ? raw.style : unlocked[0];
+      }
+      out.push(slot);
+    }
+    return out;
+  }
+  function groupSchedule(g) {
+    if (!g) return [];
+    const len = groupStaminaMax(g);
+    if (!Array.isArray(g.schedule) || g.schedule.length !== len) {
+      g.schedule = normalizeSchedule(g.schedule, len);
+      g.scheduleSig = scheduleSignature(g.schedule);
+      g.staleWeeks = 0;
+    }
+    return g.schedule;
+  }
+  function staleMulOf(g) {
+    const stale = (g && g.staleWeeks) || 0;
+    if (stale <= STALE.graceWeeks) return 1;
+    return Math.max(STALE.minMul, 1 - STALE.perWeek * (stale - STALE.graceWeeks));
+  }
+  function setGroupSchedule(gid, slots) {
+    const g = state.groups.find(x => x.id === gid);
+    if (!g) return { ok: false, msg: '分组不存在。' };
+    const list = normalizeSchedule(slots, groupStaminaMax(g));
+    if (scheduleSignature(list) === scheduleSignature(groupSchedule(g))) {
+      return { ok: false, msg: '课表没有变化。' };
+    }
+    const cost = ATTENTION.scheduleCost;
+    if ((state.attention || 0) < cost) return { ok: false, msg: `注意力不足：调课需要 ${cost} 点（当前 ${state.attention || 0}）。` };
+    state.attention -= cost;
+    g.schedule = list;
+    g.scheduleSig = scheduleSignature(list);
+    g.staleWeeks = 0;
+    pushLog(`[[b:课表]]「${g.name}」已调整（消耗 ${cost} 点注意力）。`);
+    save();
+    uiRender();
+    return { ok: true };
+  }
+
+  /** 按课表执行一周（所有组），期间不写存档、不渲染 */
+  function runScheduledWeek() {
+    const prevGroup = uiState.groupId;
+    const prevMul = scheduledGainMul;
+    const oldRender = uiRender;
+    batching = true; suppressSave = true; uiRender = () => {};
+    try {
+      state.groups.forEach(g => {
+        const list = groupSchedule(g);
+        const sig = scheduleSignature(list);
+        if (sig === g.scheduleSig) g.staleWeeks = (g.staleWeeks || 0) + 1;
+        else g.staleWeeks = 0;
+        g.scheduleSig = sig;
+        scheduledGainMul = staleMulOf(g);
+        uiState.groupId = g.id;
+        const members = state.students.filter(s => s.groupId === g.id && !s.sick && !s.leave);
+        if (!members.length) return;
+        uiState.sid = members[0].id;
+        for (const slot of list) {
+          if (!slot) continue;
+          const a = ACTS[slot.act];
+          if (!a) continue;
+          if (state.stamina < (a.stamina || 1)) break;
+          applyAction(slot.act, slot.mod || MODULES[0], members[0].id, { scheduled: true, mode: slot.mode, style: slot.style });
+        }
+        if (scheduledGainMul < 1) members.forEach(s => coachAddStress(s, STALE.stressPerWeek));
+      });
+    } finally {
+      uiState.groupId = prevGroup;
+      scheduledGainMul = prevMul;
+      batching = false; suppressSave = false; uiRender = oldRender;
+    }
+    save();
+  }
+
+  function contestDoneThisWeek(week) {
+    return CONTESTS.some(c => {
+      const key = seasonOf(week) + ':' + c.id;
+      return contestWeek(c) === week && state.contests[key] && state.contests[key].done;
+    });
+  }
+  function autoPauseReason(prevWeek) {
+    if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
+    if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
+    if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
+    if (prevWeek && contestDoneThisWeek(prevWeek)) return { key: 'contest', text: '本周比赛刚刚结束，查看成绩后再推进。' };
+    if (prevWeek && state.lastAcademic && state.lastAcademic.week === prevWeek) return { key: 'academic', text: '本周课内考试已结束。' };
+    if ((state.students || []).some(s => (s.stress || 0) >= 85)) return { key: 'stress', text: '有学生压力 ≥85，建议先处理。' };
+    if (state.retire && state.retire.list && state.retire.list.length) return { key: 'retire', text: '有学生面临退役判定，可先谈话。' };
+    return null;
+  }
+  /** 按课表自动推进，遇到事件/比赛/考试/阈值/4 周复盘时停下 */
+  function advanceToNextStop(maxWeeks) {
+    const limit = Math.max(1, Math.min(AUTO_ADVANCE.maxWeeks * 3, Number(maxWeeks) || AUTO_ADVANCE.maxWeeks));
+    const logsBefore = state.log.length;
+    let weeks = 0;
+    let reason = null;
+    for (let i = 0; i < limit; i++) {
+      const pre = autoPauseReason(0);
+      if (pre && ['ended', 'event', 'recruit', 'stress', 'retire'].includes(pre.key)) { reason = pre; break; }
+      const executedWeek = state.week;
+      runScheduledWeek();
+      advanceWeek();
+      weeks += 1;
+      const post = autoPauseReason(executedWeek);
+      if (post) { reason = post; break; }
+      if (weeks >= AUTO_ADVANCE.stageWeeks) { reason = { key: 'stage', text: `已推进 ${weeks} 周，建议复盘课表与熟练度。` }; break; }
+    }
+    if (!reason) reason = { key: 'done', text: `已推进 ${weeks} 周。` };
+    const summaries = state.log.slice(logsBefore).map(l => l.text).filter(t => !/^结算：/.test(t)).slice(-12);
+    state.lastAutoAdvance = { weeks, reason, summaries, week: state.week };
+    save();
+    uiRender();
+    return state.lastAutoAdvance;
+  }
+
   function advanceWeek() {
     if (state.ended) return;
     state.weekPlan = [];
@@ -2773,6 +2921,8 @@
     });
     if (state.ended) return;
     applyTrainingDecay();
+    state.attentionCap = state.attentionCap || ATTENTION.cap;
+    state.attention = Math.min(state.attentionCap, (state.attention || 0) + ATTENTION.recoverPerWeek);
     if (state.recruitPending) autoRecruitStudents();
     // 考试价格冷却：每周回落一层
     Object.keys(state.heat).forEach(k => {
@@ -3310,7 +3460,9 @@
     return list;
   }
 
+  let suppressSave = false;
   function save() {
+    if (suppressSave) return;
     if (!STORAGE_OK) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
@@ -3428,7 +3580,10 @@
       obj.groups = obj.groups.slice(0, MAX_GROUPS).map((g, i) => ({
         id: g.id || 'g' + (i + 1),
         name: g.name || (i + 1) + ' 组',
-        stamina: Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))
+        stamina: Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA)),
+        schedule: normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))),
+        scheduleSig: scheduleSignature(normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA)))),
+        staleWeeks: typeof g.staleWeeks === 'number' ? g.staleWeeks : 0
       }));
       obj.coaches = Math.max(0, Math.min(MAX_GROUPS - 1, typeof obj.coaches === 'number' ? obj.coaches : obj.groups.length - 1));
       const gids = obj.groups.map(g => g.id);
@@ -3479,6 +3634,8 @@
       // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
       if (!obj.reform || typeof obj.reform !== 'object') obj.reform = { generation: 1 };
+      if (typeof obj.attention !== 'number') obj.attention = ATTENTION.start;
+      if (typeof obj.attentionCap !== 'number') obj.attentionCap = ATTENTION.cap;
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
       if (typeof obj.schoolClass !== 'number' || obj.schoolClass < 1 || obj.schoolClass > 3) obj.schoolClass = 1;
       if (!Array.isArray(obj.yearly)) obj.yearly = [];
@@ -3621,6 +3778,7 @@
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
+    scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, advanceToNextStop, autoPauseReason,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,

@@ -624,3 +624,24 @@ const DRILL_MODES = {
 };
 const BASE_PROF_GAIN = [3, 4, 6, 8, 10];   // 组合练习：模块熟练收益（D~S）
 const BASE_STYLE_GAIN = [2, 3, 4, 5, 6];   // 组合练习：风格熟练收益（D~S）
+
+
+/* ============================== v8 切片 B：课表 / 自动推进 / 注意力 ============================== */
+
+// 教练注意力：调课消耗，每周自动恢复
+const ATTENTION = { cap: 10, start: 10, recoverPerWeek: 1, scheduleCost: 1 };
+
+// 同课表疲劳：连续同一课表，学习收益递减并增加压力
+const STALE = { graceWeeks: 2, perWeek: 0.05, minMul: 0.75, stressPerWeek: 2 };
+
+// 自动推进：一次最多推进几周；每 4 周强制复盘
+const AUTO_ADVANCE = { maxWeeks: 8, stageWeeks: 4 };
+
+// 课表允许的动作（每槽位 1 体力；camp 占 2 体力）
+const SCHEDULE_ACTS = ['class', 'self', 'drill', 'sport', 'walk', 'meal', 'camp'];
+
+const SCHEDULE_DEFAULT = [
+  { act: 'class', mod: '力学' },
+  { act: 'self', mod: '力学' },
+  { act: 'sport' }
+];

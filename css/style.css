@@ -1315,3 +1315,155 @@ body{
   .topbar .week-badge{font-size:10.5px;padding:2px 7px}
   .topbar .edu-badge{font-size:10px;padding:2px 6px}
 }
+
+/* ============================== v8 切片 B：教练注意力 / 组级课表 / 自动推进 ============================== */
+/* 顶栏注意力徽章（与 week-badge 同款，暖色突出） */
+.badge{
+  font-size:12px;font-weight:650;padding:5px 11px;border-radius:999px;
+  background:#fff7d6;color:#8a6500;border:1px solid #f3e19a;white-space:nowrap;
+}
+[data-theme="8bit"] .badge{
+  background:var(--accent-soft);color:var(--ink);
+  border:2px solid var(--line);font-weight:700;
+}
+
+/* 主界面课表卡 */
+.schedule-card.stale{border-color:var(--bad)}
+.schedule-stale{
+  margin:10px 16px 0;padding:6px 10px;
+  border:1px solid var(--bad);background:rgba(179,53,47,.10);
+  color:#8f2a24;font-size:11.5px;line-height:1.6;
+}
+[data-theme="8bit"] .schedule-stale{
+  border:2px dashed var(--bad);background:#fbe3e1;color:#8f2a24;font-weight:700;
+}
+.schedule-list{display:flex;flex-direction:column;gap:6px;padding:12px 16px 0}
+.schedule-slot{
+  display:flex;align-items:center;gap:8px;padding:6px 9px;
+  border:1px solid var(--line-soft);background:#fbfcfe;font-size:12px;
+}
+[data-theme="8bit"] .schedule-slot{border:2px solid var(--line);background:#fffdf2}
+.schedule-idx{
+  flex:none;width:20px;height:20px;display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent);
+  border:1px solid var(--line);font-size:10.5px;font-weight:700;
+}
+.schedule-act{flex:none;min-width:52px;font-weight:650}
+.schedule-meta{
+  flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:var(--muted);font-size:11px;
+}
+.schedule-cost{
+  flex:none;font-size:11px;padding:0 6px;line-height:1.7;
+  background:#fff7d6;color:#8a6500;border:1px solid #f3e19a;
+}
+[data-theme="8bit"] .schedule-cost{background:var(--accent-soft);border:2px solid var(--line);color:var(--ink)}
+.schedule-lock{
+  margin-left:4px;padding:0 5px;font-size:10px;font-weight:600;
+  background:#fbe3e1;color:#b42318;border:1px solid #d04648;
+}
+.schedule-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px 4px}
+.schedule-edit{
+  border:1px solid var(--line);background:#fffdf2;color:var(--ink);
+  font-size:12px;padding:5px 12px;cursor:pointer;
+}
+.schedule-edit:hover{background:var(--accent-soft);border-color:var(--accent)}
+[data-theme="8bit"] .schedule-edit{border:2px solid var(--line);background:var(--card);color:var(--ink);font-family:var(--font-pixel)}
+.schedule-note{flex:1;min-width:120px;font-size:11px;color:var(--muted);line-height:1.6}
+.schedule-hint{padding:0 16px 12px;font-size:10.5px;color:var(--muted);line-height:1.6}
+
+/* 课表编辑弹窗 */
+.schedule-overlay{
+  position:fixed;inset:0;z-index:1800;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(20,12,28,.55);
+}
+.schedule-panel{
+  width:min(760px,100%);max-height:min(88vh,860px);display:flex;flex-direction:column;
+  background:var(--card);border:2px solid var(--line);box-shadow:6px 6px 0 #140c1c;
+}
+.schedule-head{
+  display:flex;align-items:baseline;gap:10px;padding:10px 16px;
+  background:var(--ink);border-bottom:2px solid var(--line);
+}
+.schedule-head .card-title{color:var(--accent-soft);background:none;font-size:13px;font-weight:700}
+.schedule-head-note{margin-left:auto;font-size:11px;color:#b9ae8f}
+.schedule-body{overflow:auto;padding:12px 16px}
+.schedule-edit-slot{
+  border:1px solid var(--line);background:#fffdf2;padding:9px 11px;margin-bottom:10px;
+}
+[data-theme="8bit"] .schedule-edit-slot{border:2px solid var(--line);box-shadow:2px 2px 0 #140c1c}
+.schedule-edit-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.schedule-edit-head b{font-size:12.5px}
+.schedule-edit-cost{margin-left:auto;font-size:11px;color:var(--muted)}
+.schedule-act-picks{margin-top:0}
+.schedule-field{display:flex;align-items:flex-start;gap:8px;margin-top:6px}
+.schedule-field-label{flex:none;min-width:34px;padding-top:5px;font-size:11px;color:var(--muted)}
+.schedule-field .picks{margin-top:0;flex:1}
+.schedule-est{
+  margin-top:10px;padding:8px 10px;font-size:12px;line-height:1.6;
+  border:1px solid var(--line);background:var(--accent-soft);
+}
+[data-theme="8bit"] .schedule-est{border:2px solid var(--line);box-shadow:2px 2px 0 #140c1c}
+.schedule-note2{margin:8px 0 2px;font-size:11px;color:var(--muted);line-height:1.7}
+.schedule-warn{color:#b42318;font-weight:600}
+.schedule-actions{
+  display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;
+  border-top:2px solid var(--line);background:#f3ecce;
+}
+.schedule-actions .btn-ghost{border:1px solid var(--line);background:#fffdf2;color:var(--ink);padding:6px 14px;font-size:12px}
+[data-theme="8bit"] .schedule-actions .btn-ghost{border:2px solid var(--line);background:var(--card)}
+.schedule-save{width:auto;padding:7px 18px;font-size:12px}
+
+/* 自动推进小结 */
+.auto-summary-overlay{
+  position:fixed;inset:0;z-index:1800;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(20,12,28,.55);
+}
+.auto-summary-panel{
+  width:min(520px,100%);max-height:min(80vh,720px);display:flex;flex-direction:column;
+  background:var(--card);border:2px solid var(--line);box-shadow:6px 6px 0 #140c1c;
+}
+.auto-summary-head{
+  display:flex;align-items:baseline;gap:10px;padding:10px 16px;
+  background:var(--ink);border-bottom:2px solid var(--line);
+}
+.auto-summary-head b{color:var(--accent-soft);font-size:13px}
+.auto-summary-head span{color:#b9ae8f;font-size:11px}
+.auto-summary-head .btn-ghost{margin-left:auto;color:#b9ae8f;padding:2px 8px}
+.auto-summary-body{overflow:auto;padding:12px 16px}
+.auto-summary-line{font-size:12.5px;margin-bottom:6px}
+.auto-summary-reason{
+  margin-bottom:8px;padding:5px 9px;font-size:12px;line-height:1.7;color:var(--ink-2);
+  border-left:3px solid var(--accent);background:var(--accent-soft);
+}
+[data-theme="8bit"] .auto-summary-reason{border-left:4px solid var(--accent);background:var(--accent-soft);color:var(--ink)}
+.auto-summary-stats{font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.6}
+.auto-summary-label{font-size:11px;color:var(--muted);margin-bottom:4px}
+.auto-summary-log ul{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}
+.auto-summary-log li{font-size:11px;line-height:1.7;padding:3px 0;border-bottom:1px dashed var(--line-soft)}
+.auto-summary-close{width:auto;margin:10px 16px 14px;align-self:flex-end;padding:7px 20px;font-size:12px}
+
+/* 推进坞：自动推进按钮 */
+.dock-auto{
+  flex:none;padding:7px 13px;font-size:12px;white-space:nowrap;
+  border:1px solid var(--line);background:#fffdf2;color:var(--ink);
+}
+.dock-auto:hover{background:var(--accent-soft);border-color:var(--accent)}
+[data-theme="8bit"] .dock-auto{
+  background:var(--accent-soft);color:var(--ink);
+  border:2px solid #000;box-shadow:3px 3px 0 #000 !important;
+}
+[data-theme="8bit"] .dock-auto:hover{background:var(--accent);color:#fff}
+
+/* 窄屏：弹窗铺满、课表字段纵向排 */
+@media (max-width:560px){
+  .schedule-overlay,.auto-summary-overlay{padding:0;align-items:stretch}
+  .schedule-panel,.auto-summary-panel{width:100%;max-height:100vh;border:0}
+  .schedule-field{flex-direction:column;gap:2px}
+  .schedule-field-label{padding-top:0}
+}
+@media (max-width:420px){
+  .topbar .badge{font-size:10.5px;padding:2px 7px}
+  .dock-auto{padding:5px 8px;font-size:11px}
+}
+[data-theme="8bit"] .schedule-card.stale{border-color:var(--bad) !important;border-left-width:4px}
