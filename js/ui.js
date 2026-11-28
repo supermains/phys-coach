@@ -121,15 +121,45 @@
       <button class="btn-ghost clock-btn clock-speed-cycle" type="button" data-clock-speed-cycle="1" title="切换速度（1x / 2x / 4x）">${speed}x</button>
       <button class="btn-ghost clock-btn" type="button" data-clock-settings="1" title="自动推进设置">⚙</button>`;
   }
+  const PAUSE_LABELS = {
+    ready: '准备就绪', manual: '手动暂停', hidden: '切到后台', event: '学生事件',
+    recruit: '招生季', contest: '比赛结束', academic: '课内考试', eval: '学年评估',
+    money: '经费不足', stress: '学生压力', retire: '退役判定', reform: '考纲改革',
+    stale: '同课表疲劳', summary: '阶段小结', ended: '本局结束', legacy: '回合制'
+  };
+  function renderPauseActions(lp) {
+    const btn = (attr, label) => `<button class="btn-ghost" type="button" ${attr}>${label}</button>`;
+    switch (lp.key) {
+      case 'stress':
+      case 'retire': return btn('data-tab="coach"', '去处理');
+      case 'money': return btn('data-tab="admin"', '去行政楼');
+      case 'recruit': return btn('data-tab="admin"', '去招生');
+      case 'stale': return btn('data-schedule-open="1"', '去调课');
+      case 'summary': return btn('data-auto-summary-open="1"', '查看小结');
+      case 'contest':
+      case 'academic': return btn('data-tab="coach"', '查看记录');
+      default: return '';
+    }
+  }
   function renderAutoBanner() {
     if (!autoMode()) return '';
     const lp = state.clock.lastPause || {};
     if (autoRunning()) {
       return `<div class="auto-banner running"><span>自动推进中 · ${state.clock.speed || 1}x</span><button class="btn-ghost" type="button" data-clock-toggle="1">暂停</button></div>`;
     }
-    const text = lp.text || '已暂停';
-    return `<div class="auto-banner paused"><span>${esc(text)}</span><button class="btn-primary" type="button" data-clock-toggle="1">继续</button>${lp.key === 'summary' ? '<button class="btn-ghost" type="button" data-auto-summary-open="1">查看小结</button>' : ''}</div>`;
+    const label = PAUSE_LABELS[lp.key] || '自动暂停';
+    const when = weekInfo(state.week).short;
+    const detail = lp.detail || (lp.key === 'ready' ? '点「继续」开始按课表自动推进；可在顶栏 ⚙ 调整暂停条件。' : '');
+    return `<div class="auto-banner paused">
+      <div class="auto-pause-main">
+        <div class="auto-pause-head"><span class="auto-pause-tag">${label}</span><span class="auto-pause-when">${when}</span></div>
+        <div class="auto-pause-text">${esc(lp.text || '自动推进已暂停')}</div>
+        ${detail ? `<div class="auto-pause-detail">${esc(detail)}</div>` : ''}
+      </div>
+      <div class="auto-pause-actions">${renderPauseActions(lp)}<button class="btn-primary" type="button" data-clock-toggle="1">继续</button></div>
+    </div>`;
   }
+
   function renderClockSettings() {
     if (!uiState.clockSettingsOpen) return '';
     const ps = Object.assign({}, CLOCK.pauseDefaults, state.clock.pauseSettings || {});

@@ -74,16 +74,27 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(methodHtml.includes('+0.0%'), '方法论卡开局没有显示 +0.0%');
 }
 
-/* 自动时钟：顶栏控件 + 默认暂停横幅 */
+/* 自动时钟：顶栏控件 + 默认暂停横幅 + 暂停原因详情 */
 {
   G.reset({ neutral: true });
   sb.GameUI.render();
   const bar = els.get('clockBar') ? els.get('clockBar').innerHTML : '';
   check(/data-clock-toggle/.test(bar) && /data-clock-settings/.test(bar), '顶栏缺少自动时钟控件');
-  const app = els.get('app').innerHTML;
-  check(/自动推进已就绪/.test(app), '自动推进默认暂停横幅缺失');
+  const defaultApp = els.get('app').innerHTML;
+  check(/自动推进已就绪/.test(defaultApp), '自动推进默认暂停横幅缺失');
   const tb = els.get('timeBar') ? els.get('timeBar').innerHTML : '';
   check(/上半月|下半月/.test(tb) && /学年/.test(tb), '底部月份时间条缺失');
+
+  const st = G.getState();
+  st.clock.auto = true;
+  st.clock.suspended = true;
+  st.clock.lastPause = { key: 'stress', text: '学生压力过高：张三 92（阈值 85）', detail: '可安排体育/散步，或谈心降压。' };
+  sb.GameUI.render();
+  const appText = els.get('app').innerHTML;
+  check(/学生压力/.test(appText), '自动暂停横幅没有显示暂停类别');
+  check(/张三 92/.test(appText), '自动暂停横幅没有显示具体学生');
+  check(/谈心降压/.test(appText), '自动暂停横幅没有显示处理建议');
+  check(/去处理/.test(appText), '自动暂停横幅没有快捷处理按钮');
 }
 
 /* 课表卡：单科练习不能出现风格名（旧档/切换模式后残留 style 也不显示） */

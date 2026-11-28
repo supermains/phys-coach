@@ -2983,42 +2983,145 @@
     const c = state.clock || {};
     return Object.assign({}, CLOCK.pauseDefaults, c.pauseSettings || {});
   }
-  function anyStressHigh() {
-    return (state.students || []).some(s => (s.stress || 0) >= CLOCK.stressThreshold);
+  function highStressStudents() {
+    return (state.students || [])
+      .filter(s => !s.sick && !s.leave && (s.stress || 0) >= CLOCK.stressThreshold)
+      .sort((a, b) => (b.stress || 0) - (a.stress || 0));
+  }
+  function anyStressHigh() { return highStressStudents().length > 0; }
+  function namesOf(list, max) {
+    const names = list.slice(0, max || 3).map(s => s.name);
+    return names.join('、') + (list.length > (max || 3) ? ` 等 ${list.length} 人` : '');
+  }
+  function pauseStress() {
+    const list = highStressStudents();
+    if (!list.length) return null;
+    return {
+      key: 'stress',
+      text: `学生压力过高：${list.slice(0, 3).map(s => `${s.name} ${Math.round(s.stress)}`).join('、')}${list.length > 3 ? ` 等 ${list.length} 人` : ''}（阈值 ${CLOCK.stressThreshold}）`,
+      detail: '可安排体育/散步/聚餐，或找学生谈心降压；压力 ≥85 的学生不处理会继续累积。'
+    };
+  }
+  function pauseMoney() {
+    const money = Math.round(state.money || 0);
+    const cost = weeklyCost();
+    if (money > 0 && money >= cost) return null;
+    return {
+      key: 'money',
+      text: `经费不足：现有 ¥${money}，本周固定支出约 ¥${cost}`,
+      detail: '可以去行政楼签约机构/调整设施，或减少外培等高支出安排。'
+    };
+  }
+  function pauseRetire() {
+    const list = (state.retire && state.retire.list) || [];
+    if (!list.length) return null;
+    const names = list.slice(0, 3).map(x => { const s = findStudent(x.sid); return s ? s.name : '已离队'; });
+    return {
+      key: 'retire',
+      text: `有 ${list.length} 名学生面临退役判定：${names.join('、')}${list.length > 3 ? ' 等' : ''}`,
+      detail: '可以先谈话（谈心/家访）降低退役概率，不谈的话两周后会结算。'
+    };
+  }
+  function pauseStale() {
+    const groups = (state.groups || []).filter(g => (g.staleWeeks || 0) >= 3);
+    if (!groups.length) return null;
+    return {
+      key: 'stale',
+      text: `同课表疲劳：${groups.map(g => `${g.name} 连续 ${g.staleWeeks} 周`).join('、')}`,
+      detail: '调课可以重置疲劳；连续同课表会降低学习收益并增加压力。'
+    };
+  }
+  function pauseEvent() {
+    const ev = state.events && state.events.pending;
+    if (!ev) return null;
+    const def = eventById(ev.id);
+    const stu = findStudent(ev.sid);
+    return {
+      key: 'event',
+      text: `学生事件：${(def && def.title) || ev.title || ev.id}${stu ? `（${stu.name}）` : ''}`,
+      detail: '处理完事件后才能继续自动推进。'
+    };
+  }
+  function pauseRecruit() {
+    if (!state.recruitPending) return null;
+    return {
+      key: 'recruit',
+      text: '招生季：需要先完成今年招生',
+      detail: `当前在校 ${state.students.length} 人；去行政楼完成招生后才能进入 8 月。`
+    };
+  }
+  function pauseContest(executedWeek) {
+    const e = state.lastContest;
+    if (!e || e.week !== executedWeek || e.empty) return null;
+    const mine = (e.results || []).length;
+    return {
+      key: 'contest',
+      text: `比赛结束：${e.name || '本场比赛'}${mine ? `（本校 ${mine} 人参赛）` : ''}`,
+      detail: '查看成绩和奖项后再继续；下一场倒计时在底部时间条。'
+    };
+  }
+  function pauseAcademic(executedWeek) {
+    const a = state.lastAcademic;
+    if (!a || a.week !== executedWeek) return null;
+    return {
+      key: 'academic',
+      text: `课内考试结束：${a.month} 月，平均 ${Math.round(a.avg || 0)} 分`,
+      detail: '查看课内考试报告；期中考成绩会影响家长/学生状态。'
+    };
+  }
+  function pauseEval() {
+    const ev = state.lastEval;
+    if (!ev) return null;
+    const label = ({ excellent: '优秀', pass: '合格', warn: '警示', fail: '不合格' })[ev.result] || ev.result;
+    return {
+      key: 'eval',
+      text: `学年评估：第 ${ev.season} 学年${label}，信任 ${ev.trustBefore} → ${ev.trustAfter}（${ev.rating}）`,
+      detail: '查看年度报告；评估不达标会影响信任甚至撤并。'
+    };
+  }
+  function pauseReform(before) {
+    const ann = state.reform ? state.reform.announced : 1;
+    const gen = state.reform ? state.reform.generation : 1;
+    const diff = [];
+    if (ann > (before.reformAnn || 1)) diff.push(`第 ${ann} 代考纲预告`);
+    if (gen > (before.reformGen || 1)) diff.push(`第 ${gen} 代考纲生效`);
+    if (!diff.length) return null;
+    return {
+      key: 'reform',
+      text: `考纲改革：${diff.join('、')}`,
+      detail: '可以提前训练新增风格/模块；新内容前 2 学年考察权重较低。'
+    };
   }
   function autoBlockReason() {
-    if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
-    if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
-    if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
+    if (state.ended) return { key: 'ended', text: `学校被撤并：${(state.ended && state.ended.reason) || '本局结束'}`, detail: '本局已结束，可以重开。' };
+    const ev = pauseEvent();
+    if (ev) return ev;
+    const rc = pauseRecruit();
+    if (rc) return rc;
     const ps = clockSettings();
-    if (ps.money && ((state.money || 0) <= 0 || (state.money || 0) < weeklyCost())) return { key: 'money', text: '经费不足，先处理财务再继续。' };
-    if (ps.stress && anyStressHigh()) return { key: 'stress', text: `有学生压力 ≥${CLOCK.stressThreshold}，建议先处理。` };
-    if (ps.retire && state.retire && state.retire.list && state.retire.list.length) return { key: 'retire', text: '有学生面临退役判定，可先谈话。' };
+    if (ps.money) { const m = pauseMoney(); if (m) return m; }
+    if (ps.stress) { const st = pauseStress(); if (st) return st; }
+    if (ps.retire) { const rt = pauseRetire(); if (rt) return rt; }
     return null;
   }
   function autoPostPause(executedWeek, before) {
-    if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
+    if (state.ended) return { key: 'ended', text: `学校被撤并：${(state.ended && state.ended.reason) || '本局结束'}`, detail: '本局已结束，可以重开。' };
     const ps = clockSettings();
     if (ps.eval && ((state.yearly || []).length > (before.yearly || 0) || (state.lastEval && state.lastEval.season === seasonOf(executedWeek)))) {
-      return { key: 'eval', text: '学年评估已完成，可查看年度报告。' };
+      const ev = pauseEval();
+      if (ev) return ev;
     }
-    if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
-    if (ps.contest && state.lastContest && state.lastContest.week === executedWeek && !state.lastContest.empty) {
-      return { key: 'contest', text: '本周比赛已结束，查看成绩后再继续。' };
-    }
-    if (ps.academic && state.lastAcademic && state.lastAcademic.week === executedWeek) {
-      return { key: 'academic', text: '本周课内考试已结束。' };
-    }
-    if (ps.reform && state.reform && (state.reform.announced > (before.reformAnn || 1) || state.reform.generation > (before.reformGen || 1))) {
-      return { key: 'reform', text: '考纲改革有更新（预告或生效），可调整训练计划。' };
-    }
-    if (ps.money && ((state.money || 0) <= 0 || (state.money || 0) < weeklyCost())) {
-      return { key: 'money', text: '经费不足，先处理财务再继续。' };
-    }
-    if (ps.stress && anyStressHigh()) return { key: 'stress', text: `有学生压力 ≥${CLOCK.stressThreshold}，建议先处理。` };
-    if (ps.retire && state.retire && state.retire.list && state.retire.list.length) return { key: 'retire', text: '有学生面临退役判定，可先谈话。' };
-    if (ps.stale && (state.groups || []).some(g => (g.staleWeeks || 0) >= 3)) return { key: 'stale', text: '有分组连续同课表 ≥3 周，学习效率下降。' };
-    if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
+    const ev = pauseEvent();
+    if (ev) return ev;
+    if (ps.contest) { const c = pauseContest(executedWeek); if (c) return c; }
+    if (ps.academic) { const a = pauseAcademic(executedWeek); if (a) return a; }
+    if (ps.reform) { const r = pauseReform(before); if (r) return r; }
+    if (ps.money) { const m = pauseMoney(); if (m) return m; }
+    if (ps.stress) { const st = pauseStress(); if (st) return st; }
+    if (ps.retire) { const rt = pauseRetire(); if (rt) return rt; }
+    if (ps.stale) { const sl = pauseStale(); if (sl) return sl; }
+    const rc = pauseRecruit();
+    if (rc) return rc;
     return null;
   }
   /** 自动推进 n 周，遇到暂停条件即停；不依赖 UI 定时器，便于测试 */
@@ -3048,7 +3151,7 @@
       const ps = clockSettings();
       if (ps.summary && state.week % CLOCK.summaryWeeks === 0 && state.week !== clock.lastSummaryWeek) {
         clock.lastSummaryWeek = state.week;
-        pause = { key: 'summary', text: `每 ${CLOCK.summaryWeeks} 周小结：已到第 ${state.week} 周。` };
+        pause = { key: 'summary', text: `阶段小结：已到第 ${state.week} 周（每 ${CLOCK.summaryWeeks} 周一次）`, detail: '确认一下课表、经费和学生状态，再继续自动推进。' };
         break;
       }
     }

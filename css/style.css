@@ -1515,7 +1515,14 @@ body{
 .clock-speed[aria-pressed="true"] { background: var(--accent, #d04648); color: #fff; }
 .auto-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 2px solid var(--line, #140c1c); background: var(--card, #fbf6e2); font-size: 12px; }
 .auto-banner.running { border-color: var(--ok, #346524); }
-.auto-banner.paused { border-color: var(--accent, #d04648); }
+.auto-banner.paused { border-color: var(--accent, #d04648); align-items: flex-start; flex-wrap: wrap; gap: 6px 10px; }
+.auto-pause-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 320px; min-width: 0; }
+.auto-pause-head { display: flex; align-items: center; gap: 8px; }
+.auto-pause-tag { display: inline-block; padding: 1px 7px; border: 1px solid var(--line, #140c1c); background: var(--accent, #d04648); color: #fff; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.auto-pause-when { font-size: 10.5px; color: var(--muted, #6b5b3e); }
+.auto-pause-text { font-weight: 700; font-size: 12px; }
+.auto-pause-detail { font-size: 11px; color: var(--muted, #6b5b3e); line-height: 1.4; }
+.auto-pause-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .auto-banner .btn-primary { display: inline-flex; width: auto; margin: 0 0 0 auto; padding: 5px 16px; box-shadow: none; }
 .auto-banner .btn-ghost { margin-left: 0; }
 .auto-banner .btn-ghost + .btn-primary, .auto-banner .btn-primary + .btn-ghost { margin-left: 0; }

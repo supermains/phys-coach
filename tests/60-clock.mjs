@@ -45,6 +45,13 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
   st().students[0].stress = 90;
   let r = API.advanceAuto(1);
   check(r.weeks === 0 && r.pause.key === 'stress', '高压没有阻断：' + JSON.stringify(r));
+  check(r.pause.text.includes(st().students[0].name), '压力暂停没有点名具体学生：' + r.pause.text);
+  check(!!r.pause.detail, '压力暂停没有给出处理建议');
+  // 病假/请假中的学生不触发压力暂停（否则无法用放松行动降压，会死锁）
+  st().students[0].sick = true;
+  r = API.advanceAuto(1);
+  check(r.weeks === 1, '病假学生的高压仍然阻断自动推进');
+  st().students[0].sick = false;
   st().students[0].stress = 0;
 
   reset();
@@ -52,6 +59,7 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
   st().money = 0;
   r = API.advanceAuto(1);
   check(r.weeks === 0 && r.pause.key === 'money', '经费不足没有阻断：' + JSON.stringify(r));
+  check(/¥/.test(r.pause.text), '经费暂停没有给出金额：' + r.pause.text);
 
   reset();
   st().clock.pauseSettings = noPause();
