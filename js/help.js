@@ -161,11 +161,11 @@ window.HELP_SECTIONS = [
       <p class="help-lead">每学年末（7 月，第 25、49… 回合）教育局会评估上一学年，决定 <b>信任值</b>、<b>学校评级</b> 和拨款。评级决定你能招到哪一档生源。</p>
       <table class="help-table">
         <tr><th>评估项</th><th>要求</th></tr>
-        <tr><td>竞赛</td><td>本学年省一数量：第 1 学年 ${EDU.targets[0].provFirst} 个 / 第 2 学年 ${EDU.targets[1].provFirst} 个 / 第 3 学年起 ${EDU.targets[2].provFirst} 个</td></tr>
-        <tr><td>办学条件</td><td>习题库 + 教室 + 宿舍等级之和 + 外校教练人数 +（竞赛班等级 − 1）；目标 ${EDU.targets[0].condition} / ${EDU.targets[1].condition} / ${EDU.targets[2].condition}</td></tr>
+        <tr><td>竞赛</td><td>本学年省一数量：<b>第 1 学年豁免</b>（初始学生均为初三，尚无参赛年级）/ 第 2 学年 ${EDU.targets[1].provFirst} 个 / 第 3 学年 ${EDU.targets[2].provFirst} 个 / 第 4 学年起 ${EDU.targets[3].provFirst} 个</td></tr>
+        <tr><td>办学条件</td><td>习题库 + 教室 + 宿舍等级之和 + 外校教练人数 +（竞赛班等级 − 1）；目标 ${EDU.targets[0].condition} / ${EDU.targets[1].condition} / ${EDU.targets[2].condition} / ${EDU.targets[3].condition}</td></tr>
         <tr><td>财务</td><td>本学年赤字周数必须为 0 周</td></tr>
       </table>
-      <p>三项全过 = <b>优秀</b>（信任 +${EDU.trust.excellent}，奖金 ¥${EDU.reward.excellent.toLocaleString('zh-CN')}，名声 +${EDU.reward.repExcellent}）；过两项 = <b>合格</b>（信任 +${EDU.trust.pass}，奖金 ¥${EDU.reward.pass.toLocaleString('zh-CN')}，名声 +${EDU.reward.repPass}）；过一项 = <b>警示</b>（信任 ${EDU.trust.warn}）；一项没过 = <b>不合格</b>（信任 ${EDU.trust.fail}）。</p>
+      <p>第 1 学年竞赛项自动豁免；另外两项照常判定。三项全过 = <b>优秀</b>（信任 +${EDU.trust.excellent}，奖金 ¥${EDU.reward.excellent.toLocaleString('zh-CN')}，名声 +${EDU.reward.repExcellent}）；过两项 = <b>合格</b>（信任 +${EDU.trust.pass}，奖金 ¥${EDU.reward.pass.toLocaleString('zh-CN')}，名声 +${EDU.reward.repPass}）；过一项 = <b>警示</b>（信任 ${EDU.trust.warn}）；一项没过 = <b>不合格</b>（信任 ${EDU.trust.fail}）。</p>
       <p>信任值决定评级：${EDU.ratings.slice().reverse().map(r => `${r.min} 以上 ${r.name}`).join(' / ')}。评级越高，每年评估后的拨款越多（区重点 ¥3,000 / 市重点 ¥6,000 / 省示范 ¥10,000），并且能解锁更高生源档位：市生源要区重点、省生源要市重点、全国生源要省示范（以招生页标注为准）。</p>
       <p><b>危险线：</b>信任 ≤ 20 会触发待整改提醒（20 分以下评级为「待整改」）；信任降到 0 时学校会被教育局撤并，本局结束。</p>
       <p>每次评估会弹出评估卡，列出三项的对/错、信任变化、评级与拨款；顶部状态条会实时显示当前评级和信任值。</p>

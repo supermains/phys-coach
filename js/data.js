@@ -148,9 +148,11 @@ const ROUTES = [
 const EDU = {
   startTrust: 50,
   // 目标按学年序号取（第 3 年起沿用最后一档）
+  // 第 1 学年豁免省一（初始学生均为初三，尚无参赛年级）；省一目标整体后移一年
   targets: [
-    { provFirst: 1, condition: 3 },
-    { provFirst: 2, condition: 6 },
+    { provFirst: 0, condition: 3, exemptContest: true },
+    { provFirst: 1, condition: 6 },
+    { provFirst: 2, condition: 13 },
     { provFirst: 4, condition: 13 }
   ],
   trust: { excellent: 15, pass: 5, warn: -10, fail: -25 },

@@ -927,6 +927,12 @@
     const e = state.evalPopup;
     if (!e) return '';
     const rows = e.checks.map(c => {
+      if (c.exempt) {
+        return `<div class="eval-row ok">
+          <span>对 ${c.label}</span>
+          <span class="eval-val"><b>豁免</b><small>${c.detail || '本学年不要求省一'}</small></span>
+        </div>`;
+      }
       const val = c.id === 'finance' ? `${c.value} 次` : `${c.value}`;
       const tgt = c.id === 'finance' ? `<= ${c.target} 次` : `${c.target}`;
       return `<div class="eval-row ${c.ok ? 'ok' : 'bad'}">

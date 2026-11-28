@@ -811,8 +811,9 @@
     const t = EDU.targets[Math.min(EDU.targets.length, Math.max(1, sn)) - 1];
     const ye = state.yearEval || { provFirst: 0, deficits: 0 };
     const cond = schoolCondition();
+    const contestExempt = !!t.exemptContest || t.provFirst <= 0;
     const checks = [
-      { id: 'contest', label: '竞赛', value: ye.provFirst || 0, target: t.provFirst, ok: (ye.provFirst || 0) >= t.provFirst },
+      { id: 'contest', label: '竞赛', value: ye.provFirst || 0, target: t.provFirst, ok: contestExempt || (ye.provFirst || 0) >= t.provFirst, exempt: contestExempt, detail: contestExempt ? '第 1 学年豁免（初始学生均为初三，尚无参赛年级）' : '' },
       { id: 'condition', label: '办学条件', value: cond.total, target: t.condition, ok: cond.total >= t.condition, detail: `设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}` },
       { id: 'finance', label: '财务', value: ye.deficits || 0, target: 0, ok: (ye.deficits || 0) === 0 }
     ];

@@ -21,14 +21,25 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
   check(G.rating().name === '区重点', '初始评级不是区重点：' + G.rating().name);
 }
 
-/* 1 项达标 → 警示，信任 -10 */
+/* 第 1 学年竞赛豁免：不要求省一，仍评估办学条件/财务 */
 {
   const st = fresh();
   st.yearEval = { provFirst: 0, deficits: 0 };
   const ev = G.evaluate(1);
-  check(ev.result === 'warn', '1 项达标应为警示：' + ev.result);
-  check(ev.trustAfter === 40, '警示信任应为 40：' + ev.trustAfter);
+  check(ev.checks[0].exempt === true, '第 1 学年竞赛项没有豁免');
+  check(ev.result === 'pass', '第 1 学年豁免省一后应为合格：' + ev.result);
+  check(ev.trustAfter === 55, '合格信任应为 55：' + ev.trustAfter);
   check(st.yearEval.provFirst === 0 && st.yearEval.deficits === 0, '评估后年度计数没清零');
+}
+
+/* 第 2 学年起恢复省一要求；1 项达标 → 警示，信任 -10 */
+{
+  const st = fresh();
+  st.yearEval = { provFirst: 0, deficits: 0 };
+  const ev = G.evaluate(2);
+  check(ev.result === 'warn', '第 2 学年 1 项达标应为警示：' + ev.result);
+  check(ev.trustAfter === 40, '警示信任应为 40：' + ev.trustAfter);
+  check(ev.checks[0].exempt !== true, '第 2 学年不应再豁免省一');
 }
 
 /* 3 项达标 → 优秀，发奖金与评级拨款 */
