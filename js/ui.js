@@ -297,7 +297,8 @@
     const selectPts = state.method.select || 0;
     const learnCapPts = Math.ceil(METHOD.learn.cap / METHOD.learn.perPoint);
     const selectCapPts = Math.ceil(METHOD.select.cap / METHOD.select.perPoint);
-    const learnBonus = (learnMul() / GLOBAL_LEARN_MUL - 1) * 100;
+    // 只反映“学习方法论”的投入，不把兴趣小组 ×0.94 等外部倍率算进来
+    const learnBonus = Math.min(METHOD.learn.cap, learnPts * METHOD.learn.perPoint) * 100;
     const q = selectionQuantile();
     const row = (kind, title, pts, capPts, effect, hint) => {
       const left = Math.max(0, capPts - pts);
@@ -895,6 +896,10 @@
     const mod = uiState.mod;
     const stu = findStudent(uiState.sid);
     const all = a.target === 'all';
+    // 空组保护：findStudent 在空组返回 null；全体行动也没有可统计的学生
+    if (!groupMembers().length) {
+      return '<div class="preview">本组还没有学生，先把学生分配过来。</div>';
+    }
     const healthyN = healthyStudents().length;
     const skipped = state.students.filter(s => s.sick);
     const lines = [];
@@ -961,7 +966,7 @@
 
       if (a.campDiff) {
         lines.push(`标称 <b>${uiState.campDiff}</b> 级训练，实际难度会在上下浮动一档`);
-        if (!state.campUnlocked) lines.push('<span class="warn">外培未解锁：先到行政楼花 20 关系点解锁外培资质</span>');
+        if (!state.campUnlocked) lines.push(`<span class="warn">外培未解锁：先到行政楼花 ${CAMP_UNLOCK_REP} 关系点解锁外培资质</span>`);
         else if (currentContractor()) lines.push(`机构加成：<b>×${contractorCampMul(uiState.campDiff).toFixed(2)}</b>（${currentContractor().name}）`);
       }
 
@@ -1126,7 +1131,9 @@
         <td class="tabnum">${r.rank ? `#${r.rank}` : '—'}${r.totalN ? ` / ${r.totalN}` : ''}</td>
         <td>${r.award ? `<span class="award-tag">${r.award}</span>` : '—'}</td>
       </tr>`).join('');
-    const adv = (e.qualifiedIds || []).length;
+    // 省复赛晋级名单写在 qualifiedIds，全国决赛的晋级（集训队）写在 teamIds
+    const advIds = e.id === 'prov' ? e.qualifiedIds : e.teamIds;
+    const adv = (advIds || []).length;
     const passSet = new Set(e.passedIds || []);
     const awardOf = (r) => {
       if (e.id === 'city') return passSet.has(r.sid) ? '<span class="award-tag ok">达标</span>' : '<span class="award-tag bad">未达标</span>';
@@ -1604,7 +1611,7 @@
       <div class="art-overlay">
         <div class="art-panel" role="dialog" aria-modal="true" aria-label="${art.title}">
           <div class="art-image-wrap">
-            <img class="art-image" src="${art.src}" alt="${art.alt}" loading="lazy">
+            <img class="art-image" src="${art.src}" alt="${art.alt}" loading="lazy" onerror="if(this.parentNode)this.parentNode.style.display='none'">
           </div>
           <div class="art-body">
             <div class="art-kicker">里程碑</div>
@@ -2124,9 +2131,9 @@
               <b>${g.grade} · ${DIFFS[g.diff].name}</b> · 本年级平均 <b>${g.avg}</b> / ${EXAM_MAX}
               · 达标线 ${line} · 优秀线 ${excellentLine}
               <br>${g.excellent
-                ? `优秀 [[good:+¥${MOCK_BONUS_EXCELLENT}]]`
+                ? `优秀 <b class="up">+¥${MOCK_BONUS_EXCELLENT}</b>`
                 : g.pass
-                  ? `达标 [[good:+¥${MOCK_BONUS}]]`
+                  ? `达标 <b class="up">+¥${MOCK_BONUS}</b>`
                   : '未达标，不扣经费'}
             </div>
             <div class="paper-line">${paperLine}</div>
@@ -2139,7 +2146,7 @@
       const rows = e.entries.map(en => `
         <div class="contest-item">
           <div class="ci-name">${esc(en.name)}</div>
-          <div class="ci-qs">${qp(en)}<span class="ci-xp">折算 [[good:+${en.gain}]] XP</span></div>
+          <div class="ci-qs">${qp(en)}<span class="ci-xp">折算 <b class="up">+${en.gain} XP</b></span></div>
           <div class="ci-score"><b>${en.total}</b></div>
         </div>
       `).join('');

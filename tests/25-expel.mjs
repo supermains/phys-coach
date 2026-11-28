@@ -32,16 +32,33 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
   check(after.incomeCut.weeks === 2, '学费惩罚时长不是 2 周：' + after.incomeCut.weeks);
 }
 
-/* 学费真的降了 */
+/* 学费真的降了：−20% 持续 2 次周结算，第 3 次恢复全额 */
 {
-  const before = G.getState().money;
-  const incomeCut = G.getState().incomeCut;
-  check(incomeCut && incomeCut.weeks === 2, '周结算前惩罚状态不对');
+  const st = G.getState();
+  check(st.incomeCut && st.incomeCut.weeks === 2, '周结算前惩罚状态不对');
+  // 临时清掉惩罚算出「全额学费」基准（weeklyIncome 的 cut 读的是全局 state）
+  const savedCut = st.incomeCut;
+  st.incomeCut = null;
+  const fullIncome = G.constants.weeklyIncome(st);
+  st.incomeCut = savedCut;
+  check(fullIncome > 0, '全额学费基准异常：' + fullIncome);
+
+  const m0 = st.money;
   G.getState().stamina = 0;
   G.advance();
-  const st = G.getState();
-  const logText = st.log[st.log.length - 1] && st.log[st.log.length - 1].text;
-  check(st.incomeCut === null || st.incomeCut === undefined || st.incomeCut.weeks === 1, '惩罚周数没有递减：' + JSON.stringify(st.incomeCut));
+  const m1 = G.getState().money;
+  check(G.getState().incomeCut && G.getState().incomeCut.weeks === 1, '第 1 次结算后惩罚周数没有递减：' + JSON.stringify(G.getState().incomeCut));
+  G.advance();
+  const m2 = G.getState().money;
+  check(G.getState().incomeCut === null, '第 2 次结算后惩罚没有结束：' + JSON.stringify(G.getState().incomeCut));
+  G.advance();
+  const m3 = G.getState().money;
+
+  const cutIncome = Math.round(fullIncome * 0.8);
+  check(cutIncome < fullIncome, '惩罚后学费没有变少');
+  const d1 = m1 - m0, d2 = m2 - m1, d3 = m3 - m2;
+  check(d1 === d2, `两次惩罚周学费不相同：${d1} vs ${d2}`);
+  check(d3 - d1 === fullIncome - cutIncome, `第 3 周没有恢复全额学费：增量差 ${d3 - d1}，应为 ${fullIncome - cutIncome}`);
 }
 
 /* 只剩一人时不能劝退 */

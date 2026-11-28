@@ -1,19 +1,55 @@
-// 跑全部 Node 测试（不需要浏览器）。部分测试含随机采样，失败时自动重试一次。
+// 跑全部 Node 测试（不需要浏览器）。部分测试含随机采样，失败时自动重试一次，
+// 重试通过时会同时打印首轮失败原因（方便定位偶发失败）。
+//
+//   "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
+//
+// 测试数量应与 tests/README.md 的表格一致（当前 52 个）。
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+
 const dir = new URL('.', import.meta.url);
+const EXPECTED_COUNT = 52;
 const files = readdirSync(dir).filter(f => /^\d\d-.*\.mjs$/.test(f)).sort();
+
+// README 是测试清单的唯一来源：缺文件 / 多文件都能定位到具体编号
+let documented = [];
+try {
+  const md = readFileSync(new URL('README.md', dir), 'utf8');
+  documented = [...new Set([...md.matchAll(/`(\d\d-[A-Za-z0-9_-]+\.mjs)`/g)].map(m => m[1]))];
+} catch (e) { /* README 缺失时只做数量校验 */ }
+const missing = documented.filter(f => !files.includes(f));
+const undocumented = files.filter(f => !documented.includes(f));
+
+let metaFailed = false;
+if (files.length < EXPECTED_COUNT) {
+  console.error(`✗ 测试数量不足：发现 ${files.length} 个，应为 ${EXPECTED_COUNT} 个`);
+  if (missing.length) console.error('  缺失编号：' + missing.join(', '));
+  else console.error('  缺失编号：' + files.map(f => f.slice(0, 2)).join(',') + ' 之外有编号空缺');
+  metaFailed = true;
+} else if (files.length > EXPECTED_COUNT) {
+  console.warn(`⚠ 测试数量 ${files.length} 个，多于文档记录的 ${EXPECTED_COUNT} 个：请更新 tests/README.md 与相关文档`);
+  if (undocumented.length) console.warn('  未写入 README 的测试：' + undocumented.join(', '));
+}
+
 let failed = 0;
 for (const f of files) {
-  let ok = false, line = '', retried = false;
+  let ok = false, line = '', firstFail = '', retried = false;
   for (let attempt = 0; attempt < 2 && !ok; attempt++) {
     const r = spawnSync(process.execPath, [new URL(f, dir).pathname], { encoding: 'utf8' });
-    line = (r.stdout + r.stderr).trim().split('\n').filter(l => /PASS|FAIL|Error/.test(l)).pop() || '';
+    const out = (r.stdout + r.stderr).trim();
+    line = out.split('\n').filter(l => /PASS|FAIL|Error/.test(l)).pop() || '';
     ok = r.status === 0;
-    retried = attempt === 1;
+    if (!ok && attempt === 0) {
+      firstFail = out.split('\n').filter(l => l.trim()).slice(-6).join('\n');
+    } else if (ok && attempt === 1) {
+      retried = true;
+    }
   }
-  console.log(`${ok ? '✓' : '✗'} ${f} ${ok && retried ? '(重试通过)' : ''} ${line}`);
+  console.log(`${ok ? '✓' : '✗'} ${f} ${line}`);
+  if (retried) {
+    console.log(`  (首轮失败后重试通过) 首轮失败原因：\n${firstFail.split('\n').map(l => '    ' + l).join('\n')}`);
+  }
   if (!ok) failed++;
 }
-console.log(failed ? `\n${failed} 个测试失败` : '\n全部通过');
-process.exit(failed ? 1 : 0);
+console.log(failed ? `\n${failed} 个测试失败` : `\n全部通过（${files.length}/${EXPECTED_COUNT} 个测试）`);
+process.exit(failed || metaFailed ? 1 : 0);

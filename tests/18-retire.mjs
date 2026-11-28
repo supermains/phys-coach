@@ -64,5 +64,24 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   check(left.length === 0, '判定周没有执行退役，仍在队：' + left.join(','));
 }
 
+/* 谈话把概率压到 <10% 时直接归 0（不再被 2% 下限覆盖） */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  const sid = st.students[0].id;
+  st.retire = { list: [{ sid, chance: 0.11, due: 99 }] };
+  G.getState().stamina = 3;
+  G.act('talk', '力学', sid);
+  const item = G.getState().retire.list.find(x => x.sid === sid);
+  check(item && item.chance === 0, '谈话压到 <10% 后概率没有归 0：' + (item && item.chance));
+  // 判定周到达后应直接留队，而不是按 2% 再抽一次
+  item.due = G.getState().week + 1;
+  const n0 = G.getState().students.length;
+  for (let i = 0; i < 2; i++) { calm(); G.advance(); }
+  const st2 = G.getState();
+  check(st2.students.some(x => x.id === sid), '概率归 0 的学生仍然退役了');
+  check(st2.students.length >= n0 - 1, '概率归 0 后学生数异常：' + st2.students.length + '/' + n0);
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 退役（高一不判定 / 高二落榜 3 周后判定 / 谈话有效）');
+console.log('PASS: 退役（高一不判定 / 高二落榜 3 周后判定 / 谈话有效 / 谈话归零）');

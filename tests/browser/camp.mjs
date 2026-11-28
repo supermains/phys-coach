@@ -20,6 +20,12 @@ await send('Page.navigate', { url: URL_GAME }); await sleep(1200);
 await ev(`localStorage.clear(); 1`); await sleep(100);
 await ev(`location.reload(); 1`).catch(() => {}); await sleep(1500);
 
+/* 0) 新开局外培是锁定的：先用关系点解锁（真实入口），再测外培 UI */
+check(await ev(`PhysCoach.getState().campUnlocked`) === false, '新开局外培应为锁定状态');
+await ev(`PhysCoach.getState().reputation = 35; PhysCoach.unlockCamp(); 1`);
+await sleep(200);
+check(await ev(`PhysCoach.getState().campUnlocked`) === true, '35 关系点没有解锁外培');
+
 /* 1) 外培难度 + 全模块 */
 await ev(`document.querySelector('[data-act="camp"]').click(); 1`);
 const campDiffBtns = await ev(`document.querySelectorAll('[data-campdiff]').length`);

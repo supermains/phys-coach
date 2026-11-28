@@ -195,6 +195,40 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   if (g && !g.pass) check(g.delta === 0, '未达标却扣钱了');
 }
 
+/* ---------- 模拟考：每个年级一张卷、每届只结算一次、奖励只发一次 ---------- */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  // 同年级但个人考试次数不同：难度取该年级中位数（5 次 -> 复赛），不应按“年级+难度”分桶
+  st.students.forEach((s, i) => {
+    s.xp = Object.fromEntries(MODS.map(m => [m, 2000]));   // 满级：稳定拿优秀奖励
+    s.apt = Object.fromEntries(MODS.map(m => [m, 1.5]));
+    s.dil = 1.2;
+    s.stress = 0; s.sick = false; s.joinWeek = 1;
+    s.mockCount = i === 0 ? 0 : i === 1 ? 9 : 5;
+  });
+  ['1:city', '1:prov', '1:nation'].forEach(k => { st.contests[k] = { done: true, results: [] }; });
+  st.week = 6;                       // 模拟考在本回合结束时结算（第 6 回合）
+  st.money = 50000;
+  const taken0 = st.mock.taken;
+  const logStart = st.log.length;
+  G.advance();
+  const e = G.getState().lastExam;
+  check(e && e.kind === 'mock', '第 6 回合没有模拟考');
+  check(e.groups.length === 1, '同年级模拟考出现了多个分组（应按年级只出一张卷）：' + (e.groups || []).length);
+  check(e.groups[0].grade === '高一', '模拟考分组年级不对：' + e.groups[0].grade);
+  check(e.groups[0].diff === 'semi', '模拟考难度没有按年级 mockCount 中位数：' + e.groups[0].diff);
+  check(e.groups[0].entries.length === G.getState().students.length, '模拟考没有覆盖全年级：' + e.groups[0].entries.length);
+  check(st.mock.taken === taken0 + 1, '模拟考统计次数不是只 +1：' + taken0 + ' -> ' + st.mock.taken);
+  check(e.groups[0].delta === 250, '模拟考奖励金额不对：' + e.groups[0].delta);
+  const mockLogs = st.log.slice(logStart).filter(l => String(l.text).includes('模拟考（'));
+  check(mockLogs.length === 1, '模拟考日志条数不是 1：' + mockLogs.length);
+  const bonusLogs = st.log.slice(logStart).filter(l => /\+¥250/.test(l.text));
+  check(bonusLogs.length === 1, '模拟考优秀奖励不是只发一次：' + bonusLogs.length);
+  check(!st.log.slice(logStart).some(l => /\+¥100/.test(l.text)), '模拟考重复发放了达标奖励');
+  check(st.students.every((s, i) => s.mockCount === (i === 0 ? 1 : i === 1 ? 10 : 6)), '个人模拟考次数没有各 +1：' + st.students.map(s => s.mockCount).join(','));
+}
+
 /* ---------- 存档迁移 ---------- */
 {
   const G2 = makeEnv(env.store).sandbox.window.PhysCoach;

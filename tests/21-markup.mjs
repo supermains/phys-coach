@@ -24,5 +24,55 @@ check(tips === chips, `天赋词条的 data-tip 没有正确闭合：${tips}/${c
 
 check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（属性未闭合）');
 
+/* 外培未解锁提示：写清「35 关系点」 */
+{
+  const st = G.getState();
+  st.campUnlocked = false;
+  st.ui.act = 'camp';
+  sb.GameUI.render();
+  const campHtml = els.get('app').innerHTML;
+  check(campHtml.includes('35 关系点'), '外培未解锁提示没有写 35 关系点');
+  check(campHtml.includes('外培未解锁'), '外培未解锁提示缺失');
+}
+
+/* 考试卡 / 模拟考卡不再输出 [[good:]] 之类的原始标记 */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.money = 9000; st.stamina = 3;
+  st.students.forEach(s => { s.xp = Object.fromEntries(G.constants.MODULES.map(m => [m, 350])); s.stress = 0; });
+  st.ui.act = 'fullExam'; st.ui.diff = 'prelim';
+  G.act('fullExam', '力学', 's1');
+  sb.GameUI.render();
+  const examHtml = els.get('app').innerHTML;
+  check(!examHtml.includes('[[') && !examHtml.includes(']]'), '考试卡仍在输出 [[...]] 原始标记');
+  check(examHtml.includes('成绩') || examHtml.includes('得分'), '考试卡没有渲染成绩');
+}
+
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.students.forEach(s => { s.joinWeek = 1; s.stress = 0; s.sick = false; });
+  ['1:city','1:prov','1:nation'].forEach(k => { st.contests[k] = { done: true, results: [] }; });
+  st.week = 6;
+  G.advance();   // 模拟考
+  check(G.getState().lastExam && G.getState().lastExam.kind === 'mock', '没有触发模拟考');
+  sb.GameUI.render();
+  const mockHtml = els.get('app').innerHTML;
+  check(!mockHtml.includes('[[') && !mockHtml.includes(']]'), '模拟考卡仍在输出 [[...]] 原始标记');
+  check(!/\[\[good:/.test(mockHtml), '模拟考卡出现 [[good:]] 原始标记');
+}
+
+/* 方法论卡：开局显示 +0.0% */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.ui.tab = 'admin'; st.ui.adminTab = 'staff';
+  sb.GameUI.render();
+  const methodHtml = els.get('app').innerHTML;
+  check(methodHtml.includes('方法论'), '方法论卡没有渲染');
+  check(methodHtml.includes('+0.0%'), '方法论卡开局没有显示 +0.0%');
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 渲染标记完整（引号成对 / 天赋词条闭合）');
+console.log('PASS: 渲染标记完整（引号成对 / 天赋词条闭合 / 外培提示 / 考试卡无原始标记 / 方法论 +0.0%）');

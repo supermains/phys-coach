@@ -170,9 +170,7 @@ const EDU = {
 const GLOBAL_LEARN_MUL = 2.0;    // 整体成长加速（升级费用 ×0.7 已摊入各具体常量）
 
 const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈
-const ASSIST_BONUS = ASSIST_COSTS[1];
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
-const ASSIST_SALARY = ASSIST_SALARIES[1];
 const WEEKLY_COST_PER_STUDENT = 100;   // 每周每个学生的固定成本
 // 新校生均补贴：前 2 学年每周 min(cap, perStudent × 学生数)，计入学费
 const NEWBIE_SUBSIDY = { perStudent: 40, cap: 300, weeks: 48 };
@@ -268,7 +266,6 @@ const TURNS_PER_MONTH = 2;   // 1 个月 = 上半月 + 下半月，各 1 回合
 const MOCK_INTERVAL = 2;     // 每月（2 个半月回合）一次模拟考
 
 const SEASON_WEEKS = 24;      // 一个赛季 = 一个学年（24 个半月回合）
-const SEASON_TOTAL = SEASON_WEEKS * 3;   // 整个游戏 144 周（高一/高二/高三各一轮）
 const CONTESTS = [
   { id: 'city',   offset: 5, name: '市预赛',   diff: 'prelim', line: 96 },
   { id: 'prov',   offset: 6, name: '省复赛',   diff: 'semi' },
@@ -278,7 +275,7 @@ const CONTESTS = [
 // 外校教练：可以招募、培训、分配到组
 const COACH_HIRE_COST = 2100;
 const COACH_SALARY = [0, 120, 240, 400];                  // 每周薪水（按等级）
-const COACH_TRAIN = {
+const COACH_TRAIN = {   // 培训费按签约机构的教练培训折扣（coachCostMul）实扣
   2: { money: 2450, rep: 5, turns: 2 },
   3: { money: 3500, rep: 15, turns: 3 }
 };
@@ -328,7 +325,7 @@ const REP_MOCK_STEP = 10;        // 每高出达标线 10 分 +1 点，不封顶
 const REP_AWARD = { 省一: 18, 省二: 8, 省队: 27, 铜牌: 0, 银牌: 15, 金牌: 27, 集训队: 45 };
 const REP_GRADE_MULT = { 初三: 3, 高一: 3, 高二: 1.5, 高三: 1 };
 
-// 名声：纯展示的成就分（只增不减，不参与任何结算）
+// 名声：成就分（只增不减）；不参与收益结算，但作为机构/生源/学校支持的购买门槛
 const FAME_DIMINISH = 200;   // 边际递减：得分 × 200/(200+当前名声)
 const FAME_AWARD = { 省二: 5, 省一: 9, 省队: 15, 铜牌: 12, 银牌: 21, 金牌: 33, 集训队: 60 };
 const FAME_TITLES = [
@@ -364,11 +361,12 @@ const FACILITIES = {
     name: '外校教练',
     empty: '未聘请',
     desc: '聘请外校名师定期指导，提升全部学习收益。',
+    // 仅作「等级 → 加成」查表；招募/培训费用见 COACH_HIRE_COST / COACH_TRAIN（机构签约可打折）
     levels: [
-      { cost: 0,    bonus: 0,    soft: 0    },
-      { cost: 2500, bonus: 0.10, soft: 0.05 },
-      { cost: 3500, bonus: 0.18, soft: 0.10 },
-      { cost: 5000, bonus: 0.25, soft: 0.25 }
+      { bonus: 0,    soft: 0    },
+      { bonus: 0.10, soft: 0.05 },
+      { bonus: 0.18, soft: 0.10 },
+      { bonus: 0.25, soft: 0.25 }
     ],
     effect: v => `${v.bonus ? '+' : ''}${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((CEIL_SOFT + (v.soft || 0)) * 100)}%`,
     step: v => v.bonus ? `+${Math.round(v.bonus * 100)}%` : '—'
@@ -462,9 +460,6 @@ const SELF_ALL_SHARE = 0.25;       // 自习全模块时，每个模块拿多少
 const PASSIVE_ALL_SHARE = 0.4;     // 顺带自习按全模块时的单科比例
 
 const MOCK_LINES = [85, 100, 120, 140];   // 按生源档位的模拟考达标线（县→全国）
-const MOCK_PASS = MOCK_LINES[0];              // 兼容旧代码的默认值
-
-const MOCK_EXCELLENT = 160;  // 默认优秀线（实际 = 达标线 + 60）
 
 const MOCK_BONUS = 100;      // 达标奖励
 
@@ -564,11 +559,3 @@ const HEAT_RULES = {
   semi:   { decay: 0.97, curve: h => 1 + 0.09 * h, hint: '线性上涨，回落较慢' },
   final:  { decay: 0.95, curve: h => 1 + 0.035 * Math.pow(h, 1.8), hint: '越考越贵，回落很慢' }
 };
-
-const TIER_EXPECT = (function () {
-  const out = {};
-  Object.keys(TIER_MEAN).forEach(t => {
-    out[t] = Math.round(TIER_MEAN[t] * EXAM_MAX);
-  });
-  return out;
-})();

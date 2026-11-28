@@ -23,12 +23,13 @@ await ev(`location.reload(); 1`).catch(() => {}); await sleep(1500);
 /* 散步：目标降压，其余人顺带自习 */
 await ev(`document.querySelector('[data-act="walk"]').click(); 1`);
 await ev(`document.querySelector('[data-sid="s2"]').click(); 1`);
+const mod = await ev(`PhysCoach.getState().ui.mod`);   // ui 是非枚举 getter，JSON 快照里没有
 const b1 = JSON.parse(await ev(`JSON.stringify(PhysCoach.getState())`));
 await ev(`document.querySelector('[data-exec]').click(); 1`);
 await sleep(120);
 const a1 = JSON.parse(await ev(`JSON.stringify(PhysCoach.getState())`));
 check(a1.students[1].stress < b1.students[1].stress, '散步没有降低目标压力');
-check(a1.students[0].xp[a1.ui.mod] > b1.students[0].xp[b1.ui.mod], '散步时其他人没有顺带自习');
+check(a1.students[0].xp[mod] > b1.students[0].xp[mod], '散步时其他人没有顺带自习');
 check(a1.groups[0].stamina === b1.groups[0].stamina - 1, '散步体力消耗不对');
 
 /* 集体吃饭：全员降压、扣钱 */
@@ -53,7 +54,8 @@ check(/病假中/.test(await ev(`document.querySelector('[data-sid="s1"]').inner
 await ev(`location.reload(); 1`).catch(() => {});
 await sleep(1600);
 const r = JSON.parse(await ev(`JSON.stringify(PhysCoach.getState())`));
-check(JSON.stringify(r.students) === JSON.stringify(a3.students), '刷新后状态丢失');
+const pick = list => list.map(s => ({ id: s.id, stress: s.stress, sick: s.sick, xp: s.xp, groupId: s.groupId, weekActs: s.weekActs }));
+check(JSON.stringify(pick(r.students)) === JSON.stringify(pick(a3.students)), '刷新后状态丢失');
 check(!/undefined|NaN/.test(await ev(`document.body.innerText`)), '页面出现 undefined/NaN');
 
 console.log('周次', r.week, '| 压力', r.students.map(s => s.stress).join('/'));

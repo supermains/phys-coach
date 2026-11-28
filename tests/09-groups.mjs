@@ -83,14 +83,18 @@ const points = st => st.students.reduce((n,s)=>n+MODS.reduce((k,m)=>{
   check(st.lastExam.entries[0].name === st.students[0].name, '考试名单不对');
 }
 
-/* 最多 3 组；经费不够不能招 */
+/* 最多 MAX_GROUPS（=6）组；经费不够不能招 */
 {
   G.reset();
-  G.getState().money = 9999;
-  G.recruit(); G.recruit();
-  check(G.getState().groups.length === 3, '没有扩到 3 组');
-  G.recruit();
-  check(G.getState().groups.length === 3, '超过 3 组没有被拦住');
+  const MAX = G.constants.MAX_GROUPS;
+  check(MAX === 6, 'MAX_GROUPS 不是 6：' + MAX);
+  G.getState().money = 500000;   // 给足经费，招满 6 组
+  for (let i = 1; i < MAX; i++) G.recruit();
+  check(G.getState().groups.length === MAX, `没有扩到 ${MAX} 组：` + G.getState().groups.length);
+  const moneyBefore = G.getState().money;
+  G.recruit();   // 第 7 次：应被「最多 6 个组」拦下
+  check(G.getState().groups.length === MAX, `超过 ${MAX} 组没有被拦住`);
+  check(G.getState().money === moneyBefore, '第 7 次被拒后仍被扣钱');
 
   G.reset();
   G.getState().money = 500;

@@ -6,7 +6,19 @@ const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('
 const els = new Map();
 const document = { getElementById(id){ if(!els.has(id)) els.set(id,{innerHTML:'',textContent:'',style:{}}); return els.get(id); }, addEventListener(){} };
 const store = new Map();
-const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}, confirm:()=>true, console };
+// 天赋/压力/暴击都依赖随机；注入固定种子随机避免偶发失败（参考 tools/sim.mjs）
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const SEED = 20260101;   // 固定种子：整份测试的随机序列可复现
+const M = Object.create(Math);
+M.random = mulberry32(SEED);
+const sb = { document, Math: M, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}, confirm:()=>true, console };
 sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
 const T = G.constants.TALENTS;

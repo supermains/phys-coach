@@ -1,4 +1,4 @@
-// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10] [--max-groups 6] [--actions 3] [--bare] [--detail]
+// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10] [--max-groups 6] [--actions 3] [--bare] [--detail] [--help]
 // 固定策略：按组上课/自习、压力高就体育、按钱升级设施与生源、教室满了扩建或开组。
 // 用于比较改数值前后的长期平衡，不参与 run-all。
 import fs from 'node:fs';
@@ -6,15 +6,49 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const argv = process.argv.slice(2);
+const USAGE = `用法：node tools/sim.mjs [选项]
+
+  --js <目录>       游戏 js 目录（默认 ../js/）
+  --seeds <n>       模拟几个种子（1~100，默认 5）
+  --years <n>       每个种子跑几年（1~30，默认 10）
+  --max-groups <n>  最多开几个组（1~${6}，默认 6；越界会 clamp 并警告）
+  --actions <n>     每组每周最多行动次数（1~10，默认 3；越界会 clamp 并警告）
+  --bare            不买设施/教练/生源/分组，只用初始配置
+  --elite           激进策略：把分数最高的学生单独放一组特调
+  --contractor      签约机构并使用外培（默认开启外培）
+  --no-camp         不启用外培
+  --camp            强制启用外培
+  --detail [2]      打印逐年明细；--detail 2 额外打印每场比赛时间线
+  --eval-log        打印每学年教育局评估明细
+  --quiet           只打印汇总，不打印每个种子的明细
+  --help, -h        显示本帮助并退出
+
+退出码：0 正常；2 参数非法。`;
+if (argv.includes('--help') || argv.includes('-h')) { console.log(USAGE); process.exit(0); }
+
+function argError(msg) {
+  console.error('参数错误：' + msg);
+  console.error('用 node tools/sim.mjs --help 查看用法。');
+  process.exit(2);
+}
 const opt = (name, def) => {
   const i = argv.indexOf('--' + name);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : def;
 };
+function intOpt(name, def, min, max) {
+  const raw = opt(name, def);
+  const n = Number(raw);
+  if (!Number.isFinite(n) || !Number.isInteger(n)) argError(`--${name} 需要整数，收到 "${raw}"`);
+  if (n < min) { console.warn(`⚠ --${name} ${n} 越界，按 ${min} 处理`); return min; }
+  if (n > max) { console.warn(`⚠ --${name} ${n} 越界，按 ${max} 处理`); return max; }
+  return n;
+}
 const jsDir = path.resolve(opt('js', new URL('../js/', import.meta.url).pathname));
-const seedCount = Number(opt('seeds', 5));
-const years = Number(opt('years', 10));
-const maxGroups = Math.max(1, Number(opt('max-groups', 6)));
-const maxActions = Math.max(1, Number(opt('actions', 3)));
+if (!fs.existsSync(path.join(jsDir, 'engine.js'))) argError(`--js 目录里没有 engine.js：${jsDir}`);
+const seedCount = intOpt('seeds', 5, 1, 100);
+const years = intOpt('years', 10, 1, 30);
+const maxGroups = intOpt('max-groups', 6, 1, 6);   // 引擎上限 MAX_GROUPS = 6
+const maxActions = intOpt('actions', 3, 1, 10);
 const bare = argv.includes('--bare');   // 不买任何设施/教练/生源/分组，只用初始配置
 const eliteGroup = argv.includes('--elite');   // 激进策略：把分数最高的学生单独放一组特调
 const contractorMode = argv.includes('--contractor');   // 签约机构 + 使用外培
@@ -23,7 +57,12 @@ const campMode = argv.includes('--camp') || (contractorMode && !noCamp);   // �
 const quiet = argv.includes('--quiet');
 const evalLog = argv.includes('--eval-log');
 const detailIdx = argv.indexOf('--detail');
-const detail = detailIdx >= 0 ? (Number(argv[detailIdx + 1]) === 2 ? 2 : 1) : 0;
+const detailRaw = detailIdx >= 0 ? argv[detailIdx + 1] : undefined;
+if (detailIdx >= 0 && detailRaw !== undefined && !detailRaw.startsWith('--')) {
+  const d = Number(detailRaw);
+  if (!Number.isFinite(d) || !Number.isInteger(d) || d < 1 || d > 2) argError(`--detail 只能是 1 或 2，收到 "${detailRaw}"`);
+}
+const detail = detailIdx >= 0 ? (Number(detailRaw) === 2 ? 2 : 1) : 0;
 
 function mulberry32(a) {
   return function () {
@@ -56,9 +95,6 @@ function boot(seed) {
   const G = sb.window.PhysCoach;
   G.reset();
   if (campMode) G.getState().campUnlocked = true;
-  // 模拟不需要 DOM 渲染与存档写入，替换掉以提速
-  sb.render = () => {};
-  sb.save = () => {};
   return G;
 }
 

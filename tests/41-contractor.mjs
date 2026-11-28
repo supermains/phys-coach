@@ -195,5 +195,37 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   check(G2.getState().contract && G2.getState().contract.id === 'tianli', '旧机构没有迁移到天立：' + JSON.stringify(G2.getState().contract));
 }
 
+/* 教练培训费按机构折扣实扣：博智汇 ×0.85 → round(2450*0.85)=2083 */
+{
+  const { G, sb, els } = boot();
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.money = 1000000; st.fame = 200; st.reputation = 999;
+  check(G.signContractor('bozhihui') === true, '博智汇签约失败（培训折扣测试）');
+  G.recruit();                 // 第 2 组：赠教练占 1 组，自聘教练需要空组
+  check(st.groups.length === 2, '没有开出 2 组：' + st.groups.length);
+  check(st.coachList.filter(c => c.gifted).length === 1, '赠教练数量不对');
+  G.hireCoach();
+  const self = st.coachList.find(c => !c.gifted);
+  check(self && self.level === 1, '没有自聘到 Lv1 教练：' + JSON.stringify(self));
+  const before = st.money;
+  G.trainCoach(self.id);
+  const paid = before - st.money;
+  const expected = Math.round(G.constants.COACH_TRAIN[2].money * 0.85);
+  check(expected === 2083, '折扣后培训费基准不对：' + expected);
+  check(paid === expected, `博智汇培训没有按 85% 实扣：${paid}，应为 ${expected}`);
+  check(st.reputation === 999 - G.constants.COACH_TRAIN[2].rep, '培训关系点扣除不对：' + st.reputation);
+  // 赠 Lv3 教练不可训练：满级且 UI 不提供培训按钮
+  const gift = st.coachList.find(c => c.gifted);
+  const giftBefore = gift.level;
+  G.trainCoach(gift.id);
+  check(st.coachList.find(c => c.id === gift.id).training === null, '赠教练不应可训练');
+  st.ui.tab = 'admin'; st.ui.adminTab = 'staff';
+  sb.GameUI.render();
+  const staffHtml = els.get('app').innerHTML;
+  check(!staffHtml.includes(`data-train-coach="${gift.id}"`), '赠教练出现了培训按钮');
+  check(st.coachList.find(c => c.id === gift.id).level === giftBefore, '赠教练等级被改动');
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 竞赛机构（外培解锁 / 签约冷却 / 外培倍率 / 教练成长 / 赠教练 / 宽限解约）');
+console.log('PASS: 竞赛机构（外培解锁 / 签约冷却 / 外培倍率 / 教练成长 / 赠教练 / 宽限解约 / 培训折扣实扣）');
