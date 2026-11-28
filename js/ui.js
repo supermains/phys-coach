@@ -1201,7 +1201,8 @@
       const aff = mode.affinity ? affinityOf(styleId, mod) : 1;
       const mods = modeId === 'mixed' ? [mod].concat(MODULES.filter(m => m !== mod).slice(0, 2)) : [mod];
       const sts = modeId === 'mixed' ? [styleId].concat(styles.filter(x => x.id !== styleId).slice(0, 1).map(x => x.id)) : [styleId];
-      lines.push(`目标：<b>全体 ${takers.length} 人</b> · <b>${esc(mode.name)}</b> · ${esc(mod)}${modeId === 'combo' ? ` × ${esc(styleDef.name)}` : modeId === 'style' ? ` · ${esc(styleDef.name)}` : ''}`);
+      const scope = modeId === 'style' ? `${esc(styleDef.name)}` : (modeId === 'mixed' ? `${esc(mod)}（综合卷，另覆盖 2 科）` : `${esc(mod)}${modeId === 'combo' ? ` × ${esc(styleDef.name)}` : ''}`);
+      lines.push(`目标：<b>全体 ${takers.length} 人</b> · <b>${esc(mode.name)}</b> · ${scope}`);
       if (mode.affinity) {
         const cls = aff >= 1.1 ? 'up' : (aff <= 0.9 ? 'down' : '');
         lines.push(`亲和：${esc(styleDef.short)} × ${esc(mod)} <b class="${cls}">×${aff.toFixed(2)}</b>（1.00 中性；组合练习按此加成）`);
@@ -1217,8 +1218,11 @@
           lines.push(`预计模块熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${mods.map(m => esc(m)).join('、')}${mods.length > 1 ? '，三科合计' : ''}；接近 100 时收益变小）`);
         }
         if (modeId !== 'single') {
+          const styleTier = s => modeId === 'style'
+            ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)
+            : tierIndex(s.xp[mod] || 0);
           const per = takers.map(s => sts.reduce((n, id) => {
-            const base = BASE_STYLE_GAIN[tierIndex(s.xp[mod] || 0)] * mode.eff * (modeId === 'combo' ? aff : 1);
+            const base = BASE_STYLE_GAIN[styleTier(s)] * mode.eff * (modeId === 'combo' ? aff : 1);
             return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(styleProfOf(s, id))));
           }, 0));
           lines.push(`预计风格熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${sts.map(id => esc(styleShortOf(id))).join('、')}${sts.length > 1 ? '，两种风格合计' : ''}）`);
@@ -1283,14 +1287,18 @@
           }).join('')}
         </div>
       </div>
+      ${modeId === 'single' ? `
       <div class="field">
-        <div class="field-label"><span>风格</span><span>已解锁 ${styles.length} / ${STYLE_DEFS.length} · ${modeId === 'single' ? '单科练习不涨风格熟练' : '风格熟练越高，对应风格题目得分越高'}</span></div>
+        <div class="field-label"><span>风格</span><span>单科练习只练模块熟练，不需要选择风格</span></div>
+      </div>` : `
+      <div class="field">
+        <div class="field-label"><span>${modeId === 'mixed' ? '起始风格' : '风格'}</span><span>已解锁 ${styles.length} / ${STYLE_DEFS.length} · ${modeId === 'mixed' ? '综合卷会再自动覆盖 1 个风格' : '风格熟练越高，对应风格题目得分越高'}</span></div>
         <div class="picks drill-picks">
           ${styles.length
             ? styles.map(st => `<button class="pick" type="button" data-drillstyle="${st.id}" aria-pressed="${curStyle === st.id}" title="${esc(styleTip(st))}">${esc(st.short)}</button>`).join('')
             : '<span class="warn">没有已解锁风格</span>'}
         </div>
-      </div>`;
+      </div>`}`;
   }
 
   /* ===== v8 切片 B：组级课表 / 调课弹窗 / 自动推进小结 ===== */
@@ -1471,11 +1479,12 @@
           `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
       }
       if (act === 'drill') {
-        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
+        const drillMode = DRILL_MODES[slot.mode] ? slot.mode : 'combo';
+        if (drillMode !== 'style') extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
           `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
         extra += `<div class="schedule-field"><span class="schedule-field-label">模式</span><div class="picks">${Object.keys(DRILL_MODES).map(id =>
           `<button class="pick" type="button" data-schedule-drillmode="${id}" data-schedule-slot="${i}" aria-pressed="${(slot.mode || 'combo') === id}" title="${esc(DRILL_MODES[id].name)}：效率 ×${DRILL_MODES[id].eff.toFixed(2)}，压力约 +${DRILL_MODES[id].stress}">${esc(DRILL_MODES[id].name)}</button>`).join('')}</div></div>`;
-        extra += `<div class="schedule-field"><span class="schedule-field-label">风格</span><div class="picks">${styles.length
+        if (drillMode !== 'single') extra += `<div class="schedule-field"><span class="schedule-field-label">${drillMode === 'mixed' ? '起始风格' : '风格'}</span><div class="picks">${styles.length
           ? styles.map(st => `<button class="pick" type="button" data-schedule-style="${st.id}" data-schedule-slot="${i}" aria-pressed="${slot.style === st.id}" title="${esc(st.name)}：对应风格题目得分最高 ±10%">${esc(st.short)}</button>`).join('')
           : '<span class="warn">没有已解锁风格</span>'}</div></div>`;
       }
@@ -1600,7 +1609,8 @@
   function renderActionCard() {
     const a = ACTS[uiState.act];
     const campKind = a.id === 'camp' ? campTypeNow() : null;
-    const showModulePick = (a.kind === 'study' && !(a.id === 'camp' && (campKind === 'exp' || campKind === 'mixed'))) || a.exam === 'module' || a.kind === 'drill';
+    const drillModeNow = a.kind === 'drill' ? (DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo') : null;
+    const showModulePick = (a.kind === 'study' && !(a.id === 'camp' && (campKind === 'exp' || campKind === 'mixed'))) || a.exam === 'module' || (a.kind === 'drill' && drillModeNow !== 'style');
     const sel = findStudent(uiState.sid);
     const needMoney = actMoneyNow(a);
     const ok = state.stamina >= a.stamina && state.money >= needMoney &&
@@ -1622,7 +1632,7 @@
           <div class="field-label"><span>实验操作</span><span>无风格 · 只能外培或实验室训练</span></div>
         </div>` : showModulePick ? `
         <div class="field">
-          <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : (a.id === 'camp' ? '外培模块' : '知识模块')}</span><span>${a.target === 'all' ? '作用于全体学生' : '作用于所选学生'}</span></div>
+          <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : (a.id === 'camp' ? '外培模块' : '知识模块')}</span><span>${a.kind === 'drill' && drillModeNow === 'mixed' ? '综合卷会再自动覆盖 2 科' : (a.target === 'all' ? '作用于全体学生' : '作用于所选学生')}</span></div>
           <div class="picks">
             ${trainableModules().map(m => `<button class="pick" type="button" data-mod="${esc(m)}" aria-pressed="${uiState.mod === m}">${esc(m)}</button>`).join('')}
             ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${uiState.mod === CAMP_ALL_MODULE}">${CAMP_ALL_MODULE}</button>` : ''}
@@ -1631,6 +1641,10 @@
         <div class="field">
           <div class="field-label"><span>知识模块</span><span>${a.kind === 'exam' ? '综合考试不需要选模块' : a.id === 'camp' ? (campKind === 'mixed' ? '综合集训覆盖五科' : '实验外培固定训练实验操作') : '放松不需要选模块'}</span></div>
         </div>`}
+        ${a.kind === 'drill' && drillModeNow === 'style' ? `
+        <div class="field">
+          <div class="field-label"><span>模块</span><span>单风格练习只练风格熟练，不需要选择模块</span></div>
+        </div>` : ''}
         ${a.id === 'camp' ? renderCampStylePanel() : ''}
         ${a.kind === 'drill' ? renderDrillPanel() : ''}
         ${a.id === 'camp' ? `

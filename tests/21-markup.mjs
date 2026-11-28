@@ -74,5 +74,36 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(methodHtml.includes('+0.0%'), '方法论卡开局没有显示 +0.0%');
 }
 
+/* 习题课选择器：单科练习不显示风格，单风格练习不显示模块（含课表编辑） */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.ui.act = 'drill';
+  const htmlFor = (mode) => { st.ui.drillMode = mode; sb.GameUI.render(); return els.get('app').innerHTML; };
+  const single = htmlFor('single');
+  check(!/data-drillstyle=/.test(single), '单科练习仍显示风格选择');
+  check(/data-mod="/.test(single), '单科练习缺少模块选择');
+  const style = htmlFor('style');
+  check(!/data-mod="/.test(style), '单风格练习仍显示模块选择');
+  check(/data-drillstyle=/.test(style), '单风格练习缺少风格选择');
+  const combo = htmlFor('combo');
+  check(/data-mod="/.test(combo) && /data-drillstyle=/.test(combo), '组合练习缺少模块或风格选择');
+
+  st.ui.scheduleOpen = true;
+  st.ui.scheduleDraft = [
+    { act: 'drill', mod: '力学', mode: 'single', style: 'est' },
+    { act: 'drill', mod: '力学', mode: 'style', style: 'est' },
+    { act: 'drill', mod: '力学', mode: 'combo', style: 'est' }
+  ];
+  sb.GameUI.render();
+  const sched = els.get('app').innerHTML;
+  const styleCount = (sched.match(/data-schedule-style=/g) || []).length;
+  const modCount = (sched.match(/data-schedule-mod=/g) || []).length;
+  check(styleCount === 8, '课表单科槽位仍显示风格：' + styleCount);
+  check(modCount === 10, '课表单风格槽位仍显示模块：' + modCount);
+  st.ui.scheduleOpen = false; st.ui.scheduleDraft = null;
+  st.ui.act = 'self';
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 渲染标记完整（引号成对 / 天赋词条闭合 / 外培提示 / 考试卡无原始标记 / 方法论 +0.0%）');
+console.log('PASS: 渲染标记完整（引号成对 / 天赋词条闭合 / 外培提示 / 考试卡无原始标记 / 方法论 +0.0% / 习题课选择器）');

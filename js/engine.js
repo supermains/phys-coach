@@ -2520,8 +2520,11 @@
           });
         }
         if (modeId !== 'single') {
+          const styleTier = modeId === 'style'
+            ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)
+            : tierIndex(s.xp[mod] || 0);
           sts.forEach(id => {
-            const base = BASE_STYLE_GAIN[tierIndex(s.xp[mod] || 0)] * mode.eff * (modeId === 'combo' ? aff : 1) * scheduledGainMul * styleGainMul(id);
+            const base = BASE_STYLE_GAIN[styleTier] * mode.eff * (modeId === 'combo' ? aff : 1) * scheduledGainMul * styleGainMul(id);
             const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
             const before = s.styleProf[id] || 0;
             s.styleProf[id] = Math.max(0, Math.min(100, before + gain));
@@ -2535,7 +2538,10 @@
       });
       const styleName = (STYLE_DEFS.find(x => x.id === styleId) || {}).name || '';
       const affTag = modeId === 'combo' ? `，亲和 ×${affinityOf(styleId, mod).toFixed(2)}` : '';
-      pushLog(`[[b:习题课]] ${mode.name}「${mod}${modeId === 'combo' ? ' × ' + styleName : (modeId === 'style' ? ' ' + styleName : '')}${affTag}」：${parts.join('，')}`);
+      const drillLabel = modeId === 'style' ? `风格「${styleName}」`
+        : modeId === 'mixed' ? `${mod}（综合） × ${styleName}`
+        : modeId === 'combo' ? `${mod} × ${styleName}` : mod;
+      pushLog(`[[b:习题课]] ${mode.name}「${drillLabel}${affTag}」：${parts.join('，')}`);
       setMsg(`已安排习题课（${mode.name}）。剩余体力 ${state.stamina} 点。`, 'ok');
       save(); uiRender();
       return true;
