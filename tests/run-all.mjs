@@ -3,12 +3,12 @@
 //
 //   "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 //
-// 测试数量应与 tests/README.md 的表格一致（当前 56 个）。
+// 测试数量应与 tests/README.md 的表格一致（当前 57 个）。
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const dir = new URL('.', import.meta.url);
-const EXPECTED_COUNT = 56;
+const EXPECTED_COUNT = 57;
 const files = readdirSync(dir).filter(f => /^\d\d-.*\.mjs$/.test(f)).sort();
 
 // README 是测试清单的唯一来源：缺文件 / 多文件都能定位到具体编号

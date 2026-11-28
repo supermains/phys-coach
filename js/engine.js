@@ -3185,14 +3185,15 @@
       if (['class', 'self', 'drill', 'camp'].includes(raw.act)) {
         let m = raw.mod;
         if (!MODULES.includes(m)) {
-          m = (EXTRA_MODULES.some(e => e.id === m) && moduleTrainable(m)) ? m : MODULES[0];
+          // 读档时 state 尚未建立，只保留已知模块名，训练门槛留到 setGroupSchedule/执行时校验
+          const known = EXTRA_MODULES.some(e => e.id === m) || m === EXPERIMENT.module;
+          m = known ? m : MODULES[0];
         }
         slot.mod = m;
       }
       if (raw.act === 'drill') {
         slot.mode = DRILL_MODES[raw.mode] ? raw.mode : 'combo';
-        const unlocked = unlockedStyles().map(x => x.id);
-        slot.style = unlocked.includes(raw.style) ? raw.style : unlocked[0];
+        slot.style = STYLE_DEFS.some(x => x.id === raw.style) ? raw.style : 'est';
       }
       out.push(slot);
     }
@@ -3219,6 +3220,14 @@
     const list = normalizeSchedule(slots, groupStaminaMax(g));
     if (list.some(x => x.act === 'experiment') && labLevel() < 1) {
       return { ok: false, msg: '还没有实验室：先在行政楼建实验室，或把实验课换成别的内容。' };
+    }
+    const lockedSlot = list.find(slot => {
+      if (slot.act === 'drill' && slot.style && !styleTrainable(slot.style)) return true;
+      if (slot.mod && !MODULES.includes(slot.mod) && slot.mod !== EXPERIMENT.module && !moduleTrainable(slot.mod)) return true;
+      return false;
+    });
+    if (lockedSlot) {
+      return { ok: false, msg: '课表里有尚未解锁的模块或风格，请重新选择。' };
     }
     if (scheduleSignature(list) === scheduleSignature(groupSchedule(g))) {
       return { ok: false, msg: '课表没有变化。' };
