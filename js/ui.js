@@ -11,6 +11,8 @@
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
+    profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf,
+    coachBonus, bankBonus,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
@@ -33,6 +35,26 @@
       last = re.lastIndex;
     }
     return out + esc(s.slice(last));
+  }
+
+  /* ===== v8：风格短名 / 习题课风格 ===== */
+  function styleDefOf(id) { return (STYLE_DEFS || []).find(x => x.id === id) || null; }
+  function styleShortOf(id) { const d = styleDefOf(id); return d ? d.short : ''; }
+  /** 题目风格后缀「 · 对称」；旧数据没有 style 字段时不输出，避免 undefined */
+  function qStyleTag(q) {
+    const short = q && q.style ? styleShortOf(q.style) : '';
+    return short ? ` · ${short}` : '';
+  }
+  /** 习题课实际生效的风格：旧档/未解锁时回退到第一个已解锁风格（与引擎一致） */
+  function drillStyleId() {
+    const list = unlockedStyles();
+    return list.some(x => x.id === uiState.drillStyle) ? uiState.drillStyle : (list[0] ? list[0].id : 'est');
+  }
+  /** 单题标签：模块 · 风格（有则显示） · 难度 + 得分；答题卡/赛事卡共用 */
+  function qChipHtml(q, styleId) {
+    const style = styleId || (q && q.style) || '';
+    const short = style ? styleShortOf(style) : '';
+    return `<span class="qchip${q.tag === 'up' ? ' q-up' : q.tag === 'down' ? ' q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${short ? ` · ${short}` : ''}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`;
   }
 
   /** 差额提示：还差多少钱 / 关系点 */
@@ -171,8 +193,11 @@
     const ti = tierIndex(xp);
     const pct = Math.round(tierProgress(xp) * 100);
     const next = ti >= TIERS.length - 1 ? '已满级' : `距 ${TIERS[ti + 1]} 还差 ${TIER_XP[ti + 1] - xp} XP`;
+    const prof = Math.round(profOf(s, mod));
+    const count = (s.drillCount && s.drillCount[mod]) || 0;
+    const memLv = memLevelOf(count);
     return `
-      <div class="mod t-${ti}" title="${esc(mod)}：${xp} XP（${TIERS[ti]}） · ${next}">
+      <div class="mod t-${ti}" title="${esc(mod)}：${xp} XP（${TIERS[ti]}） · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次） · ${next}">
         <span class="mlabel">${mod}</span>
         <span class="chip t-${ti}">${TIERS[ti]}</span>
         <span class="bar"><i style="width:${pct}%"></i></span>
@@ -800,10 +825,15 @@
     const rows = members.map(s => {
       const sel = s.id === uiState.sid;
       const acts = s.weekActs || 0;
+      // 当前选中模块（习题课/复习等）的熟练与记忆：名单上给一小段，五科明细收进 title
+      const curMod = MODULES.includes(uiState.mod) ? uiState.mod : MODULES[0];
+      const curProf = Math.round(profOf(s, curMod));
+      const curLv = memLevelOf((s.drillCount && s.drillCount[curMod]) || 0);
+      const fiveTitle = MODULES.map(m => `${m} 熟练 ${Math.round(profOf(s, m))}/100 · 记忆 Lv${memLevelOf((s.drillCount && s.drillCount[m]) || 0)}`).join('；');
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
-          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small></span>
+          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。五科：${esc(fiveTitle)}">熟练 ${curProf} · 记忆 Lv${curLv}</small></span>
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
           ${renderTalents(s)}${renderRetireRisk(s)}
@@ -859,7 +889,9 @@
           ? `<span class="cost stress-down">压力 ${a.stress}</span>`
           : a.kind === 'exam'
             ? '<span class="cost stress-up">压力 视得分</span>'
-            : a.kind === 'persuade'
+            : a.kind === 'drill'
+              ? '<span class="cost stress-up">压力 10~14</span>'
+              : a.kind === 'persuade'
               ? '<span class="cost stress-down">降退役概率</span>'
               : a.kind === 'heart'
                 ? '<span class="cost stress-down">关系 +8</span>'
@@ -981,7 +1013,7 @@
           lines.push(`预期：每人 <b>+${a.gain}</b> XP 左右（波动 ${rangeText(a)}）`);
         }
         if (a.levelFactor) {
-          lines.push('学生等级越高，上课收益越低（D 100% → S 72%）');
+          lines.push('学生等级越高，知识课收益越低（D 100% → S 72%）');
         }
         if (state.students.some(s => !s.sick && s.stress >= STRESS_HIGH)) {
           lines.push('<span class="warn">其中压力 >=70 的学生收益打八折</span>');
@@ -1004,6 +1036,41 @@
       }
 
       lines.push(`压力：${all ? '每人 ' : ''}+${a.stress - a.stressSpread} ~ +${a.stress + a.stressSpread}（勤奋越高，压力涨得越少）`);
+    } else if (a.kind === 'drill') {
+      const modeId = DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo';
+      const mode = DRILL_MODES[modeId];
+      const styles = unlockedStyles();
+      const styleId = drillStyleId();
+      const styleDef = styleDefOf(styleId) || { id: styleId, name: styleId, short: styleId };
+      const takers = healthyStudents();
+      const aff = mode.affinity ? affinityOf(styleId, mod) : 1;
+      const mods = modeId === 'mixed' ? [mod].concat(MODULES.filter(m => m !== mod).slice(0, 2)) : [mod];
+      const sts = modeId === 'mixed' ? [styleId].concat(styles.filter(x => x.id !== styleId).slice(0, 1).map(x => x.id)) : [styleId];
+      lines.push(`目标：<b>全体 ${takers.length} 人</b> · <b>${esc(mode.name)}</b> · ${esc(mod)}${modeId === 'combo' ? ` × ${esc(styleDef.name)}` : modeId === 'style' ? ` · ${esc(styleDef.name)}` : ''}`);
+      if (mode.affinity) {
+        const cls = aff >= 1.1 ? 'up' : (aff <= 0.9 ? 'down' : '');
+        lines.push(`亲和：${esc(styleDef.short)} × ${esc(mod)} <b class="${cls}">×${aff.toFixed(2)}</b>（1.00 中性；组合练习按此加成）`);
+      }
+      if (!takers.length) {
+        lines.push('<span class="warn">本组学生都在病假/请假中，这周无法上习题课</span>');
+      } else {
+        if (modeId !== 'style') {
+          const per = takers.map(s => mods.reduce((n, m) => {
+            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus());
+            return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(profOf(s, m))));
+          }, 0));
+          lines.push(`预计模块熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${mods.map(m => esc(m)).join('、')}${mods.length > 1 ? '，三科合计' : ''}；接近 100 时收益变小）`);
+        }
+        if (modeId !== 'single') {
+          const per = takers.map(s => sts.reduce((n, id) => {
+            const base = BASE_STYLE_GAIN[tierIndex(s.xp[mod] || 0)] * mode.eff * (modeId === 'combo' ? aff : 1);
+            return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(styleProfOf(s, id))));
+          }, 0));
+          lines.push(`预计风格熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${sts.map(id => esc(styleShortOf(id))).join('、')}${sts.length > 1 ? '，两种风格合计' : ''}）`);
+        }
+        lines.push(`压力：每人 <b>+${Math.max(1, mode.stress - 4)} ~ +${mode.stress + 4}</b>左右（勤奋越高涨得越少）`);
+        if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
+      }
     } else {
 
       const redMin = Math.abs(a.stress) - a.stressSpread;
@@ -1038,9 +1105,41 @@
     return `<div class="preview">${lines.join('<br>')}</div>`;
   }
 
+  /** v8 习题课：模式与风格选择（只列已解锁风格） */
+  function renderDrillPanel() {
+    const modeId = DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo';
+    const mode = DRILL_MODES[modeId];
+    const styles = unlockedStyles();
+    const curStyle = drillStyleId();
+    const members = groupMembers();
+    const styleTip = (st) => {
+      const avg = Math.round(members.reduce((n, s) => n + styleProfOf(s, st.id), 0) / (members.length || 1));
+      return `${st.name}：全组平均熟练 ${avg}/100（初始 4 个风格，考纲改革后解锁更多）`;
+    };
+    return `
+      <div class="field">
+        <div class="field-label"><span>习题模式</span><span>${esc(mode.name)} · 效率 ×${mode.eff.toFixed(2)} · 压力 +${mode.stress - 4} ~ +${mode.stress + 4}</span></div>
+        <div class="picks drill-picks">
+          ${Object.keys(DRILL_MODES).map(id => {
+            const m = DRILL_MODES[id];
+            return `<button class="pick" type="button" data-drillmode="${id}" aria-pressed="${modeId === id}"
+              title="${esc(m.name)}：效率 ×${m.eff.toFixed(2)}，压力约 +${m.stress}${m.affinity ? '，受风格×模块亲和影响' : '，不受亲和影响'}">${esc(m.name)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span>风格</span><span>已解锁 ${styles.length} / ${STYLE_DEFS.length} · ${modeId === 'single' ? '单科练习不涨风格熟练' : '风格熟练越高，对应风格题目得分越高'}</span></div>
+        <div class="picks drill-picks">
+          ${styles.length
+            ? styles.map(st => `<button class="pick" type="button" data-drillstyle="${st.id}" aria-pressed="${curStyle === st.id}" title="${esc(styleTip(st))}">${esc(st.short)}</button>`).join('')
+            : '<span class="warn">没有已解锁风格</span>'}
+        </div>
+      </div>`;
+  }
+
   function renderActionCard() {
     const a = ACTS[uiState.act];
-    const needsModule = a.kind === 'study' || a.exam === 'module';
+    const needsModule = a.kind === 'study' || a.exam === 'module' || a.kind === 'drill';
     const sel = findStudent(uiState.sid);
     const ok = state.stamina >= a.stamina && state.money >= actionMoney(a) &&
       (a.id !== 'camp' || state.campUnlocked) &&
@@ -1055,7 +1154,7 @@
         <div class="acts">${renderActs()}</div>
         ${needsModule ? `
         <div class="field">
-          <div class="field-label"><span>${a.exam === 'module' ? '考试模块' : '知识模块'}</span><span>${a.target === 'all' ? '作用于全体学生' : '作用于所选学生'}</span></div>
+          <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : '知识模块'}</span><span>${a.target === 'all' ? '作用于全体学生' : '作用于所选学生'}</span></div>
           <div class="picks">
             ${MODULES.map(m => `<button class="pick" type="button" data-mod="${m}" aria-pressed="${uiState.mod === m}">${m}</button>`).join('')}
             ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${uiState.mod === CAMP_ALL_MODULE}">${CAMP_ALL_MODULE}</button>` : ''}
@@ -1064,6 +1163,7 @@
         <div class="field">
           <div class="field-label"><span>知识模块</span><span>${a.kind === 'exam' ? '综合考试不需要选模块' : '放松不需要选模块'}</span></div>
         </div>`}
+        ${a.kind === 'drill' ? renderDrillPanel() : ''}
         ${a.id === 'camp' ? `
         <div class="field">
           <div class="field-label"><span>训练难度</span><span>实际会上下浮动一档</span></div>
@@ -1152,7 +1252,7 @@
     const rows2 = (e.results || []).map(r => `
       <div class="contest-item">
         <div class="ci-name">${esc(r.name)}</div>
-        <div class="ci-qs">${(r.qs || []).map(q => `<span class="qchip ${q.tag === 'up' ? 'q-up' : q.tag === 'down' ? 'q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`).join('')}</div>
+        <div class="ci-qs">${(r.qs || []).map(q => qChipHtml(q)).join('')}</div>
         <div class="ci-score"><b>${r.total}</b>${e.id === 'city' ? '' : `<span class="ci-rank">${r.rank ? `#${r.rank}` : ''}</span>`}${awardOf(r)}</div>
       </div>`).join('');
     return `
@@ -1244,7 +1344,7 @@
       const hist = (state.contestHistory || []).find(h => h.week === l.week && h.id === l.id);
       const res = hist && (hist.results || []).find(r => r.sid === sid);
       const detail = open && res && Array.isArray(res.qs)
-        ? `<div class="archive-detail"><div class="qchips">${res.qs.map(q => `<span class="qchip ${q.tag === 'up' ? 'q-up' : q.tag === 'down' ? 'q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`).join('')}</div></div>`
+        ? `<div class="archive-detail"><div class="qchips">${res.qs.map(q => qChipHtml(q)).join('')}</div></div>`
         : '';
       const award = l.award ? `<span class="award-tag">${l.award}</span>` : (l.id === 'city' ? (l.passed ? '<span class="award-tag ok">达标</span>' : '<span class="award-tag bad">未达标</span>') : '');
       return `<div class="archive-row" data-archive-row="${key}">
@@ -1859,7 +1959,7 @@
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -2000,6 +2100,20 @@
         render();
         return;
       }
+      if (el.dataset.drillmode) {
+        uiState.drillMode = el.dataset.drillmode;
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.drillstyle) {
+        uiState.drillStyle = el.dataset.drillstyle;
+        uiMsg = { text: '', tone: '' };
+        save();
+        render();
+        return;
+      }
       if (el.dataset.diff) {
         uiState.diff = el.dataset.diff;
         uiMsg = { text: '', tone: '' };
@@ -2030,7 +2144,8 @@
         return;
       }
       if (el.dataset.exec) {
-        applyAction(uiState.act, uiState.mod, uiState.sid);
+        const opts = uiState.act === 'drill' ? { mode: uiState.drillMode, style: uiState.drillStyle } : undefined;
+        applyAction(uiState.act, uiState.mod, uiState.sid, opts);
         return;
       }
 
@@ -2068,8 +2183,8 @@
     el.innerHTML =
       `<details class="help"><summary>玩法说明</summary><div class="help-body">` +
       `每个分组每周 3 点体力（教练时间，组内共用）。默认只有 1 组；每招募 1 名助理教练可多开 1 组（一次性 ¥${ASSIST_COSTS[1]} / ¥${ASSIST_COSTS[2]} / ¥${ASSIST_COSTS[3]}，每周 ¥${ASSIST_SALARIES[1]} / ¥${ASSIST_SALARIES[2]} / ¥${ASSIST_SALARIES[3]}）。` +
-      `名单右侧的「组」下拉可以把学生调到别的组；不同组的体力、安排互不影响。自习是<b>全队同修</b>（可选单模块或全模块），效果随等级上升后趋稳。` +
-      `统一上课前期最划算，学生等级越高收益越低（D 100% → S 72%）；外培要选难度（标称会上下浮动一档），<b>难度略高于学生水平时最有效</b>，还可以选“全模块”。` +
+      `名单右侧的「组」下拉可以把学生调到别的组；不同组的体力、安排互不影响。复习是<b>全队同修</b>（可选单模块或全模块），效果随等级上升后趋稳。` +
+      `知识课前期最划算，学生等级越高收益越低（D 100% → S 72%）；习题课全队练熟练度与风格（4 种模式，风格初始解锁 4 个），只上课不做题熟练度会掉；外培要选难度（标称会上下浮动一档），<b>难度略高于学生水平时最有效</b>，还可以选“全模块”。` +
       `单人行动时其余人会顺带自习（收益低、不额外耗体力）。周结算时压力 <b>超过 ${STRESS_MAX}</b> 会病倒；压力 >=${STRESS_HIGH} 时学习收益打八折。` +
       `考试是<b>全队同考一张卷</b>（6–8 题、满分 ${EXAM_MAX}），可选预赛 / 复赛 / 决赛；` +
       `收益看“难度与水平的匹配度”，考得太顺或考崩了都不长进，考崩还会额外加压。<b>同一档同一模块连续买卷会涨价</b>：预赛会逐渐稳定、复赛近线性、决赛越涨越快，停手后按档位缓慢回落。` +
@@ -2090,14 +2205,15 @@
       ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
       : '';
     const chips = paper.length
-      ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
+      ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
       : '';
 
-    const qp = (en) => {
+    // 每题风格：答题卡的 scores 里不带 style，用同一张卷的 paper 按题号补（旧存档没有 paper 时自动省略）
+    const qp = (en, paperArr) => {
+      const styleByNo = {};
+      (Array.isArray(paperArr) ? paperArr : []).forEach(q => { if (q && q.style) styleByNo[q.no] = q.style; });
       const list = Array.isArray(en.qs) ? en.qs : [];
-      if (list.length) {
-        return list.map(q => `<span class="qchip ${q.tag === 'up' ? 'q-up' : q.tag === 'down' ? 'q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`).join('');
-      }
+      if (list.length) return list.map(q => qChipHtml(q, styleByNo[q.no])).join('');
       return (en.parts || []).map(p => `<span class="qchip">${p.module} ${p.score}/${p.points}</span>`).join('');
     };
 
@@ -2116,12 +2232,12 @@
           ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
           : '';
         const chips = paper.length
-          ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
+          ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
           : '';
         const rows = g.entries.map(en => `
           <div class="contest-item">
             <div class="ci-name">${esc(en.name)}</div>
-            <div class="ci-qs">${qp(en)}</div>
+            <div class="ci-qs">${qp(en, g.paper)}</div>
             <div class="ci-score"><b>${en.total}</b></div>
           </div>`).join('');
 
@@ -2146,7 +2262,7 @@
       const rows = e.entries.map(en => `
         <div class="contest-item">
           <div class="ci-name">${esc(en.name)}</div>
-          <div class="ci-qs">${qp(en)}<span class="ci-xp">折算 <b class="up">+${en.gain} XP</b></span></div>
+          <div class="ci-qs">${qp(en, e.paper)}<span class="ci-xp">折算 <b class="up">+${en.gain} XP</b></span></div>
           <div class="ci-score"><b>${en.total}</b></div>
         </div>
       `).join('');

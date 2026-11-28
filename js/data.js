@@ -15,7 +15,7 @@ const SOURCE_TIERS = [
 ];
 
 const SAVE_KEY = 'phys-coach-sim-v1';
-const SAVE_VERSION = 7;
+const SAVE_VERSION = 8;   // v8：知识/熟练双指数 + 风格
 
 const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];
 const TIERS = ['D', 'C', 'B', 'A', 'S'];
@@ -167,7 +167,7 @@ const EDU = {
   sourceRating: [0, 2, 3, 4]
 };
 
-const GLOBAL_LEARN_MUL = 2.0;    // 整体成长加速（升级费用 ×0.7 已摊入各具体常量）
+const GLOBAL_LEARN_MUL = 3.0;   // v8：训练/复习分流后提高知识收益，维持原赛场平衡    // 整体成长加速（升级费用 ×0.7 已摊入各具体常量）
 
 const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
@@ -483,16 +483,16 @@ const AUTO_RETIRE = 0.90; // 高于此值直接认定退役
 
 const ACTS = {
   self: {
-    id: 'self', kind: 'study', name: '自习', stamina: 1, money: 0, target: 'all',
+    id: 'self', kind: 'study', name: '复习', stamina: 1, money: 0, target: 'all',
     levelGain: { D: 9, C: 15, B: 22, A: 30, S: 39 },
     spread: 0.2, stress: 9, stressSpread: 3,
-    desc: '全队同模块自习，随水平提升后趋稳'
+    desc: '全队复习同模块：少量熟练 + 防遗忘（知识收益较低）'
   },
   class: {
-    id: 'class', kind: 'study', name: '统一上课', stamina: 1, money: 0, target: 'all',
+    id: 'class', kind: 'study', name: '知识课', stamina: 1, money: 0, target: 'all',
     gain: 48, levelFactor: { D: 1, C: 0.95, B: 0.88, A: 0.8, S: 0.72 },
     spread: 0.22, stress: 16, stressSpread: 4,
-    desc: '全体同模块，学生越强收益越低'
+    desc: '全体同模块知识课：只涨知识，学生越强收益越低'
   },
   camp: {
     id: 'camp', kind: 'study', name: '外出培训', stamina: 2, money: 0, target: 'all',
@@ -500,6 +500,11 @@ const ACTS = {
     campDiff: true,
     spread: 0.18, stress: 40, stressSpread: 7,
     desc: '全组集训，按人数收费；难度与水平越匹配越有效'
+  },
+  drill: {
+    id: 'drill', kind: 'drill', name: '习题课', stamina: 1, money: 0, target: 'all',
+    stress: 14, stressSpread: 4,
+    desc: '选择模式与模块/风格：组合练习涨熟练+风格（受亲和影响），单科/单风格/综合卷各有取舍'
   },
   moduleExam: {
     id: 'moduleExam', kind: 'exam', name: '模块考试', stamina: 2, target: 'all',
@@ -547,7 +552,7 @@ const ACTS = {
 };
 
 const ACT_GROUPS = [
-  { title: '学习安排', ids: ['self', 'class', 'camp'] },
+  { title: '学习安排', ids: ['self', 'class', 'drill', 'camp'] },
   { title: '考核安排', ids: ['moduleExam', 'fullExam'] },
   { title: '安抚学生', ids: ['talk', 'visit'], onlyWhenRetire: true },
   { title: '学生管理', ids: ['expel', 'heartTalk'] },
@@ -559,3 +564,63 @@ const HEAT_RULES = {
   semi:   { decay: 0.97, curve: h => 1 + 0.09 * h, hint: '线性上涨，回落较慢' },
   final:  { decay: 0.95, curve: h => 1 + 0.035 * Math.pow(h, 1.8), hint: '越考越贵，回落很慢' }
 };
+
+
+/* ============================== v8：知识/熟练/风格 ============================== */
+
+// 风格：初始 4 个，考纲改革逐个解锁（gen 对应改革次数）
+const STYLE_DEFS = [
+  { id: 'est',    name: '估算量纲型', short: '估算', gen: 1 },
+  { id: 'sym',    name: '对称守恒型', short: '对称', gen: 1 },
+  { id: 'crit',   name: '临界极限型', short: '临界', gen: 1 },
+  { id: 'math',   name: '数学攻坚型', short: '攻坚', gen: 1 },
+  { id: 'calc',   name: '微元积分型', short: '微元', gen: 2 },
+  { id: 'approx', name: '近似渐近型', short: '渐近', gen: 3 },
+  { id: 'var',    name: '变分原理型', short: '变分', gen: 4 }
+];
+
+// 风格 × 模块亲和（1.0 中性；0.6~1.4）；未知组合用正常效率，不额外惩罚
+const STYLE_AFFINITY = {
+  est:    { '力学': 1.30, '电磁学': 1.05, '热学': 1.25, '光学': 1.00, '近代物理': 1.15 },
+  sym:    { '力学': 1.15, '电磁学': 1.30, '热学': 0.95, '光学': 1.10, '近代物理': 1.05 },
+  crit:   { '力学': 1.05, '电磁学': 1.00, '热学': 1.20, '光学': 1.30, '近代物理': 1.00 },
+  math:   { '力学': 1.10, '电磁学': 1.05, '热学': 0.85, '光学': 0.90, '近代物理': 0.90 },
+  calc:   { '力学': 1.25, '电磁学': 1.20, '热学': 1.10, '光学': 1.05, '近代物理': 0.95 },
+  approx: { '力学': 1.00, '电磁学': 0.95, '热学': 1.25, '光学': 0.95, '近代物理': 1.10 },
+  var:    { '力学': 1.20, '电磁学': 1.00, '热学': 0.90, '光学': 1.15, '近代物理': 0.85 }
+};
+
+// 各阶段风格出现权重（初始 4 风格；改革新增风格由解锁后加入并重新归一化）
+const STYLE_WEIGHTS = {
+  prelim: { est: 0.30, sym: 0.27, crit: 0.22, math: 0.21 },
+  semi:   { est: 0.25, sym: 0.25, crit: 0.24, math: 0.26 },
+  final:  { est: 0.20, sym: 0.24, crit: 0.26, math: 0.30 }
+};
+
+const AFFINITY_EXAM_MIN = 0.95;   // 复赛/决赛只出「亲和不会太低」的组合
+const STYLE_SWING = 0.20;         // 考试风格乘区：±10%
+const STYLE_INIT = 35;            // 新生初始风格熟练
+
+const TIER_RATE = [0.32, 0.49, 0.64, 0.76, 0.90];   // 知识等级 D~S 的档位得分率
+const K_PROGRESS_BONUS = 0.02;                       // 档内进度最多 +2%
+const EXAM_K_WEIGHT = 0.65;
+const EXAM_P_WEIGHT = 0.35;
+const EXAM_NOISE = 0.10;
+const EXAM_NOISE_PROF = 0.6;
+
+const MEMORY_DECAY = [0.015, 0.010, 0.007, 0.004];  // 记忆 Lv0~3 每周遗忘
+const MEMORY_LEVEL_AT = [1, 3, 6];                   // 累计练习次数 → Lv1/2/3
+const MEMORY_DROP_EVERY = 8;                         // 每 8 周不练，记忆回退一级
+const KNOWLEDGE_DECAY = { profThreshold: 20, weeksBefore: 8, rate: 0.005, floorRatio: 0.85 };
+const PROF_INIT_BASE = 50;
+const PROF_INIT_PER_TIER = 5;
+
+// 习题课 4 模式（效率系数）
+const DRILL_MODES = {
+  combo:  { name: '组合练习', eff: 1.0,  stress: 14, affinity: true },
+  single: { name: '单科练习', eff: 0.8,  stress: 12, affinity: false },
+  style:  { name: '单风格练习', eff: 0.8, stress: 12, affinity: false },
+  mixed:  { name: '综合卷',   eff: 0.35, stress: 10, affinity: false }
+};
+const BASE_PROF_GAIN = [3, 4, 6, 8, 10];   // 组合练习：模块熟练收益（D~S）
+const BASE_STYLE_GAIN = [2, 3, 4, 5, 6];   // 组合练习：风格熟练收益（D~S）

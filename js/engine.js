@@ -493,6 +493,116 @@
     return TIER_MEAN[TIERS[i]] + (TIER_MEAN[TIERS[i + 1]] - TIER_MEAN[TIERS[i]]) * t;
   }
 
+  /* ===== v8：知识/熟练/风格 helpers ===== */
+  function tierInfo(xp) {
+    const v = clampXP(xp);
+    const i = tierIndex(v);
+    if (i >= TIERS.length - 1) return { tier: i, prog: 0 };
+    const lo = TIER_XP[i], hi = TIER_XP[i + 1];
+    return { tier: i, prog: Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1))) };
+  }
+  /** 知识得分率：沿用 XP→等级锚点插值（玩家界面只显示等级+进度） */
+  function knowledgeRate(stu, mod) {
+    return xpMean((stu.xp || {})[mod] || 0);
+  }
+  function profOf(stu, mod) {
+    if (stu.prof && typeof stu.prof[mod] === 'number') return stu.prof[mod];
+    return 50;
+  }
+  function styleProfOf(stu, styleId) {
+    if (stu.styleProf && typeof stu.styleProf[styleId] === 'number') return stu.styleProf[styleId];
+    return STYLE_INIT;
+  }
+  function unlockedStyles() {
+    const gen = (state.reform && state.reform.generation) || 1;
+    return STYLE_DEFS.filter(x => (x.gen || 1) <= gen);
+  }
+  function affinityOf(styleId, mod) {
+    return (STYLE_AFFINITY[styleId] && STYLE_AFFINITY[styleId][mod]) || 1;
+  }
+  function styleMulFor(stu, styleId) {
+    const sv = styleProfOf(stu, styleId) / 100;
+    return 1 + STYLE_SWING * (sv - 0.5);
+  }
+  /**
+   * 单题得分率（withNoise=true 用于实际考试）
+   * 知识为主（沿用 XP 插值）；熟练度是乘区 ×(0.85 + 0.30×P)（P=50 时与旧公式等价）；
+   * 风格再乘 ±10%（STYLE_SWING）；熟练度越高波动越小。
+   */
+  function questionRate(stu, q, withNoise) {
+    const k = knowledgeRate(stu, q.module);
+    const p = Math.max(0, Math.min(1, profOf(stu, q.module) / 100));
+    const profMul = 0.85 + 0.30 * p;
+    let rate = k * profMul - DIFF_PENALTY[q.tier];
+    if (withNoise) rate += rnd(-1, 1) * EXAM_NOISE * (1 - EXAM_NOISE_PROF * p);
+    rate = Math.max(0, Math.min(1, rate));
+    if (q.style) rate = Math.max(0, Math.min(1, rate * styleMulFor(stu, q.style)));
+    if (stu.stress >= STRESS_HIGH) rate = Math.max(0, Math.min(1, rate * 0.92));
+    return rate;
+  }
+  function memLevelOf(count) {
+    if (count >= MEMORY_LEVEL_AT[2]) return 3;
+    if (count >= MEMORY_LEVEL_AT[1]) return 2;
+    if (count >= MEMORY_LEVEL_AT[0]) return 1;
+    return 0;
+  }
+  function normalizeStudentV8(stu) {
+    stu.prof = stu.prof || {};
+    stu.drillCount = stu.drillCount || {};
+    stu.peakXP = stu.peakXP || {};
+    stu.lowProfWeeks = stu.lowProfWeeks || {};
+    stu.weeksSinceDrill = stu.weeksSinceDrill || {};
+    stu.styleProf = stu.styleProf || {};
+    stu.weekPractice = stu.weekPractice || {};
+    stu.weekStylePractice = stu.weekStylePractice || {};
+    MODULES.forEach(m => {
+      if (typeof stu.prof[m] !== 'number') {
+        stu.prof[m] = Math.max(0, Math.min(100, PROF_INIT_BASE + tierIndex((stu.xp && stu.xp[m]) || 0) * PROF_INIT_PER_TIER));
+      }
+      if (typeof stu.drillCount[m] !== 'number') stu.drillCount[m] = 0;
+      if (typeof stu.peakXP[m] !== 'number') stu.peakXP[m] = (stu.xp && stu.xp[m]) || 0;
+      if (typeof stu.lowProfWeeks[m] !== 'number') stu.lowProfWeeks[m] = 0;
+      if (typeof stu.weeksSinceDrill[m] !== 'number') stu.weeksSinceDrill[m] = 0;
+    });
+    STYLE_DEFS.forEach(st => { if (typeof stu.styleProf[st.id] !== 'number') stu.styleProf[st.id] = STYLE_INIT; });
+    return stu;
+  }
+
+  /** 每周结算：练习计数 / 熟练遗忘 / 记忆回退 / 知识地板 */
+  function applyTrainingDecay() {
+    state.students.forEach(s => {
+      normalizeStudentV8(s);
+      const forgotten = [];
+      MODULES.forEach(m => {
+        const practiced = !!s.weekPractice[m];
+        if (practiced) {
+          s.drillCount[m] = (s.drillCount[m] || 0) + 1;
+          s.weeksSinceDrill[m] = 0;
+          s.lowProfWeeks[m] = 0;
+        } else {
+          s.weeksSinceDrill[m] = (s.weeksSinceDrill[m] || 0) + 1;
+          const lv = memLevelOf(s.drillCount[m] || 0);
+          s.prof[m] = Math.max(0, (s.prof[m] || 0) * (1 - MEMORY_DECAY[lv]));
+          if ((s.weeksSinceDrill[m] % MEMORY_DROP_EVERY) === 0) s.drillCount[m] = Math.max(0, (s.drillCount[m] || 0) - 3);
+          if (s.prof[m] < KNOWLEDGE_DECAY.profThreshold) s.lowProfWeeks[m] = (s.lowProfWeeks[m] || 0) + 1;
+          else s.lowProfWeeks[m] = 0;
+          const peak = s.peakXP[m] || s.xp[m] || 0;
+          if (s.lowProfWeeks[m] >= KNOWLEDGE_DECAY.weeksBefore) {
+            const floor = peak * KNOWLEDGE_DECAY.floorRatio;
+            const before = s.xp[m] || 0;
+            s.xp[m] = Math.min(before, Math.max(floor, before * (1 - KNOWLEDGE_DECAY.rate)));
+            if (s.xp[m] < before) forgotten.push(m);
+          }
+        }
+        s.peakXP[m] = Math.max(s.peakXP[m] || 0, s.xp[m] || 0);
+      });
+      s.weekPractice = {};
+      s.weekStylePractice = {};
+      if (forgotten.length) pushLog(`[[warn:记忆]] ${s.name} 的 ${forgotten.join('、')} 因长期生疏开始遗忘。`);
+    });
+  }
+
+
   // 得分越低压力涨得越多，高分可以减压
 
   // 考试价格冷却：同一档同一模块连续买卷会涨价，每周回落
@@ -848,12 +958,34 @@
         talents.push(take(rest));
       }
     }
+    // v8：熟练 / 记忆 / 风格
+    const prof = {}, drillCount = {}, peakXP = {}, lowProfWeeks = {}, weeksSinceDrill = {}, styleProf = {};
+    MODULES.forEach(m => {
+      const lv = tierIndex(xp[m] || 0);
+      prof[m] = neutral ? 50 : Math.max(0, Math.min(100, PROF_INIT_BASE + lv * PROF_INIT_PER_TIER + Math.round(Math.random() * 10 - 5)));
+      drillCount[m] = neutral ? 0 : Math.floor(Math.random() * 3);
+      peakXP[m] = xp[m] || 0;
+      lowProfWeeks[m] = 0;
+      weeksSinceDrill[m] = 0;
+    });
+    STYLE_DEFS.forEach(st => {
+      styleProf[st.id] = neutral ? STYLE_INIT : Math.max(0, Math.min(100, STYLE_INIT + Math.round(Math.random() * 10 - 5)));
+    });
+
     return {
       id, name, xp,
       apt,
       ceil,
       curve,
       disposition,
+      prof,
+      drillCount,
+      peakXP,
+      lowProfWeeks,
+      weeksSinceDrill,
+      styleProf,
+      weekPractice: {},
+      weekStylePractice: {},
       academicLog: [],
       train: null,
       trainCount: {},
@@ -1215,6 +1347,7 @@
       historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', achOpen: false,
       archiveOpen: false, archiveSid: null, contestOpen: false, contestView: null,
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
+      drillMode: 'combo', drillStyle: 'est',
       recruitSel: {}, helpSearch: '', lastReportSeason: null
     };
   }
@@ -1227,6 +1360,8 @@
     if (!MODULES.includes(u.mod)) u.mod = '力学';
     if (!DIFFS[u.diff]) u.diff = 'prelim';
     if (!TIERS.includes(u.campDiff)) u.campDiff = 'C';
+    if (!DRILL_MODES[u.drillMode]) u.drillMode = 'combo';
+    if (!STYLE_DEFS.some(x => x.id === u.drillStyle)) u.drillStyle = 'est';
     if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
     return u;
   }
@@ -1288,6 +1423,7 @@
       week: 1,
       money: 5000,
       campUnlocked: !!neutral,
+      reform: { generation: 1 },
       tutorialDone: false,
       schoolClass: 1,
       yearly: [],
@@ -1603,29 +1739,44 @@
    */
   function makePaper(modulePool, diffId) {
     const diff = DIFFS[diffId] || DIFFS.prelim;
+    const stage = diff.id;                                   // prelim / semi / final
+    const styles = unlockedStyles();
+    const weights = STYLE_WEIGHTS[stage] || STYLE_WEIGHTS.prelim;
     const n = 6 + Math.floor(Math.random() * 3);           // 6 / 7 / 8
-    const base = Math.floor(EXAM_MAX / n);                 // 每题先分 base 分
+    const base = Math.floor(EXAM_MAX / n);
     const points = new Array(n).fill(base);
-    let rest = EXAM_MAX - base * n;                        // 余数逐题 +1，保证总和 320
-    for (let i = 0; rest > 0 && i < n; i++) {
-      points[i] += 1;
-      rest -= 1;
-    }
-    return points.map((p, i) => ({
-      no: i + 1,
-      module: modulePool[i % modulePool.length],
-      points: p,
-      tier: diff.tiers[Math.floor(Math.random() * diff.tiers.length)]
-    }));
+    let rest = EXAM_MAX - base * n;
+    for (let i = 0; rest > 0 && i < n; i++) { points[i] += 1; rest -= 1; }
+
+    // 复赛/决赛只出「亲和不会太低」的组合（预赛不限制）
+    const pickStyle = (module) => {
+      let pool = styles.filter(st => weights[st.id] && (stage === 'prelim' || affinityOf(st.id, module) >= AFFINITY_EXAM_MIN));
+      if (!pool.length) {
+        pool = styles.slice().sort((a, b) => affinityOf(b.id, module) - affinityOf(a.id, module)).slice(0, 1);
+      }
+      const total = pool.reduce((sum, st) => sum + (weights[st.id] || 0.01), 0);
+      let r = Math.random() * total;
+      for (const st of pool) { r -= (weights[st.id] || 0.01); if (r <= 0) return st.id; }
+      return pool[0].id;
+    };
+
+    return points.map((p, i) => {
+      const module = modulePool[i % modulePool.length];
+      return {
+        no: i + 1,
+        module,
+        style: pickStyle(module),
+        points: p,
+        tier: diff.tiers[Math.floor(Math.random() * diff.tiers.length)]
+      };
+    });
   }
 
   /** 单题得分：等级发挥 − 题目难度，再叠波动；不强制 5 的倍数 */
   function scoreQuestion(stu, q) {
-    let mean = xpMean(stu.xp[q.module]) - DIFF_PENALTY[q.tier];
-    if (stu.stress >= STRESS_HIGH) mean *= 0.92;   // 高压影响临场发挥
     if (hasTalent(stu, 'mental_math') && Math.random() < BLANK_CHANCE) return 0;
-    const factor = Math.min(1, Math.max(0, mean + rnd(-TIER_NOISE, TIER_NOISE)));
-    return Math.min(q.points, Math.max(0, Math.round(q.points * factor)));
+    const rate = questionRate(stu, q, true);
+    return Math.min(q.points, Math.max(0, Math.round(q.points * rate)));
   }
 
   /** 用同一张卷子给一个学生打分 */
@@ -1633,6 +1784,7 @@
     const questions = paper.map(q => ({
       no: q.no,
       module: q.module,
+      style: q.style,
       tier: q.tier,
       points: q.points,
       score: scoreQuestion(stu, q)
@@ -1653,22 +1805,23 @@
 
   function withTags(stu, questions) {
     return questions.map(q => {
-      let factor = xpMean(stu.xp[q.module]) - DIFF_PENALTY[q.tier];
-      if (stu.stress >= STRESS_HIGH) factor *= 0.92;
-      factor = Math.max(0, Math.min(1, factor));
-      const exp = Math.round(q.points * factor);
+      const rate = questionRate(stu, q, false);
+      const exp = Math.round(q.points * rate);
       const swing = Math.max(2, Math.round(q.points * 0.08));
       const tag = q.score >= exp + swing ? 'up' : (q.score <= exp - swing ? 'down' : '');
-      return { no: q.no, module: q.module, tier: q.tier, points: q.points, score: q.score, exp, tag };
+      return { no: q.no, module: q.module, style: q.style, tier: q.tier, points: q.points, score: q.score, exp, tag };
     });
   }
 
   function expectedScoreFor(stu, modulePool, diffId) {
     const diff = DIFFS[diffId] || DIFFS.prelim;
     const penalty = diff.tiers.reduce((n, t) => n + DIFF_PENALTY[t], 0) / diff.tiers.length;
-    const vals = modulePool.map(m => xpMean(stu.xp[m]));
-    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-    return Math.max(0, Math.min(EXAM_MAX, Math.round((mean - penalty) * EXAM_MAX)));
+    const styles = unlockedStyles();
+    const styleMul = styles.reduce((n, st) => n + styleMulFor(stu, st.id), 0) / (styles.length || 1);
+    const km = modulePool.reduce((n, m) => n + knowledgeRate(stu, m), 0) / (modulePool.length || 1);
+    const pm = modulePool.reduce((n, m) => n + profOf(stu, m) / 100, 0) / (modulePool.length || 1);
+    const rate = km * (0.85 + 0.30 * pm) - penalty;
+    return Math.max(0, Math.min(EXAM_MAX, Math.round(rate * styleMul * EXAM_MAX)));
   }
 
   /** 学生五科的平均等级，用于综合考试预览 */
@@ -1962,7 +2115,8 @@
       id, name: def.name, week: state.week, results: rec.results || [],
       passedIds: rec.passedIds || [], qualifiedIds: rec.qualifiedIds || [],
       teamIds: rec.teamIds || [], awards: rec.awards || {},
-      fieldSize: rec.fieldSize || 0, reward, empty: false
+      fieldSize: rec.fieldSize || 0, reward, empty: false,
+      paper: paper || null
     };
     state.contestHistory = state.contestHistory || [];
     state.contestHistory.push(state.lastContest);
@@ -2155,7 +2309,7 @@
 
   /** 执行一次安排；返回是否成功 */
 
-  function applyAction(actId, mod, sid) {
+  function applyAction(actId, mod, sid, opts) {
     if (state.ended) return false;
     const a = ACTS[actId];
     if (!a) return false;
@@ -2228,10 +2382,55 @@
     state.stamina -= a.stamina;
     state.money -= cost;
     state.weekPlan = state.weekPlan || [];
+    if (a.kind === 'drill') {
+      const modeId = (opts && opts.mode) || 'combo';
+      const mode = DRILL_MODES[modeId] || DRILL_MODES.combo;
+      const styles = unlockedStyles();
+      const styleId = (opts && opts.style && styles.some(x => x.id === opts.style)) ? opts.style : styles[0].id;
+      const parts = targets.map(s => {
+        s.weekActs = (s.weekActs || 0) + 1;
+        s.prof = s.prof || {}; s.styleProf = s.styleProf || {};
+        s.weekPractice = s.weekPractice || {}; s.weekStylePractice = s.weekStylePractice || {};
+        const aff = mode.affinity ? affinityOf(styleId, mod) : 1;
+        const mods = modeId === 'mixed' ? [mod].concat(MODULES.filter(m => m !== mod).slice(0, 2)) : [mod];
+        const sts = modeId === 'mixed' ? [styleId].concat(styles.filter(x => x.id !== styleId).slice(0, 1).map(x => x.id)) : [styleId];
+        let profSum = 0, styleSum = 0;
+        if (modeId !== 'style') {
+          mods.forEach(m => {
+            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus());
+            const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
+            const before = s.prof[m] || 0;
+            s.prof[m] = Math.max(0, Math.min(100, before + gain));
+            profSum += s.prof[m] - before;
+            s.weekPractice[m] = true;
+          });
+        }
+        if (modeId !== 'single') {
+          sts.forEach(id => {
+            const base = BASE_STYLE_GAIN[tierIndex(s.xp[mod] || 0)] * mode.eff * (modeId === 'combo' ? aff : 1);
+            const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
+            const before = s.styleProf[id] || 0;
+            s.styleProf[id] = Math.max(0, Math.min(100, before + gain));
+            styleSum += s.styleProf[id] - before;
+            s.weekStylePractice[id] = true;
+          });
+        }
+        const sd = Math.max(1, Math.round(rollStress(mode.stress, 4) * talentStressMul(s) * (1 - roomCut()) / (s.dil || 1)));
+        coachAddStress(s, sd);
+        return `${s.name} 熟练 +${profSum} · 风格 +${styleSum}（压力 +${sd}）`;
+      });
+      const styleName = (STYLE_DEFS.find(x => x.id === styleId) || {}).name || '';
+      const affTag = modeId === 'combo' ? `，亲和 ×${affinityOf(styleId, mod).toFixed(2)}` : '';
+      pushLog(`[[b:习题课]] ${mode.name}「${mod}${modeId === 'combo' ? ' × ' + styleName : (modeId === 'style' ? ' ' + styleName : '')}${affTag}」：${parts.join('，')}`);
+      setMsg(`已安排习题课（${mode.name}）。剩余体力 ${state.stamina} 点。`, 'ok');
+      save(); uiRender();
+      return true;
+    }
     if (state.weekPlan.length < MAX_PLAN_ACTIONS) {
       state.weekPlan.push({
         act: a.id, mod, gid: uiState.groupId, sid: a.target === 'one' ? sid : null,
-        diff: uiState.diff, campDiff: uiState.campDiff
+        diff: uiState.diff, campDiff: uiState.campDiff,
+        mode: (opts && opts.mode) || null, style: (opts && opts.style) || null
       });
     }
 
@@ -2317,6 +2516,11 @@
           const before = clampXP(s.xp[m]);
           s.xp[m] = clampXP(before + gain);
           total += s.xp[m] - before;
+          if (a.id === 'self' || a.campDiff) {
+            s.prof = s.prof || {}; s.weekPractice = s.weekPractice || {};
+            s.prof[m] = Math.max(0, Math.min(100, (s.prof[m] || 0) + (a.id === 'self' ? 1 : 2)));
+            s.weekPractice[m] = true;
+          }
         });
 
         const sd = Math.max(1, Math.round(rollStress(a.stress, a.stressSpread) * talentStressMul(s) * (1 - roomCut()) / (s.dil || 1)));
@@ -2568,6 +2772,7 @@
       }
     });
     if (state.ended) return;
+    applyTrainingDecay();
     if (state.recruitPending) autoRecruitStudents();
     // 考试价格冷却：每周回落一层
     Object.keys(state.heat).forEach(k => {
@@ -3193,6 +3398,13 @@
       obj.log.push({ w: obj.week, text: '存档已升级：学生有了潜力上限。' });
       obj.v = 7;
     }
+    if (obj.v === 7) {
+      obj.students.forEach(stu => normalizeStudentV8(stu));
+      obj.reform = obj.reform || { generation: 1 };
+      obj.log = Array.isArray(obj.log) ? obj.log : [];
+      obj.log.push({ w: obj.week, text: '存档已升级：加入熟练度/记忆/风格系统。' });
+      obj.v = 8;
+    }
     return obj;
   }
 
@@ -3266,6 +3478,7 @@
       if (typeof obj.source !== 'number') obj.source = 0;
       // 外培资质：旧存档默认已解锁（避免更新后突然不能外培）
       if (typeof obj.campUnlocked !== 'boolean') obj.campUnlocked = true;
+      if (!obj.reform || typeof obj.reform !== 'object') obj.reform = { generation: 1 };
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
       if (typeof obj.schoolClass !== 'number' || obj.schoolClass < 1 || obj.schoolClass > 3) obj.schoolClass = 1;
       if (!Array.isArray(obj.yearly)) obj.yearly = [];
@@ -3351,6 +3564,7 @@
         if (!Array.isArray(s.academicLog)) s.academicLog = [];
         if (s.train && !(s.train.left > 0)) s.train = null;
         if (!s.trainCount || typeof s.trainCount !== 'object') s.trainCount = {};
+        normalizeStudentV8(s);
         if (typeof s.academicMul !== 'number') s.academicMul = 1;
         if (typeof s.academicWeeks !== 'number') s.academicWeeks = 0;
         s.stress = clampStress(typeof s.stress === 'number' ? s.stress : 0);
@@ -3406,6 +3620,7 @@
     studentBestAward, high3AcademicAvg, contractorHandover, recordHigh3Outcome, retireStudent, awardKey,
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
+    knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,

@@ -371,6 +371,7 @@
   .row:disabled{cursor:not-allowed;opacity:.6}
   .name{font-size:13px;font-weight:600;line-height:1.3;min-width:0}
   .name small{display:block;font-size:10.5px;font-weight:400;color:var(--muted);margin-top:2px;white-space:nowrap}
+  .name .stu-meta{font-size:10px;color:#98a1b0;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 
   .stress{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;color:var(--muted)}
   .sv{font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1}
@@ -1055,6 +1056,22 @@ body{
 [data-theme="8bit"] .btn-advance-top:hover{background:#e25a58;color:#fff}
 [data-theme="8bit"] button:disabled,
 [data-theme="8bit"] .btn:disabled{opacity:.45}
+/* 选择 chips（模块 / 习题模式 / 风格）：硬边框像素风 */
+[data-theme="8bit"] .pick{
+  border:2px solid var(--line);
+  background:#fffdf2;
+  color:var(--ink-2);
+  font-size:12px;
+  padding:4px 10px;
+}
+[data-theme="8bit"] .pick:hover{border-color:var(--accent);color:var(--ink)}
+[data-theme="8bit"] .pick[aria-pressed="true"]{
+  background:var(--accent);
+  border-color:var(--line);
+  color:#fff;
+  font-weight:700;
+}
+[data-theme="8bit"] .name .stu-meta{color:#6b6350}
 
 /* 卡片：纸面 + 硬投影 + 深色标题条 */
 [data-theme="8bit"] .card,

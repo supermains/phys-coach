@@ -153,6 +153,34 @@ function run(seed) {
     }
   }
 
+  function weakestProfMod(members) {
+    let best = MODS[0], bestV = Infinity;
+    for (const m of MODS) {
+      const v = avg(members.map(x => (x.prof && x.prof[m]) || 0));
+      if (v < bestV - 1e-9) { bestV = v; best = m; }
+    }
+    return { mod: best, val: bestV };
+  }
+  function staleMod(members) {
+    let best = MODS[0], bestV = -1;
+    for (const m of MODS) {
+      const v = avg(members.map(x => (x.weeksSinceDrill && x.weeksSinceDrill[m]) || 0));
+      if (v > bestV + 1e-9) { bestV = v; best = m; }
+    }
+    return { mod: best, val: bestV };
+  }
+  function bestStyle(mod) {
+    const s = st();
+    const gen = (s.reform && s.reform.generation) || 1;
+    let best = 'est', bestA = 0;
+    for (const x of C.STYLE_DEFS) {
+      if ((x.gen || 1) > gen) continue;
+      const a = (C.STYLE_AFFINITY[x.id] || {})[mod] || 1;
+      if (a > bestA) { bestA = a; best = x.id; }
+    }
+    return best;
+  }
+
   function weakestMod(members) {
     let best = MODS[0], bestV = Infinity;
     for (const m of MODS) {
@@ -202,6 +230,17 @@ function run(seed) {
       const stressAvg = avg(members.map(x => x.stress));
       const stressed = members.filter(x => x.stress >= 85).length;
       if (stressAvg >= 62 || stressed >= Math.ceil(members.length / 2)) { G.act('sport', '力学'); continue; }
+      // v8：知识课为主，熟练低于 50 才练专项；最久没练的科目用复习防遗忘
+      const wp = weakestProfMod(members);
+      const stale = staleMod(members);
+      if (wp.val < 30) {
+        G.act('drill', wp.mod, members[0].id, { mode: 'combo', style: bestStyle(wp.mod) });
+        continue;
+      }
+      if (stale.val >= 2) {
+        G.act('self', stale.mod);
+        continue;
+      }
       const mod = weakestMod(members);
       const tAvg = avg(members.map(x => tierOf(x.xp[mod])));
       if (campMode && G.getState().campUnlocked && G.getState().stamina >= 2) {

@@ -10,6 +10,7 @@ const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)
 sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
 const C = G.constants;
+const STYLES = C.STYLE_DEFS;
 const MODS = C.MODULES;
 // 这个测试只验证“预赛→复赛→决赛”的晋级链路，不验证平衡；
 // 把赛场调回弱场，避免 A 级学生在强赛场下拿不到省一导致测试随难度漂移。
@@ -22,7 +23,12 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
 G.reset({ neutral: true });
 G.getState().money = 50000;
 const startN = G.getState().students.length;
-G.getState().students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, 720])); s.stress = 0; });
+G.getState().students.forEach(s => {
+  s.xp = Object.fromEntries(MODS.map(m => [m, 720]));
+  s.prof = Object.fromEntries(MODS.map(m => [m, 100]));
+  s.styleProf = Object.fromEntries(STYLES.map(st => [st.id, 100]));
+  s.stress = 0;
+});
 
 for (let i = 0; i < 18; i++) { calm(); G.advance(); }
 const y1 = G.getState();

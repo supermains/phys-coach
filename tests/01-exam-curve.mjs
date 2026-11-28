@@ -38,6 +38,7 @@ const _resetRaw = G.reset.bind(G);
 G.reset = () => _resetRaw({ neutral: true });
 const MODS = G.constants.MODULES;
 const TIER_XP = G.constants.TIER_XP;
+const STYLES = G.constants.STYLE_DEFS;
 const setTier = (st, idx, value) => { st.students[idx].xp = Object.fromEntries(MODS.map(m => [m, value])); };
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -72,8 +73,9 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const dGain = sample(0);
   const aGain = sample(1);
   check(aGain > dGain * 1.6, `自习没有随等级提升：D ${dGain.toFixed(1)} vs A ${aGain.toFixed(1)}`);
-  check(dGain >= 12 && dGain <= 40, `D 级自习收益异常：${dGain.toFixed(1)}`);
-  check(aGain >= 36 && aGain <= 80, `A 级自习收益异常：${aGain.toFixed(1)}`);
+  const LM = G.constants.GLOBAL_LEARN_MUL / 2;   // 基准区间按全局学习倍率缩放
+  check(dGain >= 12 * LM && dGain <= 40 * LM, `D 级自习收益异常：${dGain.toFixed(1)}`);
+  check(aGain >= 36 * LM && aGain <= 80 * LM, `A 级自习收益异常：${aGain.toFixed(1)}`);
 }
 
 /* ---------- 卷面结构：6~8 题、满分 320、正整数分 ---------- */
@@ -151,7 +153,12 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
       G.reset();
       const st = G.getState();
       st.ui.diff = diffId;
-      st.students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, tierValue])); s.stress = 20; });
+      st.students.forEach(s => {
+        s.xp = Object.fromEntries(MODS.map(m => [m, tierValue]));
+        s.prof = Object.fromEntries(MODS.map(m => [m, 100]));
+        s.styleProf = Object.fromEntries(STYLES.map(x => [x.id, 100]));
+        s.stress = 20;
+      });
       G.act('fullExam', '力学', 's1');
       arr.push(G.getState().lastExam.entries[0].stress);
     }
