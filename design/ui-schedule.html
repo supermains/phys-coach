@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>v8 UI · 课表编辑与学生详情</title>
+<link rel="stylesheet" href="mock.css">
+</head><body>
+<div class="page" style="filter:blur(0.4px)">
+  <div class="tabs"><button class="tab on">物竞教室</button><button class="tab">教学楼</button><button class="tab">行政楼</button></div>
+  <div class="grid"><div class="col"><div class="card"><div class="card-head"><span class="card-title">1 组 · 本周课表</span></div><div class="card-body" style="color:#6b6350;font-size:11px">（背景内容略）</div></div></div>
+  <div class="col"><div class="card"><div class="card-head"><span class="card-title">学生名单</span></div><div class="card-body" style="color:#6b6350;font-size:11px">（背景内容略）</div></div></div></div>
+</div>
+
+<div class="overlay">
+  <div class="modal">
+    <div class="card-head"><span class="card-title">编辑课表 · 1 组</span><span>⚡ 调课消耗 1 注意力</span></div>
+    <div class="card-body">
+      <div class="slot-edit focus">
+        <div class="row"><b>槽位 1</b><span class="pill on">知识课</span><span class="pill">习题课</span><span class="pill">复习</span><span class="pill">体育</span><span class="pill">散步</span><span class="pill">聚餐</span><span class="pill">外培</span></div>
+        <div class="row mt8"><span style="color:#6b6350">模块</span><span class="pill on">力学</span><span class="pill">电磁学</span><span class="pill">热学</span><span class="pill">光学</span><span class="pill">近代物理</span></div>
+        <div class="est">预计：知识 +11~15 · 压力 +16 · 记忆 力学 Lv.3 → Lv.3（已满）</div>
+      </div>
+
+      <div class="slot-edit">
+        <div class="row"><b>槽位 2</b><span class="pill">知识课</span><span class="pill on">习题课</span><span class="pill">复习</span><span class="pill">体育</span><span class="pill">散步</span><span class="pill">聚餐</span><span class="pill">外培</span></div>
+        <div class="row mt8"><span style="color:#6b6350">模块</span><span class="pill">力学</span><span class="pill on">电磁学</span><span class="pill">热学</span><span class="pill">光学</span><span class="pill">近代物理</span></div>
+        <div class="row mt8"><span style="color:#6b6350">风格</span><span class="pill">估算量纲</span><span class="pill on aff-good">对称守恒</span><span class="pill aff-mid">临界极限</span><span class="pill aff-bad">数学攻坚</span><span class="pill">微元积分</span></div>
+        <div class="est">亲和：对称守恒 × 电磁学 = <b style="color:#346524">契合 ×1.30</b> · 预计 熟练 +6.2 · 风格 +4.1 · 压力 +14</div>
+      </div>
+
+      <div class="slot-edit">
+        <div class="row"><b>槽位 3</b><span class="pill">知识课</span><span class="pill">习题课</span><span class="pill">复习</span><span class="pill on">体育</span><span class="pill">散步</span><span class="pill">聚餐</span><span class="pill">外培</span></div>
+        <div class="est">预计：压力 −36 · 有习惯类负面天赋的学生效果打折</div>
+      </div>
+
+      <div class="preview">
+        <b>调课后预测</b>：知识 +11~15 · 熟练 +5~7 · 风格 +3~5 · 压力净变化 +12~−20<br>
+        课表连续周数将重置为 1，移除「同课表 debuff」；本操作消耗 ⚡1，下周生效。
+      </div>
+      <div class="attn-line"><span class="card-note">剩余注意力 7 → 6</span>
+        <span><button class="btn">取消</button> <button class="btn primary">保存课表</button></span></div>
+    </div>
+  </div>
+
+  <div class="detail">
+    <div class="card-head"><span class="card-title">学生详情 · 陈知远</span><span class="card-note">高三 · 等级由知识决定</span></div>
+    <div class="card-body">
+      <div style="font-size:11px;color:#6b6350;margin-bottom:4px">知识 = 等级 + 进度 · 熟练 = 0~100 · 记忆 = 衰减速度</div>
+      <div class="krow" style="font-weight:700;color:#6b6350"><span>模块</span><span>等级</span><span>进度 / 熟练</span><span>记忆</span></div>
+      <div class="krow"><span>力学</span><span class="chip s">S</span><div><div class="bar"><i class="k" style="width:12%"></i></div><div class="bar" style="margin-top:2px"><i class="p" style="width:72%"></i></div></div><span>Lv.3</span></div>
+      <div class="krow"><span>电磁学</span><span class="chip a">A</span><div><div class="bar"><i class="k" style="width:41%"></i></div><div class="bar" style="margin-top:2px"><i class="p" style="width:58%"></i></div></div><span>Lv.2</span></div>
+      <div class="krow"><span>热学</span><span class="chip b">B</span><div><div class="bar"><i class="k" style="width:63%"></i></div><div class="bar" style="margin-top:2px"><i class="p" style="width:40%"></i></div></div><span>Lv.1</span></div>
+      <div class="krow"><span>光学</span><span class="chip b">B</span><div><div class="bar"><i class="k" style="width:22%"></i></div><div class="bar" style="margin-top:2px"><i class="p" style="width:35%"></i></div></div><span>Lv.1</span></div>
+      <div class="krow"><span>近代物理</span><span class="chip">C</span><div><div class="bar"><i class="k" style="width:78%"></i></div><div class="bar" style="margin-top:2px"><i class="p" style="width:22%"></i></div></div><span>Lv.0</span></div>
+
+      <div style="margin-top:10px;font-size:12px;font-weight:700">风格熟练度 · 考试修正 ×(1+0.2×(s−0.5))</div>
+      <div class="style-grid">
+        <div class="style-cell"><span>估算量纲</span><b>62</b></div>
+        <div class="style-cell"><span>对称守恒</span><b>48</b></div>
+        <div class="style-cell"><span>临界极限</span><b>35</b></div>
+        <div class="style-cell"><span>数学攻坚</span><b>30</b></div>
+        <div class="style-cell locked"><span>微元积分 · 待解锁</span><b>—</b></div>
+        <div class="style-cell locked"><span>近似渐近 · 待解锁</span><b>—</b></div>
+        <div class="style-cell locked"><span>变分原理 · 待解锁</span><b>—</b></div>
+        <div class="style-cell"><span>亲和图鉴</span><b>3 / 63</b></div>
+      </div>
+      <div class="note">亲和图鉴：对称守恒×电磁学 契合 1.30 · 估算量纲×热学 契合 1.25 · 数学攻坚×光学 不搭 0.90 · 其余 60 组未知（用一次解锁）</div>
+    </div>
+  </div>
+</div>
+</body></html>

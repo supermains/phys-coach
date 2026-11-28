@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>v8 UI · 主界面</title>
+<link rel="stylesheet" href="mock.css">
+</head><body>
+<div class="topbar">
+  <div class="brand">物</div>
+  <div class="brand-text"><div class="title">物理竞赛教练模拟器</div><div class="sub">第 3 年 9 月 · 上半月 · 第 6 回合</div></div>
+  <div class="spacer"></div>
+  <div class="badge">教育局 · 市重点</div>
+  <div class="badge attn">⚡ 注意力 7 / 10</div>
+  <div class="badge">名声 342</div>
+  <button class="btn">成就</button><button class="btn">校友</button><button class="btn">校史</button><button class="btn">帮助</button><button class="btn">重置</button>
+</div>
+
+<div class="page">
+  <div class="tabs"><button class="tab on">物竞教室</button><button class="tab">教学楼</button><button class="tab">行政楼</button></div>
+
+  <div class="grid">
+    <div class="col">
+      <div class="card">
+        <div class="card-head"><span class="card-title">1 组 · 本周课表</span><span class="card-note">3 / 3 体力</span></div>
+        <div class="card-body">
+          <div class="stale">⚠ 连续第 4 周同一课表 · 学习效率 −10% · 压力 +2/周</div>
+          <div class="slot"><span class="no">1</span><span><span class="act">知识课</span><div class="meta">力学 · 2 人</div></span><span class="gain">知识 +11~15<br>压力 +16</span></div>
+          <div class="slot"><span class="no">2</span><span><span class="act">习题课</span><div class="meta">对称守恒 × 电磁学 · 契合 ×1.30</div></span><span class="gain">熟练 +6.2<br>风格 +4.1</span></div>
+          <div class="slot"><span class="no">3</span><span><span class="act">体育</span><div class="meta">全组 · 压力 −36</div></span><span class="gain">压力 −36</span></div>
+          <div class="attn-line">
+            <span class="attn-pill">调课 ⚡ 1</span>
+            <span class="card-note">调课下周生效 · 不改本周</span>
+          </div>
+          <div class="preview mt8">
+            本周预览：知识 <b>+11~15</b> · 熟练 <b>+5~7</b> · 风格 <b>+3~5</b> · 压力 <b>+16~−36</b><br>
+            记忆：力学 Lv.3（每周遗忘 1.0%）· 电磁 Lv.2（1.5%）
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">教练注意力</span><span class="card-note">本周已用 3 / 10</span></div>
+        <div class="card-body" style="font-size:11px">
+          ⚡ 7 / 10 · 每周 +1（主教练管理系可提升上限）<br>
+          <span style="color:#6b6350">调课 1 点 · 临时调整不额外收费 · 不会卡住推进</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <div class="card-head"><span class="card-title">学生 · 第 3 届（5 人）</span><span class="card-note">等级=知识 · 条=进度 · 熟练/记忆看详情</span></div>
+        <div class="card-body">
+          <div class="stu">
+            <div class="stu-top"><span class="stu-name">陈知远</span><span class="stu-meta">高三 · 关系「信任」· 压力 58</span>
+              <span class="chips"><span class="chip s">力 S 12%</span><span class="chip a">电 A 41%</span><span class="chip b">热 B 63%</span><span class="chip b">光 B 22%</span><span class="chip">近 C 78%</span></span></div>
+            <div class="stu-bars"><div class="bar-wrap"><div class="bar-label"><span>知识 · 力学 S</span><span>12%</span></div><div class="bar"><i class="k" style="width:12%"></i></div></div>
+              <div class="bar-wrap"><div class="bar-label"><span>熟练 · 力学 72</span><span>Lv.3</span></div><div class="bar"><i class="p" style="width:72%"></i></div></div><span class="mem">记忆 力学 Lv.3</span></div>
+          </div>
+          <div class="stu">
+            <div class="stu-top"><span class="stu-name">林雨桐</span><span class="stu-meta">高二 · 关系「亦师亦友」· 压力 41</span>
+              <span class="chips"><span class="chip a">力 A 78%</span><span class="chip b">电 B 66%</span><span class="chip b">热 B 30%</span><span class="chip">光 C 90%</span><span class="chip">近 C 40%</span></span></div>
+            <div class="stu-bars"><div class="bar-wrap"><div class="bar-label"><span>知识 · 电磁学 B</span><span>66%</span></div><div class="bar"><i class="k" style="width:66%"></i></div></div>
+              <div class="bar-wrap"><div class="bar-label"><span>熟练 · 电磁学 58</span><span>Lv.2</span></div><div class="bar"><i class="p" style="width:58%"></i></div></div><span class="mem">记忆 电磁 Lv.2</span></div>
+          </div>
+          <div class="stu">
+            <div class="stu-top"><span class="stu-name">周亦舟</span><span class="stu-meta">高一 · 关系「普通」· 压力 33</span>
+              <span class="chips"><span class="chip b">力 B 20%</span><span class="chip">电 C 55%</span><span class="chip">热 C 12%</span><span class="chip">光 C 33%</span><span class="chip">近 D 60%</span></span></div>
+            <div class="stu-bars"><div class="bar-wrap"><div class="bar-label"><span>知识 · 力学 B</span><span>20%</span></div><div class="bar"><i class="k" style="width:20%"></i></div></div>
+              <div class="bar-wrap"><div class="bar-label"><span>熟练 · 力学 44</span><span>Lv.1</span></div><div class="bar"><i class="p" style="width:44%"></i></div></div><span class="mem">记忆 力学 Lv.1</span></div>
+          </div>
+          <div class="stu">
+            <div class="stu-top"><span class="stu-name">沈青禾</span><span class="stu-meta">高二 · 关系「普通」· 压力 66</span>
+              <span class="chips"><span class="chip b">力 B 88%</span><span class="chip a">电 A 10%</span><span class="chip b">热 B 42%</span><span class="chip b">光 B 10%</span><span class="chip">近 C 22%</span></span></div>
+            <div class="stu-bars"><div class="bar-wrap"><div class="bar-label"><span>知识 · 力学 A</span><span>10%</span></div><div class="bar"><i class="k" style="width:10%"></i></div></div>
+              <div class="bar-wrap"><div class="bar-label"><span>熟练 · 电磁 71</span><span>Lv.3</span></div><div class="bar"><i class="p" style="width:71%"></i></div></div><span class="mem">记忆 电磁 Lv.3</span></div>
+          </div>
+          <div class="stu">
+            <div class="stu-top"><span class="stu-name">顾行舟</span><span class="stu-meta">高三 · 关系「疏远」· 压力 79</span>
+              <span class="chips"><span class="chip">力 C 90%</span><span class="chip b">电 B 30%</span><span class="chip">热 C 60%</span><span class="chip b">光 B 5%</span><span class="chip">近 D 12%</span></span></div>
+            <div class="stu-bars"><div class="bar-wrap"><div class="bar-label"><span>知识 · 光学 B</span><span>5%</span></div><div class="bar"><i class="k" style="width:5%"></i></div></div>
+              <div class="bar-wrap"><div class="bar-label"><span>熟练 · 光学 38</span><span>Lv.0</span></div><div class="bar"><i class="p" style="width:38%"></i></div></div><span class="mem">记忆 光学 Lv.0</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="dock">
+  <button class="btn primary">▶ 推进到下一节点</button>
+  <button class="btn">本周手动</button>
+  <span class="hint">下一站：第 6 回合 · 省复赛（4 周后）· 遇到事件/阈值会自动暂停</span>
+  <span class="spacer"></span>
+  <span class="hint">注意力 ⚡ 7/10 · 自动执行 0 消耗</span>
+</div>
+</body></html>
