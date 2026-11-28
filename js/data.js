@@ -15,7 +15,7 @@ const SOURCE_TIERS = [
 ];
 
 const SAVE_KEY = 'phys-coach-sim-v1';
-const SAVE_VERSION = 8;   // v8：知识/熟练双指数 + 风格
+const SAVE_VERSION = 9;   // v9：时间自动推进（clock）
 
 const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];
 const TIERS = ['D', 'C', 'B', 'A', 'S'];
@@ -705,4 +705,20 @@ const LAB_FACILITY = {
     { cost: 8000, rep: 20, gain: 1.2,  knowledgeCap: 1200, profCap: 80 }
   ],
   maintenance: [0, 120, 200, 300]
+};
+
+
+/* ============================== v8 切片 E1：时间自动推进 ============================== */
+
+const CLOCK = {
+  baseMs: 1200,                 // 1x 每周毫秒数
+  speeds: [1, 2, 4],            // 2x / 4x
+  defaultSpeed: 1,
+  pauseOnHidden: true,          // 切后台暂停
+  stressThreshold: 85,          // 压力暂停阈值
+  summaryWeeks: 4,              // 每 N 周小结
+  pauseDefaults: {
+    contest: true, academic: true, eval: true, money: true,
+    stress: true, retire: true, reform: true, stale: false, summary: true
+  }
 };

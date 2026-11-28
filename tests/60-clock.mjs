@@ -1,0 +1,123 @@
+// v8 切片 E1：自动时钟 / 暂停策略 / 存档 v9
+import fs from 'node:fs';
+import vm from 'node:vm';
+const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
+const els = new Map();
+const document = {
+  getElementById(id) { if (!els.has(id)) els.set(id, { innerHTML: '', textContent: '', style: {} }); return els.get(id); },
+  addEventListener() {}, querySelector() { return null; }, querySelectorAll() { return []; }
+};
+const store = new Map();
+const sb = { document, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, confirm: () => true, console };
+sb.window = sb; sb.globalThis = sb; vm.createContext(sb); vm.runInContext(code, sb);
+const G = sb.window.PhysCoach, C = G.constants, API = sb.window.GameEngine.api;
+const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
+const reset = () => { G.reset({ neutral: true }); return G.getState(); };
+const st = () => G.getState();
+const noPause = (extra = {}) => Object.assign({ contest: false, academic: false, eval: false, money: false, stress: false, retire: false, reform: false, stale: false, summary: false }, extra);
+
+/* 1. 默认时钟：自动模式开、初始暂停、速度 1x */
+{
+  reset();
+  const c = st().clock;
+  check(c && c.auto === true, '默认不是自动模式');
+  check(c.suspended === true, '新游戏应处于“已就绪/暂停”而不是直接跑');
+  check(c.speed === 1, '默认速度不是 1x');
+  check(c.pauseSettings && c.pauseSettings.summary === true, '默认暂停项缺失');
+}
+
+/* 2. 无暂停条件时连续推进；旧回合制模式拒绝自动推进 */
+{
+  reset();
+  st().clock.pauseSettings = noPause();
+  const r = API.advanceAuto(3);
+  check(r.weeks === 3 && r.pause === null, '连续推进周数不对：' + JSON.stringify(r));
+  check(st().week === 4, '推进后周次不对：' + st().week);
+  st().clock.auto = false;
+  const l = API.advanceAuto(1);
+  check(l.weeks === 0 && l.pause && l.pause.key === 'legacy', '回合制模式不应自动推进');
+}
+
+/* 3. 事件/高压/经费直接阻断；暂停项可关 */
+{
+  reset();
+  st().clock.pauseSettings = noPause({ stress: true });
+  st().students[0].stress = 90;
+  let r = API.advanceAuto(1);
+  check(r.weeks === 0 && r.pause.key === 'stress', '高压没有阻断：' + JSON.stringify(r));
+  st().students[0].stress = 0;
+
+  reset();
+  st().clock.pauseSettings = noPause({ money: true });
+  st().money = 0;
+  r = API.advanceAuto(1);
+  check(r.weeks === 0 && r.pause.key === 'money', '经费不足没有阻断：' + JSON.stringify(r));
+
+  reset();
+  st().clock.pauseSettings = noPause();
+  st().events.pending = { id: 'insomnia', sid: st().students[0].id, week: st().week };
+  r = API.advanceAuto(1);
+  check(r.weeks === 0 && r.pause.key === 'event', '学生事件没有阻断：' + JSON.stringify(r));
+}
+
+/* 4. 定期小结：默认每 4 周暂停 */
+{
+  reset();
+  st().clock.pauseSettings = noPause({ summary: true });
+  const r = API.advanceAuto(10);
+  check(r.pause && r.pause.key === 'summary', '定期小结没有暂停：' + JSON.stringify(r));
+  check(st().week % C.CLOCK.summaryWeeks === 0, '小结没有停在 4 的倍数周：' + st().week);
+  check(st().clock.lastSummaryWeek === st().week, '小结周次没有记录');
+}
+
+/* 5. 比赛/课内考试结束暂停（可关） */
+{
+  reset();
+  st().clock.pauseSettings = noPause({ contest: true });
+  const r = API.advanceAuto(12);
+  check(r.pause && r.pause.key === 'contest', '比赛结束没有暂停：' + JSON.stringify(r));
+  check(r.weeks > 0 && r.weeks <= 12, '比赛暂停周数异常：' + r.weeks);
+
+  reset();
+  st().clock.pauseSettings = noPause({ academic: true });
+  const r2 = API.advanceAuto(12);
+  check(r2.pause && r2.pause.key === 'academic', '课内考试结束没有暂停：' + JSON.stringify(r2));
+}
+
+/* 6. 考纲改革预告暂停 */
+{
+  reset();
+  st().money = 99999;
+  st().clock.pauseSettings = noPause({ reform: true });
+  st().week = API.effectiveWeekOfGen(2) - C.REFORM.announceLead - 1;   // 预告前一周
+  const r = API.advanceAuto(2);
+  check(r.pause && r.pause.key === 'reform', '改革预告没有暂停：' + JSON.stringify(r));
+  check(st().reform.announced >= 2, '改革预告没有记录');
+}
+
+/* 7. 存档 v9：clock 持久化、载入后默认暂停、旧 v8 档迁移 */
+{
+  reset();
+  st().clock.speed = 4;
+  st().clock.pauseSettings.stale = true;
+  st().clock.lastSummaryWeek = 8;
+  G.advance();
+  const raw = JSON.parse(store.get('phys-coach-sim-v1'));
+  check(raw.v === 9, '存档版本不是 9：' + raw.v);
+  check(raw.clock && raw.clock.speed === 4, '存档没有保存 clock');
+  const loaded = API.load();
+  check(loaded.v === 9 && loaded.clock.speed === 4, '读档没有恢复 clock');
+  check(loaded.clock.suspended === true, '读档后应默认暂停');
+  check(loaded.clock.pauseSettings.stale === true, '读档没有恢复暂停设置');
+
+  // v8 旧档迁移
+  const old = JSON.parse(JSON.stringify(loaded));
+  old.v = 8; delete old.clock;
+  store.set('phys-coach-sim-v1', JSON.stringify(old));
+  const migrated = API.load();
+  check(migrated && migrated.v === 9, 'v8 档没有迁移到 9');
+  check(migrated.clock && migrated.clock.auto === true && migrated.clock.suspended === true, '迁移没有补默认 clock');
+}
+
+if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
+console.log('PASS: 自动时钟 / 暂停矩阵 / 小结 / 改革 / 存档 v9 / 旧档迁移');

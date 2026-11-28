@@ -4,8 +4,18 @@
   // UI 回调由 main.js 注入（默认空实现），engine 不直接依赖 ui.js 的 render
   let uiRender = () => {};
   let uiState = null;
+  let uiRenderSaved = null;
   function initEngine(ui) {
     if (ui && typeof ui.render === 'function') uiRender = ui.render;
+  }
+  /** 自动推进时暂停中间渲染，只在一周结束/暂停时渲染一次（4x 提速关键） */
+  function setRenderSilent(silent) {
+    if (silent) {
+      if (uiRenderSaved === null) { uiRenderSaved = uiRender; uiRender = () => {}; }
+    } else if (uiRenderSaved !== null) {
+      uiRender = uiRenderSaved;
+      uiRenderSaved = null;
+    }
   }
 
 
@@ -1416,7 +1426,7 @@
       archiveOpen: false, archiveSid: null, contestOpen: false, contestView: null,
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
       drillMode: 'combo', drillStyle: 'est', campType: 'module', campStyle: 'est',
-      scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false,
+      scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false,
       recruitSel: {}, helpSearch: '', lastReportSeason: null
     };
   }
@@ -1436,6 +1446,7 @@
     if (typeof u.scheduleOpen !== 'boolean') u.scheduleOpen = false;
     if (!Array.isArray(u.scheduleDraft)) u.scheduleDraft = null;
     if (typeof u.autoSummaryOpen !== 'boolean') u.autoSummaryOpen = false;
+    if (typeof u.clockSettingsOpen !== 'boolean') u.clockSettingsOpen = false;
     if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
     return u;
   }
@@ -1498,6 +1509,12 @@
       money: 5000,
       campUnlocked: !!neutral,
       reform: { generation: 1, announced: 1 },
+      clock: {
+        auto: true, suspended: true, speed: CLOCK.defaultSpeed,
+        pauseSettings: { ...CLOCK.pauseDefaults },
+        lastPause: { key: 'ready', text: '自动推进已就绪：点击开始' },
+        lastSummaryWeek: 0
+      },
       tutorialDone: false,
       schoolClass: 1,
       yearly: [],
@@ -2959,6 +2976,87 @@
     return { ok: true };
   }
 
+
+  /* ============================== v8 切片 E1：时间自动推进 ============================== */
+
+  function clockSettings() {
+    const c = state.clock || {};
+    return Object.assign({}, CLOCK.pauseDefaults, c.pauseSettings || {});
+  }
+  function anyStressHigh() {
+    return (state.students || []).some(s => (s.stress || 0) >= CLOCK.stressThreshold);
+  }
+  function autoBlockReason() {
+    if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
+    if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
+    if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
+    const ps = clockSettings();
+    if (ps.money && ((state.money || 0) <= 0 || (state.money || 0) < weeklyCost())) return { key: 'money', text: '经费不足，先处理财务再继续。' };
+    if (ps.stress && anyStressHigh()) return { key: 'stress', text: `有学生压力 ≥${CLOCK.stressThreshold}，建议先处理。` };
+    if (ps.retire && state.retire && state.retire.list && state.retire.list.length) return { key: 'retire', text: '有学生面临退役判定，可先谈话。' };
+    return null;
+  }
+  function autoPostPause(executedWeek, before) {
+    if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
+    const ps = clockSettings();
+    if (ps.eval && ((state.yearly || []).length > (before.yearly || 0) || (state.lastEval && state.lastEval.season === seasonOf(executedWeek)))) {
+      return { key: 'eval', text: '学年评估已完成，可查看年度报告。' };
+    }
+    if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
+    if (ps.contest && state.lastContest && state.lastContest.week === executedWeek && !state.lastContest.empty) {
+      return { key: 'contest', text: '本周比赛已结束，查看成绩后再继续。' };
+    }
+    if (ps.academic && state.lastAcademic && state.lastAcademic.week === executedWeek) {
+      return { key: 'academic', text: '本周课内考试已结束。' };
+    }
+    if (ps.reform && state.reform && (state.reform.announced > (before.reformAnn || 1) || state.reform.generation > (before.reformGen || 1))) {
+      return { key: 'reform', text: '考纲改革有更新（预告或生效），可调整训练计划。' };
+    }
+    if (ps.money && ((state.money || 0) <= 0 || (state.money || 0) < weeklyCost())) {
+      return { key: 'money', text: '经费不足，先处理财务再继续。' };
+    }
+    if (ps.stress && anyStressHigh()) return { key: 'stress', text: `有学生压力 ≥${CLOCK.stressThreshold}，建议先处理。` };
+    if (ps.retire && state.retire && state.retire.list && state.retire.list.length) return { key: 'retire', text: '有学生面临退役判定，可先谈话。' };
+    if (ps.stale && (state.groups || []).some(g => (g.staleWeeks || 0) >= 3)) return { key: 'stale', text: '有分组连续同课表 ≥3 周，学习效率下降。' };
+    if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
+    return null;
+  }
+  /** 自动推进 n 周，遇到暂停条件即停；不依赖 UI 定时器，便于测试 */
+  function advanceAuto(n) {
+    const limit = Math.max(1, Math.min(52, Number(n) || 1));
+    const clock = state.clock;
+    if (!clock || clock.auto === false) {
+      return { weeks: 0, pause: { key: 'legacy', text: '当前是回合制模式。' }, summaries: [] };
+    }
+    if (state.ended) return { weeks: 0, pause: { key: 'ended', text: '学校被撤并，本局结束。' }, summaries: [] };
+    const pre = autoBlockReason();
+    if (pre) { clock.lastPause = pre; return { weeks: 0, pause: pre, summaries: [] }; }
+    const logsBefore = state.log.length;
+    let weeks = 0, pause = null;
+    for (let i = 0; i < limit; i++) {
+      const executedWeek = state.week;
+      const before = {
+        yearly: (state.yearly || []).length,
+        reformAnn: state.reform ? state.reform.announced : 1,
+        reformGen: state.reform ? state.reform.generation : 1
+      };
+      runScheduledWeek();
+      advanceWeek();
+      weeks += 1;
+      pause = autoPostPause(executedWeek, before);
+      if (pause) break;
+      const ps = clockSettings();
+      if (ps.summary && state.week % CLOCK.summaryWeeks === 0 && state.week !== clock.lastSummaryWeek) {
+        clock.lastSummaryWeek = state.week;
+        pause = { key: 'summary', text: `每 ${CLOCK.summaryWeeks} 周小结：已到第 ${state.week} 周。` };
+        break;
+      }
+    }
+    const summaries = state.log.slice(logsBefore).map(l => l.text).filter(t => !/^结算：/.test(t)).slice(-12);
+    if (pause) clock.lastPause = pause;
+    return { weeks, pause, summaries };
+  }
+
   /* ============================== v8 切片 B：课表 / 自动推进 / 注意力 ============================== */
 
   let scheduledGainMul = 1;
@@ -3785,6 +3883,17 @@
       obj.log.push({ w: obj.week, text: '存档已升级：加入熟练度/记忆/风格系统。' });
       obj.v = 8;
     }
+    if (obj.v === 8) {
+      obj.clock = {
+        auto: true, suspended: true, speed: CLOCK.defaultSpeed,
+        pauseSettings: { ...CLOCK.pauseDefaults },
+        lastPause: { key: 'ready', text: '自动推进已就绪：点击开始' },
+        lastSummaryWeek: 0
+      };
+      obj.log = Array.isArray(obj.log) ? obj.log : [];
+      obj.log.push({ w: obj.week, text: '存档已升级：加入时间自动推进（可在设置里切回回合制）。' });
+      obj.v = 9;
+    }
     return obj;
   }
 
@@ -3865,6 +3974,23 @@
       if (!obj.reform || typeof obj.reform !== 'object') obj.reform = { generation: 1, announced: 1 };
       if (typeof obj.reform.announced !== 'number') obj.reform.announced = 1;
       if (typeof obj.attention !== 'number') obj.attention = ATTENTION.start;
+      const defaultClock = () => ({
+        auto: true, suspended: true, speed: CLOCK.defaultSpeed,
+        pauseSettings: { ...CLOCK.pauseDefaults },
+        lastPause: { key: 'ready', text: '自动推进已就绪：点击开始' },
+        lastSummaryWeek: 0
+      });
+      if (!obj.clock || typeof obj.clock !== 'object') obj.clock = defaultClock();
+      else {
+        const dc = defaultClock();
+        obj.clock.auto = typeof obj.clock.auto === 'boolean' ? obj.clock.auto : dc.auto;
+        obj.clock.speed = CLOCK.speeds.includes(obj.clock.speed) ? obj.clock.speed : dc.speed;
+        obj.clock.pauseSettings = Object.assign({}, dc.pauseSettings, obj.clock.pauseSettings || {});
+        // 载入后默认暂停，避免打开页面就跑一年
+        obj.clock.suspended = true;
+        obj.clock.lastPause = dc.lastPause;
+        if (typeof obj.clock.lastSummaryWeek !== 'number') obj.clock.lastSummaryWeek = 0;
+      }
       if (typeof obj.attentionCap !== 'number') obj.attentionCap = ATTENTION.cap;
       if (typeof obj.tutorialDone !== 'boolean') obj.tutorialDone = true;
       if (typeof obj.schoolClass !== 'number' || obj.schoolClass < 1 || obj.schoolClass > 3) obj.schoolClass = 1;
@@ -4009,6 +4135,7 @@
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
     scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, advanceToNextStop, autoPauseReason,
+    advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,

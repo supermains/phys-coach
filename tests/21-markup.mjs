@@ -74,6 +74,16 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(methodHtml.includes('+0.0%'), '方法论卡开局没有显示 +0.0%');
 }
 
+/* 自动时钟：顶栏控件 + 默认暂停横幅 */
+{
+  G.reset({ neutral: true });
+  sb.GameUI.render();
+  const bar = els.get('clockBar') ? els.get('clockBar').innerHTML : '';
+  check(/data-clock-toggle/.test(bar) && /data-clock-settings/.test(bar), '顶栏缺少自动时钟控件');
+  const app = els.get('app').innerHTML;
+  check(/自动推进已就绪/.test(app), '自动推进默认暂停横幅缺失');
+}
+
 /* 习题课选择器：单科练习不显示风格，单风格练习不显示模块（含课表编辑） */
 {
   G.reset({ neutral: true });

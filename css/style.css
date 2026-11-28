@@ -1504,3 +1504,23 @@ body{
 .fac-maint.ok{color:#0b7a5b}
 [data-theme="8bit"] .fac-maint.ok{color:var(--ok)}
 .schedule-hintbad{font-size:11px;color:var(--muted);line-height:1.6}
+
+/* ===== v8 切片 E1：自动时间推进 ===== */
+.clock { display: flex; align-items: center; gap: 4px; }
+.clock-label { font-size: 11px; color: var(--muted, #6b2b2b); white-space: nowrap; }
+.clock-label.running { color: var(--ok, #346524); font-weight: 700; }
+.clock-btn { padding: 3px 8px; font-size: 11px; }
+.clock-speeds { display: flex; gap: 2px; }
+.clock-speed { padding: 2px 6px; font-size: 11px; }
+.clock-speed[aria-pressed="true"] { background: var(--accent, #d04648); color: #fff; }
+.auto-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 2px solid var(--line, #140c1c); background: var(--card, #fbf6e2); font-size: 12px; }
+.auto-banner.running { border-color: var(--ok, #346524); }
+.auto-banner.paused { border-color: var(--accent, #d04648); }
+.auto-banner .btn-primary, .auto-banner .btn-ghost { margin-left: auto; }
+.auto-banner .btn-ghost + .btn-primary, .auto-banner .btn-primary + .btn-ghost { margin-left: 0; }
+.clock-settings-overlay { position: fixed; inset: 0; background: rgba(20, 12, 28, .55); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.clock-settings-panel { width: min(560px, 96vw); max-height: 88vh; overflow: auto; }
+.clock-settings-panel .picks { display: flex; flex-wrap: wrap; gap: 4px; }
+body.auto-running .acts { opacity: .55; }
+body.auto-running .acts .act { pointer-events: none; }
+.dock-step { display: none; }   /* 自动模式下的调试单步，不展示给玩家 */

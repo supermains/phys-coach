@@ -209,7 +209,7 @@ const rate = (s, tier = 'B', style = 'sym') => API.questionRate(s, { module: '�
   delete raw.reform;
   store.set('phys-coach-sim-v1', JSON.stringify(raw));
   const loaded = API.load();
-  check(loaded && loaded.v === 8, '迁移后版本不是 8：' + (loaded && loaded.v));
+  check(loaded && loaded.v === 9, '迁移后版本不是 9：' + (loaded && loaded.v));
   const s = loaded.students[0];
   check(s.prof && typeof s.prof['力学'] === 'number', '迁移没有补熟练度');
   check(s.styleProf && typeof s.styleProf.est === 'number', '迁移没有补风格熟练');
