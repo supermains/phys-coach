@@ -373,14 +373,14 @@ const FACILITIES = {
   },
   bank: {
     name: '习题库',
-    desc: '成套题单与讲义，只提升「自习」的收益。',
+    desc: '成套题单与讲义，只提升「习题课」的熟练收益。',
     levels: [
       { cost: 0,    bonus: 0    },
       { cost: 1800, bonus: 0.10 },
       { cost: 2600, bonus: 0.18 },
       { cost: 3800, bonus: 0.25 }
     ],
-    effect: v => v.bonus ? `自习收益 +${Math.round(v.bonus * 100)}%` : '无额外收益',
+    effect: v => v.bonus ? `习题课收益 +${Math.round(v.bonus * 100)}%` : '无额外收益',
     step: v => v.bonus ? `+${Math.round(v.bonus * 100)}%` : '—'
   },
   room: {

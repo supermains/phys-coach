@@ -1343,7 +1343,7 @@
             ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)
             : tierIndex(s.xp[mod] || 0);
           const per = takers.map(s => sts.reduce((n, id) => {
-            const base = BASE_STYLE_GAIN[styleTier(s)] * mode.eff * (modeId === 'combo' ? aff : 1);
+            const base = BASE_STYLE_GAIN[styleTier(s)] * mode.eff * (modeId === 'combo' ? aff : 1) * (1 + bankBonus());
             return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(styleProfOf(s, id))));
           }, 0));
           lines.push(`预计风格熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${sts.map(id => esc(styleShortOf(id))).join('、')}${sts.length > 1 ? '，两种风格合计' : ''}）`);

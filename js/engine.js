@@ -1810,7 +1810,7 @@
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
       }
-      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(stu.xp[m]))) * learnMul() * academicMul(stu));
+      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(stu.xp[m]))) * learnMul() * academicMul(stu));
     });
     if (stu.stress >= STRESS_HIGH) total = Math.round(total * 0.8);
     return total;
@@ -2546,7 +2546,7 @@
               ? Math.round(mods.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / mods.length)
               : tierIndex(s.xp[mod] || 0);
           sts.forEach(id => {
-            const base = BASE_STYLE_GAIN[styleTier] * mode.eff * (modeId === 'combo' ? aff : 1) * scheduledGainMul * styleGainMul(id);
+            const base = BASE_STYLE_GAIN[styleTier] * mode.eff * (modeId === 'combo' ? aff : 1) * (1 + bankBonus()) * scheduledGainMul * styleGainMul(id);
             const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
             const before = s.styleProf[id] || 0;
             s.styleProf[id] = Math.max(0, Math.min(100, before + gain));
@@ -2714,7 +2714,7 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.id === 'self' ? (1 + bankBonus()) : 1) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s) * scheduledGainMul)), a.spread);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s) * scheduledGainMul)), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -2789,7 +2789,7 @@
           const tMul = talentStudyMul(s);
           let total = 0;
           passiveMods.forEach(pm => {
-            let gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (1 + bankBonus()) * contractorDailyMul(tierLabel(s.xp[pm])) * learnMul() * academicMul(s), 0.3);
+            let gain = rollAround(PASSIVE_GAIN * share * studentMul(s, pm) * tMul * ceilFactor(s, pm) * curveFactor(s, state.week) * (1 + coachBonus(s)) * contractorDailyMul(tierLabel(s.xp[pm])) * learnMul() * academicMul(s), 0.3);
             if (s.stress >= STRESS_HIGH) gain = Math.round(gain * 0.8);   // 高压力同样削弱顺带自习
             const before = clampXP(s.xp[pm]);
             s.xp[pm] = clampXP(before + gain);

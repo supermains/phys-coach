@@ -103,11 +103,29 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
   check(g3 > g0 * 1.3, `延迟上限没生效：${g0.toFixed(2)} vs ${g3.toFixed(2)}`);
 }
 
-/* 习题库：只加自习，不加上课 */
+/* 习题库：提升习题课熟练（模块 + 风格），不影响复习/知识课 */
 {
-  const gainOf = (act, lvl) => {
+  const drillAt = (lvl) => {
+    const prof = [], style = [];
+    for (let i = 0; i < 160; i++) {
+      G.reset({ neutral: true });
+      const st = G.getState();
+      st.facilities.bank = lvl;
+      st.students.forEach(s => { s.stress = 0; s.xp = Object.fromEntries(MODS.map(m => [m, 0])); s.talents = []; s.prof['力学'] = 0; s.styleProf.sym = 0; });
+      G.act('drill', '力学', 's1', { mode: 'combo', style: 'sym' });
+      const stu = G.getState().students[0];
+      prof.push(stu.prof['力学']);
+      style.push(stu.styleProf.sym);
+    }
+    return { prof: avg(prof), style: avg(style) };
+  };
+  const d0 = drillAt(0), d3 = drillAt(3);
+  check(d3.prof > d0.prof * 1.15, `习题库没提升习题课模块熟练：${d0.prof.toFixed(2)} vs ${d3.prof.toFixed(2)}`);
+  check(d3.style > d0.style * 1.15, `习题库没提升习题课风格熟练：${d0.style.toFixed(2)} vs ${d3.style.toFixed(2)}`);
+
+  const xpOf = (act, lvl) => {
     const arr = [];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 160; i++) {
       G.reset({ neutral: true });
       const st = G.getState();
       st.facilities.bank = lvl;
@@ -117,22 +135,10 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
     }
     return avg(arr);
   };
-  const self0 = gainOf('self', 0), self3 = gainOf('self', 3);
-  check(self3 > self0 * 1.12, `习题库没提升自习：${self0.toFixed(2)} vs ${self3.toFixed(2)}`);
-  const classGain = (lvl) => {
-    const arr = [];
-    for (let i = 0; i < 240; i++) {
-      G.reset({ neutral: true });
-      const st = G.getState();
-      st.facilities.bank = lvl;
-      st.students.forEach(s => { s.stress = 0; s.xp = Object.fromEntries(MODS.map(m => [m, 0])); s.talents = []; });
-      G.act('class', '力学', 's1');
-      arr.push(G.getState().students[0].xp['力学']);
-    }
-    return arr.reduce((a, b) => a + b, 0) / arr.length;
-  };
-  const class0 = classGain(0), class3 = classGain(3);
-  check(Math.abs(class3 - class0) < class0 * 0.05, `习题库错误地影响了上课：${class0} vs ${class3}`);
+  const self0 = xpOf('self', 0), self3 = xpOf('self', 3);
+  check(Math.abs(self3 - self0) < self0 * 0.05, `习题库错误地影响了复习：${self0.toFixed(2)} vs ${self3.toFixed(2)}`);
+  const class0 = xpOf('class', 0), class3 = xpOf('class', 3);
+  check(Math.abs(class3 - class0) < class0 * 0.05, `习题库错误地影响了知识课：${class0} vs ${class3}`);
 }
 
 /* 教室设施：降低学习压力，不影响放松 */
