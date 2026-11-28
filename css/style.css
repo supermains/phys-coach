@@ -1516,7 +1516,8 @@ body{
 .auto-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border: 2px solid var(--line, #140c1c); background: var(--card, #fbf6e2); font-size: 12px; }
 .auto-banner.running { border-color: var(--ok, #346524); }
 .auto-banner.paused { border-color: var(--accent, #d04648); }
-.auto-banner .btn-primary, .auto-banner .btn-ghost { margin-left: auto; }
+.auto-banner .btn-primary { display: inline-flex; width: auto; margin: 0 0 0 auto; padding: 5px 16px; box-shadow: none; }
+.auto-banner .btn-ghost { margin-left: 0; }
 .auto-banner .btn-ghost + .btn-primary, .auto-banner .btn-primary + .btn-ghost { margin-left: 0; }
 .clock-settings-overlay { position: fixed; inset: 0; background: rgba(20, 12, 28, .55); z-index: 60; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .clock-settings-panel { width: min(560px, 96vw); max-height: 88vh; overflow: auto; }
@@ -1524,3 +1525,37 @@ body{
 body.auto-running .acts { opacity: .55; }
 body.auto-running .acts .act { pointer-events: none; }
 .dock-step { display: none; }   /* 自动模式下的调试单步，不展示给玩家 */
+
+/* ===== E1 顶栏整理 + 底部月份时间条 ===== */
+.topbar .inner { gap: 8px; }
+.topbar .brand-text .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top-menu { position: relative; }
+.top-menu summary { list-style: none; cursor: pointer; user-select: none; white-space: nowrap; }
+.top-menu summary::-webkit-details-marker { display: none; }
+.top-menu-btn { padding: 4px 9px; font-size: 12px; }
+.top-menu-list { position: absolute; right: 0; top: calc(100% + 6px); display: none; flex-direction: column; gap: 4px; min-width: 108px; padding: 6px; background: var(--card, #fbf6e2); border: 2px solid var(--line, #140c1c); z-index: 80; box-shadow: 4px 4px 0 rgba(20,12,28,.25); }
+.top-menu[open] .top-menu-list { display: flex; }
+.top-menu-list .btn-ghost { text-align: left; font-size: 12px; padding: 4px 8px; }
+.status-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; padding: 5px 18px; background: var(--card, #fbf6e2); border-bottom: 2px solid var(--line, #140c1c); font-size: 11.5px; }
+.status-item { white-space: nowrap; }
+.status-item b { font-variant-numeric: tabular-nums; }
+.status-item.status-next { margin-left: auto; color: var(--muted, #6b5b3e); }
+.timebar { padding: 6px 0 4px; margin-top: 6px; border-top: 1px dashed rgba(20,12,28,.35); }
+.timebar-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1180px; margin: 0 auto; }
+.timebar-label { display: flex; flex-direction: column; line-height: 1.25; white-space: nowrap; font-weight: 700; font-size: 12px; color: var(--accent-soft, #f6e7a8); }
+.timebar-sub { font-weight: 400; font-size: 10.5px; color: #b9ae8f; }
+.timebar-month { position: relative; flex: 1; display: flex; gap: 2px; height: 20px; padding: 2px; border: 2px solid var(--line, #140c1c); background: var(--bg, #e8dfc4); overflow: hidden; }
+.timebar-month .mseg { position: relative; z-index: 1; flex: 1; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; border: 1px solid rgba(20,12,28,.18); }
+.timebar-month .mseg i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent, #d04648); opacity: .9; transition: width .35s ease; }
+.timebar-month .mseg b { position: relative; z-index: 1; font-size: 8px; line-height: 1; color: rgba(20,12,28,.65); padding-bottom: 1px; }
+.timebar-month .mseg.done b, .timebar-month .mseg.cur b { color: #fff; }
+.timebar-next { display: none; }
+.wrap { padding-bottom: 150px; }
+@media (max-width: 700px) {
+  .status-strip { padding: 4px 10px; gap: 4px 10px; font-size: 10.5px; }
+  .status-item.status-next { display: none; }
+  .timebar { padding: 5px 0 0; margin-top: 5px; }
+  .timebar-sub { display: none; }
+  .timebar-label { font-size: 11px; }
+  .topbar .brand-text .sub { display: none; }
+}

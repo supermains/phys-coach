@@ -323,6 +323,7 @@ node tests/browser/run-all.mjs        # 一次跑 exam / stress / camp / all-mod
 - **旧回合制**：自动设置里可切回；回合制下保留原「推进到下一周 / 下一节点」与手动行动，浏览器测试仍走这条路径。
 - **运行中操作**：自动推进时只允许暂停/速度/设置/导航；训练、课表、招生等需先暂停。
 - **后台**：标签页隐藏时自动暂停；载入存档默认暂停。
+- **界面**：顶栏只留品牌/时钟（继续/暂停、速度循环、设置）/菜单（成就/校友/校史/帮助/重置）；注意力与教育局放第二行状态条；底部 dock 内嵌学年 12 个月进度条（当前月按上/下半月填充，右侧显示学年周数与百分比）。
 - 引擎接口：`PhysCoach.advanceAuto(n)`、`getClock/setAutoMode/startClock/pauseClock/setClockSpeed/setPauseSetting`。
 
 ### 10.15 成就系统（跨存档）

@@ -82,6 +82,8 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(/data-clock-toggle/.test(bar) && /data-clock-settings/.test(bar), '顶栏缺少自动时钟控件');
   const app = els.get('app').innerHTML;
   check(/自动推进已就绪/.test(app), '自动推进默认暂停横幅缺失');
+  const tb = els.get('timeBar') ? els.get('timeBar').innerHTML : '';
+  check(/上半月|下半月/.test(tb) && /学年/.test(tb), '底部月份时间条缺失');
 }
 
 /* 习题课选择器：单科练习不显示风格，单风格练习不显示模块（含课表编辑） */

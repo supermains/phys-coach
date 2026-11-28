@@ -16,17 +16,24 @@
       <div class="sub">每周 3 点体力 · 学习涨水平也涨压力</div>
     </div>
     <div class="spacer"></div>
-    <button class="btn-ghost" data-ach-open="1" type="button">成就</button>
-    <button class="btn-ghost" data-alumni-open="1" type="button">校友</button>
-    <button class="btn-ghost" data-history-open="1" type="button">校史</button>
-    <button class="btn-ghost" data-help-open="1" type="button">帮助</button>
     <div class="clock" id="clockBar"></div>
-    <div class="week-badge" id="weekBadge">第 1 周</div>
-    <div class="badge" id="attentionBadge" title="教练注意力：调课消耗 1 点，每周恢复 1 点">⚡ 10/10</div>
-    <div class="edu-badge" id="eduBadge">教育局 · 区重点</div>
-    <button class="btn-ghost" id="resetBtn" type="button">重置</button>
+    <details class="top-menu">
+      <summary class="btn-ghost top-menu-btn">菜单 ▾</summary>
+      <div class="top-menu-list">
+        <button class="btn-ghost" data-ach-open="1" type="button">成就</button>
+        <button class="btn-ghost" data-alumni-open="1" type="button">校友</button>
+        <button class="btn-ghost" data-history-open="1" type="button">校史</button>
+        <button class="btn-ghost" data-help-open="1" type="button">帮助</button>
+        <button class="btn-ghost" id="resetBtn" type="button">重置</button>
+      </div>
+    </details>
   </div>
 </header>
+
+<div class="status-strip">
+  <span class="status-item">⚡ <b id="attentionBadge">10/10</b> 注意力</span>
+  <span class="status-item" id="eduBadge">教育局 · 区重点</span>
+</div>
 
 <div class="wrap" id="app"></div>
 

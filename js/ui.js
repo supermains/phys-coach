@@ -117,10 +117,9 @@
     const running = autoRunning();
     const speed = state.clock.speed || 1;
     bar.innerHTML = `
-      <span class="clock-label${running ? ' running' : ''}">${running ? '自动推进中' : '已暂停'}</span>
-      <button class="btn-ghost clock-btn" type="button" data-clock-toggle="1">${running ? '暂停' : '继续'}</button>
-      <span class="clock-speeds">${CLOCK.speeds.map(sp => `<button class="pick clock-speed" type="button" data-clock-speed="${sp}" aria-pressed="${speed === sp}">${sp}x</button>`).join('')}</span>
-      <button class="btn-ghost clock-btn" type="button" data-clock-settings="1">自动设置</button>`;
+      <button class="btn-ghost clock-btn" type="button" data-clock-toggle="1" title="${running ? '暂停自动推进' : '继续自动推进'}">${running ? '暂停' : '继续'}</button>
+      <button class="btn-ghost clock-btn clock-speed-cycle" type="button" data-clock-speed-cycle="1" title="切换速度（1x / 2x / 4x）">${speed}x</button>
+      <button class="btn-ghost clock-btn" type="button" data-clock-settings="1" title="自动推进设置">⚙</button>`;
   }
   function renderAutoBanner() {
     if (!autoMode()) return '';
@@ -2052,6 +2051,28 @@
     </div>`;
   }
 
+  /* ===== 底部时间条：学年 12 个月进度（当前月按上/下半月填充） ===== */
+  function renderTimeBar() {
+    const bar = document.getElementById('timeBar');
+    if (!bar) return;
+    const wi = weekInfo(state.week);
+    const weekInYear = ((state.week - 1) % 24) + 1;
+    const monthIdx = Math.floor((weekInYear - 1) / 2);       // 0..11
+    const half = ((weekInYear - 1) % 2) + 1;                 // 1 上半月 / 2 下半月
+    const pct = Math.round((weekInYear / 24) * 100);
+    // 学年从 7 月开始：7,8,9,10,11,12,1..6
+    const months = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
+    const segs = months.map((m, i) => {
+      const stateCls = i < monthIdx ? 'done' : (i === monthIdx ? 'cur' : '');
+      const fill = i < monthIdx ? 100 : (i === monthIdx ? (half === 1 ? 50 : 100) : 0);
+      return `<span class="mseg ${stateCls}" title="${m} 月${i === monthIdx ? `（${wi.halfName}）` : ''}"><i style="width:${fill}%"></i><b>${m}</b></span>`;
+    }).join('');
+    bar.innerHTML = `<div class="timebar-inner">
+      <div class="timebar-label"><span id="weekBadge">${wi.short} · ${wi.halfName}</span><span class="timebar-sub">学年 ${weekInYear}/24 周 · ${pct}%</span></div>
+      <div class="timebar-month" title="学年月份进度：当前第 ${monthIdx + 1} 个月（${wi.halfName}）">${segs}</div>
+    </div>`;
+  }
+
   function renderDock() {
     const g = currentGroup();
     const cap = groupStaminaMax(g);
@@ -2070,6 +2091,7 @@
           : `<button class="btn-ghost dock-auto" type="button" data-auto-advance="1" title="按当前课表自动推进，遇到事件/比赛/考试/4 周复盘会暂停">推进到下一节点 >></button>
              <button class="btn-primary dock-advance" type="button" data-advance="1">推进到下一周 ></button>`}
       </div>
+      <div class="timebar" id="timeBar"></div>
     </div>`;
   }
 
@@ -2573,13 +2595,17 @@
     `;
 
     showAchievementToasts();
-    const badge = document.getElementById('weekBadge');
-    if (badge) { const wi = weekInfo(state.week); badge.textContent = `${wi.label} · ${wi.halfName}`; }
+    renderTimeBar();
     const attBadge = document.getElementById('attentionBadge');
     if (attBadge) {
       const att = scheduleAttention();
-      attBadge.textContent = `⚡ ${att.val}/${att.cap}`;
+      attBadge.textContent = `${att.val}/${att.cap}`;
       if (attBadge.dataset) attBadge.dataset.attention = String(att.val);
+    }
+    const nextBadge = document.getElementById('nextBadge');
+    if (nextBadge) {
+      const nx = nextContestInfo();
+      nextBadge.textContent = nx ? `下一场 ${nx.c.name} · ${nx.w - state.week} 周后` : '本学年赛程结束';
     }
     const eduBadge = document.getElementById('eduBadge');
     if (eduBadge) {
@@ -2659,12 +2685,14 @@
     if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-clock-toggle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
+      // 点菜单项后收起顶栏菜单
+      if (el.closest && el.closest('.top-menu-list')) { const d = el.closest('details'); if (d) d.open = false; }
       // 自动推进运行中：只允许暂停/速度/设置/导航类操作，避免边跑边改
-      const AUTO_SAFE = '[data-clock-toggle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-auto-summary-open],[data-auto-summary-close],[data-tab],[data-help-open],[data-help-close],[data-ach-open],[data-ach-close],[data-alumni-open],[data-alumni-close],[data-history-open],[data-history-close],[data-eval-close]';
+      const AUTO_SAFE = '[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-auto-summary-open],[data-auto-summary-close],[data-tab],[data-help-open],[data-help-close],[data-ach-open],[data-ach-close],[data-alumni-open],[data-alumni-close],[data-history-open],[data-history-close],[data-eval-close]';
       if (autoRunning() && !el.closest(AUTO_SAFE)) {
         setMsg('自动推进中：先暂停（或点顶部暂停）再操作。', 'bad');
         render();
@@ -2674,6 +2702,14 @@
         if (!autoMode()) { setMsg('当前是回合制模式。', 'bad'); render(); return; }
         if (autoRunning()) clockPauseNow({ key: 'manual', text: '手动暂停' });
         else { state.clock.suspended = false; state.clock.lastPause = null; save(); render(); }
+        return;
+      }
+      if (el.dataset.clockSpeedCycle) {
+        const idx = CLOCK.speeds.indexOf(state.clock.speed || 1);
+        state.clock.speed = CLOCK.speeds[(idx + 1) % CLOCK.speeds.length] || 1;
+        stopClockTimer();
+        save();
+        render();
         return;
       }
       if (el.dataset.clockSpeed) {
