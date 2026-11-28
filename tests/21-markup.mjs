@@ -97,6 +97,19 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(/去处理/.test(appText), '自动暂停横幅没有快捷处理按钮');
 }
 
+/* 回合制：课表旁有「执行安排」；自动模式不显示 */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.clock.auto = false;
+  sb.GameUI.render();
+  check(/data-run-schedule/.test(els.get('app').innerHTML), '回合制课表缺少执行安排按钮');
+  st.clock.auto = true;
+  st.clock.suspended = true;
+  sb.GameUI.render();
+  check(!/data-run-schedule/.test(els.get('app').innerHTML), '自动模式不应显示执行安排按钮');
+}
+
 /* 课表卡：单科练习不能出现风格名（旧档/切换模式后残留 style 也不显示） */
 {
   G.reset({ neutral: true });

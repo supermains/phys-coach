@@ -144,5 +144,30 @@ const st = () => G.getState();
   check(loaded.attention === raw.attention, '读档没有恢复注意力');
 }
 
+/* 11. 回合制「执行安排」：只跑当前组课表、消耗体力、不推进周 */
+{
+  reset();
+  const s = st();
+  s.money = 9999;
+  G.recruit();
+  const g2 = st().groups[1];
+  st().students[1].groupId = g2.id;
+  const w0 = st().week;
+  const xp1 = st().students.find(x => x.groupId === 'g1').xp['力学'];
+  const xp2 = st().students.find(x => x.groupId === g2.id).xp['力学'];
+  const r = API.runGroupSchedule('g1');
+  check(r.ok && r.executed > 0, '回合制执行安排失败：' + JSON.stringify(r));
+  check(st().week === w0, '执行安排不应推进周');
+  check(st().groups[0].stamina === 0, '执行安排没有消耗体力：' + st().groups[0].stamina);
+  check(st().students.find(x => x.groupId === 'g1').xp['力学'] > xp1, '执行安排没有涨知识');
+  check(st().students.find(x => x.groupId === g2.id).xp['力学'] === xp2, '执行安排影响了其它组');
+  check(st().groups[0].staleWeeks === 0, '首次执行不应直接累积同课表周数');
+  G.advance();
+  const r2 = API.runGroupSchedule('g1');
+  check(r2.ok && st().groups[0].staleWeeks >= 1, '连续两周执行同一课表没有累计疲劳');
+  const again = API.runGroupSchedule('g1');
+  check(again.ok === false, '体力用完后还能再次执行安排');
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
 console.log('PASS: 课表 / 自动推进 / 暂停 / 注意力 / 同课表 debuff / 多组 / 存档');

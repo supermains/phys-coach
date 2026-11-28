@@ -27,6 +27,7 @@
     act: (a, m, s, opts) => applyAction(a, m, s, opts),
     advance: () => advanceWeek(),
     getSchedule: gid => { const g = state.groups.find(x => x.id === gid); return g ? groupSchedule(g).map(x => ({ ...x })) : null; },
+    runSchedule: gid => runGroupSchedule(gid),
     setSchedule: (gid, slots) => setGroupSchedule(gid, slots),
     advanceToNextStop: (n) => advanceToNextStop(n),
     lastAutoAdvance: () => state.lastAutoAdvance || null,

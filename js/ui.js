@@ -17,7 +17,7 @@
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
-    groupSchedule, setGroupSchedule, staleMulOf, advanceToNextStop,
+    groupSchedule, setGroupSchedule, staleMulOf, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
     investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach, upgradeFacilityLevel,
     resetGame, save
@@ -1585,8 +1585,9 @@
         ${stale.active ? `<div class="schedule-stale">连续第 ${stale.stale} 周 · 学习效率 −${stale.loss}% · 压力 +${STALE.stressPerWeek}/周 · 建议调课</div>` : ''}
         <div class="schedule-list">${rows || '<div class="roster-empty">这一组还没有学生，课表暂时不会执行。</div>'}</div>
         <div class="schedule-foot">
+          ${autoMode() ? '' : `<button class="btn-primary schedule-run" type="button" data-run-schedule="1" ${list.length && state.stamina > 0 && groupMembers().length ? '' : 'disabled'} title="按当前课表执行本周安排（消耗体力，不推进周）">执行安排</button>`}
           <button class="btn-ghost schedule-edit" type="button" data-schedule-open="1">调课 ⚡${ATTENTION.scheduleCost}</button>
-          <span class="schedule-note">调课下次结算生效；注意力不足会提示</span>
+          <span class="schedule-note">${autoMode() ? '自动推进时按课表执行；调课下次结算生效' : '执行安排只跑当前组课表，不推进周；调课下次结算生效'}</span>
         </div>
         <div class="schedule-hint">当前注意力 ⚡ ${att.val}/${att.cap} · 本周预计消耗 ⚡${weekCost}${weekCost > cap ? '（超出体力，后面的槽位会自动跳过）' : ''}${onlySport ? ' · 全是放松课，学习收益为 0' : ''}</div>
       </div>`;
@@ -2720,7 +2721,7 @@
     if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -2913,6 +2914,12 @@
       if (el.dataset.fireCoach) { dismissCoach(el.dataset.fireCoach); return; }
       if (el.dataset.group) { switchGroup(el.dataset.group); return; }
       if (el.dataset.recruit) { recruitCoach(); return; }
+      if (el.dataset.runSchedule) {
+        const r = runGroupSchedule(currentGroup().id);
+        setMsg(r.ok ? `已按课表执行 ${r.executed} 项${r.failed ? `（${r.failed} 项未执行）` : ''}，还剩 ${r.stamina} 点体力。` : (r.msg || '执行失败。'), r.ok ? 'ok' : 'bad');
+        render();
+        return;
+      }
       if (el.dataset.scheduleOpen) { openSchedule(); return; }
       if (el.dataset.scheduleCancel) { closeSchedule(); return; }
       if (el.dataset.scheduleSave) { saveSchedule(); return; }

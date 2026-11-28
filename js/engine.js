@@ -3235,6 +3235,48 @@
     return { ok: true };
   }
 
+  /** 回合制：只执行当前组的课表（消耗体力，不推进周），供「执行安排」按钮使用 */
+  function runGroupSchedule(gid) {
+    const g = state.groups.find(x => x.id === gid);
+    if (!g) return { ok: false, msg: '分组不存在。' };
+    const list = groupSchedule(g);
+    const members = state.students.filter(s => s.groupId === g.id && !s.sick && !s.leave);
+    if (!members.length) return { ok: false, msg: '本组没有可训练的学生（都在病假/请假）。' };
+    if (state.stamina <= 0) return { ok: false, msg: '本组本周体力已用完。' };
+    const sig = scheduleSignature(list);
+    if (sig === g.scheduleSig) g.staleWeeks = (g.staleWeeks || 0) + 1;
+    else g.staleWeeks = 0;
+    g.scheduleSig = sig;
+    const mul = staleMulOf(g);
+    const prevGroup = uiState.groupId;
+    const prevMul = scheduledGainMul;
+    const oldRender = uiRender;
+    let executed = 0, failed = 0;
+    batching = true; suppressSave = true; uiRender = () => {};
+    try {
+      uiState.groupId = g.id;
+      uiState.sid = members[0].id;
+      scheduledGainMul = mul;
+      for (const slot of list) {
+        if (!slot) continue;
+        const a = ACTS[slot.act];
+        if (!a) continue;
+        if (state.stamina < (a.stamina || 1)) break;
+        const ok = applyAction(slot.act, slot.mod || MODULES[0], members[0].id, { scheduled: true, mode: slot.mode, style: slot.style });
+        if (ok) executed += 1; else failed += 1;
+      }
+      if (mul < 1) members.forEach(s => coachAddStress(s, STALE.stressPerWeek));
+    } finally {
+      uiState.groupId = prevGroup;
+      scheduledGainMul = prevMul;
+      batching = false; suppressSave = false; uiRender = oldRender;
+    }
+    save();
+    uiRender();
+    if (!executed) return { ok: false, msg: '课表一项都没执行成功：检查外培/实验室/经费等条件。', failed, stamina: g.stamina };
+    return { ok: true, executed, failed, stamina: g.stamina, stale: g.staleWeeks };
+  }
+
   /** 按课表执行一周（所有组），期间不写存档、不渲染 */
   function runScheduledWeek() {
     const prevGroup = uiState.groupId;
@@ -4237,7 +4279,7 @@
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
-    scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, advanceToNextStop, autoPauseReason,
+    scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
