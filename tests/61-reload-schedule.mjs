@@ -31,6 +31,10 @@ const r = A.window.PhysCoach.setSchedule('g1', [
 ]);
 check(r.ok, '第一局设置课表失败：' + JSON.stringify(r));
 A.window.PhysCoach.advance();                 // 推进一周并写入存档
+// 模拟旧档里残留一条“初三/高一学生”的退役判定
+const saved = JSON.parse(store.get('phys-coach-sim-v1'));
+saved.retire = { list: [{ sid: saved.students[0].id, chance: 1, due: saved.week + 3 }] };
+store.set('phys-coach-sim-v1', JSON.stringify(saved));
 
 // 新沙箱 = 刷新页面：main.js 启动时自动 load
 const B = makeEnv(store);
@@ -39,6 +43,7 @@ check(st.week === 2, '刷新后周次不对：' + st.week + '（疑似读档失�
 check(st.groups[0].schedule && st.groups[0].schedule[0].act === 'drill', '刷新后课表被重置：' + JSON.stringify(st.groups[0].schedule));
 check(st.groups[0].schedule[0].style === 'sym', '刷新后习题课风格丢失：' + JSON.stringify(st.groups[0].schedule[0]));
 check(st.groups[0].schedule[1].mod === '电磁学', '刷新后第二槽模块丢失：' + JSON.stringify(st.groups[0].schedule[1]));
+check(!st.retire || !st.retire.list || st.retire.list.length === 0, '读档没有清理初三/高一学生的陈旧退役判定：' + JSON.stringify(st.retire));
 const raw = JSON.parse(store.get('phys-coach-sim-v1'));
 check(raw && raw.v === 9, '刷新后存档版本不是 9');
 

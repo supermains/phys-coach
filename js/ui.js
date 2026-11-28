@@ -372,6 +372,8 @@
   }
 
   function renderRetireRisk(s) {
+    const g = gradeLabel(s);
+    if (g !== '高二' && g !== '高三') return '';
     const item = state.retire && state.retire.list.find(x => x.sid === s.id);
     if (!item) return '';
     const pct = item.chance >= 1 ? '必定退役' : (item.chance <= 0 ? '确定留队' : `退役 ${Math.round(item.chance * 100)}%`);

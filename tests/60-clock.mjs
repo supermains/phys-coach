@@ -103,7 +103,21 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
   check(st().reform.announced >= 2, '改革预告没有记录');
 }
 
-/* 7. 存档 v9：clock 持久化、载入后默认暂停、旧 v8 档迁移 */
+/* 7. 陈旧退役判定：高一/初三不该触发暂停，也不该被结算退役 */
+{
+  reset();
+  st().clock.pauseSettings = noPause({ retire: true });
+  const stu = st().students[0];
+  check(API.gradeLabel(stu) === '初三', '新开局学生不是初三，无法构造陈旧判定测试');
+  st().retire = { list: [{ sid: stu.id, chance: 1, due: st().week + 3 }] };
+  let r = API.advanceAuto(1);
+  check(r.weeks === 1 && !(r.pause && r.pause.key === 'retire'), '高一/初三学生触发了退役暂停：' + JSON.stringify(r));
+  r = API.advanceAuto(4);
+  check(st().students.some(x => x.id === stu.id), '陈旧退役判定把初三学生退役了');
+  check(!st().retire || !st().retire.list || !st().retire.list.some(x => x.sid === stu.id), '陈旧退役判定没有被清理');
+}
+
+/* 8. 存档 v9：clock 持久化、载入后默认暂停、旧 v8 档迁移 */
 {
   reset();
   st().clock.speed = 4;

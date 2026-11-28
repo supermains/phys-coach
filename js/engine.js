@@ -3014,7 +3014,10 @@
     };
   }
   function pauseRetire() {
-    const list = (state.retire && state.retire.list) || [];
+    const list = ((state.retire && state.retire.list) || []).filter(x => {
+      const s = findStudent(x.sid);
+      return s && canRetire(s);
+    });
     if (!list.length) return null;
     const names = list.slice(0, 3).map(x => { const s = findStudent(x.sid); return s ? s.name : '已离队'; });
     return {
@@ -3494,9 +3497,15 @@
 
     // 退役判定：比赛后第三回合结算（只处理到期批次）
     if (state.retire && state.retire.list.some(x => x.due === state.week)) {
-      const list = state.retire.list.filter(x => x.due === state.week);
+      let list = state.retire.list.filter(x => x.due === state.week);
       state.retire.list = state.retire.list.filter(x => x.due !== state.week);
       if (!state.retire.list.length) state.retire = null;
+      const beforeN = list.length;
+      list = list.filter(item => {
+        const stu = state.students.find(x => x.id === item.sid);
+        return stu && canRetire(stu);
+      });
+      if (list.length < beforeN) pushLog('[[warn:退役判定]] 有陈旧的退役判定已失效（学生已不具备退役判定资格），已自动取消。');
       list.forEach(item => {
         const stu = state.students.find(x => x.id === item.sid);
         if (!stu) return;
@@ -3621,8 +3630,8 @@
 
   const GRADE_LABELS = ['初三', '高一', '高二', '高三'];
 
-  function gradeLabel(stu) {
-    const w = state.week - ((stu && stu.joinWeek) || 1);
+  function gradeLabel(stu, week) {
+    const w = (typeof week === 'number' ? week : state.week) - ((stu && stu.joinWeek) || 1);
     if (w < 4) return '初三';
     if (w < 28) return '高一';
     if (w < 52) return '高二';
@@ -4218,6 +4227,15 @@
       ['bank', 'room', 'dorm'].forEach(k => { if (typeof obj.facilities[k] !== 'number') obj.facilities[k] = 0; });
       if (obj.retire && obj.retire.week && Array.isArray(obj.retire.list)) {
         obj.retire.list.forEach(x => { if (!x.due) x.due = obj.retire.week; });
+      }
+      if (obj.retire && Array.isArray(obj.retire.list)) {
+        obj.retire.list = obj.retire.list.filter(item => {
+          const stu = (obj.students || []).find(s => s.id === item.sid);
+          if (!stu) return false;
+          const g = gradeLabel(stu, obj.week);
+          return g === '高二' || g === '高三';
+        });
+        if (!obj.retire.list.length) obj.retire = null;
       }
       obj.students.forEach(s => {
         if (!Array.isArray(s.talents)) s.talents = [];
