@@ -936,7 +936,7 @@
     }).join('');
     return `<div class="eval-overlay">
       <div class="eval-panel">
-        <div class="eval-kicker">教育局 · 年度办学评估</div>
+        <div class="eval-kicker">教育局 · 年度办学评估 <button class="btn-ghost eval-help" type="button" data-help-section="eval">说明</button></div>
         <div class="eval-title">第 ${e.season} 学年 · ${EVAL_LABEL[e.result]}</div>
         <div class="eval-checks">${rows}</div>
         <div class="eval-trust">信任 ${e.trustBefore} → <b>${e.trustAfter}</b> · 评级 ${e.rating}</div>

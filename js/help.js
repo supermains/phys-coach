@@ -20,6 +20,7 @@ window.HELP_QUICKSTART = [
     title: '7 月招生',
     body: `每年 <b>7 月（第 25、49… 回合）</b>进入招生季，按生源档位招生（县开局 6 档 = 每年 6 人，可继续加档；实际人数受教室容量限制）。<br><br>
       招生要占教室容量；新生入学后从初三开始，约 2.4 年后毕业或退役。<br>
+      同一时间教育局还会做<b>年度评估</b>，决定信任、评级与拨款（详见「教育局评估与学校评级」）。<br>
       生源等级越高，起点、能力、上限越好，但招生费和名声门槛也越高。`
   },
   {
@@ -152,5 +153,22 @@ window.HELP_SECTIONS = [
       <p>年级平均达标：该年级每名学生获得 ¥25 拨款。个人低于目标 20/40 分会加压力和退役倾向；高于目标 30 分小幅减压。</p>
       <p>课内成绩<b>不再影响学习效率</b>；进全国决赛的学生 11 月免考。</p>
       <div class="help-tip"><b>常见误区：</b>课内不是主线，但连续挂科会推高退役倾向，别完全放养。</div>`
+  },
+  {
+    id: 'eval', group: '系统', title: '教育局评估与学校评级', keywords: ['教育局','评估','评级','信任','区重点','市重点','省示范','待整改','拨款','撤并','办学条件'],
+    render: () => `
+      <h2>教育局评估与学校评级</h2>
+      <p class="help-lead">每学年末（7 月，第 25、49… 回合）教育局会评估上一学年，决定 <b>信任值</b>、<b>学校评级</b> 和拨款。评级决定你能招到哪一档生源。</p>
+      <table class="help-table">
+        <tr><th>评估项</th><th>要求</th></tr>
+        <tr><td>竞赛</td><td>本学年省一数量：第 1 学年 ${EDU.targets[0].provFirst} 个 / 第 2 学年 ${EDU.targets[1].provFirst} 个 / 第 3 学年起 ${EDU.targets[2].provFirst} 个</td></tr>
+        <tr><td>办学条件</td><td>习题库 + 教室 + 宿舍等级之和 + 外校教练人数 +（竞赛班等级 − 1）；目标 ${EDU.targets[0].condition} / ${EDU.targets[1].condition} / ${EDU.targets[2].condition}</td></tr>
+        <tr><td>财务</td><td>本学年赤字周数必须为 0 周</td></tr>
+      </table>
+      <p>三项全过 = <b>优秀</b>（信任 +${EDU.trust.excellent}，奖金 ¥${EDU.reward.excellent.toLocaleString('zh-CN')}，名声 +${EDU.reward.repExcellent}）；过两项 = <b>合格</b>（信任 +${EDU.trust.pass}，奖金 ¥${EDU.reward.pass.toLocaleString('zh-CN')}，名声 +${EDU.reward.repPass}）；过一项 = <b>警示</b>（信任 ${EDU.trust.warn}）；一项没过 = <b>不合格</b>（信任 ${EDU.trust.fail}）。</p>
+      <p>信任值决定评级：${EDU.ratings.slice().reverse().map(r => `${r.min} 以上 ${r.name}`).join(' / ')}。评级越高，每年评估后的拨款越多（区重点 ¥3,000 / 市重点 ¥6,000 / 省示范 ¥10,000），并且能解锁更高生源档位：市生源要区重点、省生源要市重点、全国生源要省示范（以招生页标注为准）。</p>
+      <p><b>危险线：</b>信任 ≤ 20 会触发待整改提醒（20 分以下评级为「待整改」）；信任降到 0 时学校会被教育局撤并，本局结束。</p>
+      <p>每次评估会弹出评估卡，列出三项的对/错、信任变化、评级与拨款；顶部状态条会实时显示当前评级和信任值。</p>
+      <div class="help-tip"><b>常见误区：</b>省一和办学条件是两条独立达标线——只冲比赛不建设施/教练，评估可能仍然不合格；赤字周数只要出现一次，财务项就会失败。</div>`
   }
 ];

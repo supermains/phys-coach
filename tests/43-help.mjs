@@ -42,7 +42,12 @@ G.openHelp('school');
 html = els.get('app').innerHTML;
 check(html.includes('竞赛班建制') && html.includes('拔尖班'), '竞赛班帮助章节不完整');
 G.closeHelp();
-check(sb.window.HELP_SECTIONS.length === 8, '章节数量不是 8：' + sb.window.HELP_SECTIONS.length);
+check(sb.window.HELP_SECTIONS.length === 9, '章节数量不是 9：' + sb.window.HELP_SECTIONS.length);
+G.openHelp('eval');
+html = els.get('app').innerHTML;
+check(html.includes('教育局评估与学校评级') && html.includes('信任') && html.includes('省示范'), '教育局评估帮助章节不完整');
+check(html.includes('办学条件') && html.includes('撤并'), '教育局评估帮助缺少办学条件/撤并说明');
+G.closeHelp();
 
 
 /* P1：搜索过滤 + 上下文帮助按钮 */
