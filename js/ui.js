@@ -3202,7 +3202,7 @@
       const rows = e.entries.map(en => `
         <div class="contest-item">
           <div class="ci-name">${esc(en.name)}</div>
-          <div class="ci-qs">${qp(en, e.paper)}<span class="ci-xp">折算 <b class="up">+${en.gain} XP</b></span></div>
+          <div class="ci-qs">${qp(en, e.paper)}<span class="ci-xp">折算 <b class="up">+${en.gain} XP</b>${en.profGain ? ` · 熟练 <b class="up">+${en.profGain}</b>` : ''}${en.styleGain ? ` · 风格 <b class="up">+${en.styleGain}</b>` : ''}</span></div>
           <div class="ci-score"><b>${en.total}</b></div>
         </div>
       `).join('');

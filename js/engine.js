@@ -1969,6 +1969,31 @@
         return { module: p.module, gain: stu.xp[p.module] - before };
       });
 
+      // 考试也是「做题」：按每道题的模块/风格给熟练度（得分率越高，练得越扎实）
+      let profGainTotal = 0, styleGainTotal = 0;
+      const profByMod = {}, styleById = {};
+      (res.questions || []).forEach(q => {
+        const rate = q.points ? Math.max(0, Math.min(1, q.score / q.points)) : 0;
+        const w = Math.max(0.5, q.points / 40);   // 分值越大的题，练习权重越高
+        const t = tierIndex(stu.xp[q.module] || 0);
+        const pg = Math.round(EXAM_PROF_PER_Q[t] * (0.4 + 0.6 * rate) * w);
+        if (pg > 0) {
+          const before = stu.prof[q.module] || 0;
+          stu.prof[q.module] = Math.max(0, Math.min(100, before + pg));
+          profGainTotal += stu.prof[q.module] - before;
+          profByMod[q.module] = (profByMod[q.module] || 0) + (stu.prof[q.module] - before);
+        }
+        if (q.style) {
+          const sg = Math.round(EXAM_STYLE_PER_Q[t] * (0.4 + 0.6 * rate) * w);
+          if (sg > 0) {
+            const before = stu.styleProf[q.style] || 0;
+            stu.styleProf[q.style] = Math.max(0, Math.min(100, before + sg));
+            styleGainTotal += stu.styleProf[q.style] - before;
+            styleById[q.style] = (styleById[q.style] || 0) + (stu.styleProf[q.style] - before);
+          }
+        }
+      });
+
       // 考得差压力大，考得好可以减压；考崩了额外加一层
       let stressDelta = Math.round(diff.stress - EXAM_STRESS_PER_SCORE * total);
       if (total / EXAM_MAX < EXAM_LOW_RATIO) stressDelta += EXAM_LOW_EXTRA_STRESS;
@@ -1982,6 +2007,10 @@
         parts,
         qs: withTags(stu, res.questions),
         gain: gains.reduce((n, g) => n + g.gain, 0),
+        profGain: profGainTotal,
+        styleGain: styleGainTotal,
+        profByMod,
+        styleById,
         stress: stressDelta
       };
     });
@@ -1994,8 +2023,8 @@
 
     state.lastExam = { kind: a.exam, week: state.week, title, paper, diff: diffId, entries };
 
-    pushLog(`${title} ${entries.map(e => `${e.name} [[b:${e.total}]]`).join(' · ')}，全队平均 ${avg}/${EXAM_MAX}`);
-    setMsg(`${title}结束：全队平均 ${avg} / ${EXAM_MAX}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} XP。`, 'ok');
+    pushLog(`${title} ${entries.map(e => `${e.name} [[b:${e.total}]]（知识 +${e.gain} · 熟练 +${e.profGain} · 风格 +${e.styleGain}）`).join(' · ')}，全队平均 ${avg}/${EXAM_MAX}`);
+    setMsg(`${title}结束：全队平均 ${avg} / ${EXAM_MAX}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} 知识 XP / ${entries.reduce((n, e) => n + e.profGain, 0)} 熟练 / ${entries.reduce((n, e) => n + e.styleGain, 0)} 风格。`, 'ok');
   }
 
   /** 模拟考难度：4 次预赛 → 8 次复赛 → 之后决赛 */

@@ -117,6 +117,29 @@ const rate = (s, tier = 'B', style = 'sym') => API.questionRate(s, { module: '�
   check(stylesGained >= 2, `综合卷只练了 ${stylesGained} 种风格`);
 }
 
+/* 4.5 考试也涨熟练 + 按题目风格涨风格熟练 */
+{
+  const st = reset();
+  st.ui.diff = 'semi';
+  st.money = 9999;
+  st.students.forEach(s => {
+    s.xp = Object.fromEntries(MODS.map(m => [m, 600]));
+    s.prof = Object.fromEntries(MODS.map(m => [m, 0]));
+    s.styleProf = Object.fromEntries(STYLES.map(x => [x.id, 0]));
+    s.stress = 0;
+  });
+  const before = JSON.parse(JSON.stringify(st.students[0]));
+  G.act('fullExam', '力学', 's1');
+  const after = G.getState().students[0];
+  const e = G.getState().lastExam.entries.find(x => x.sid === after.id);
+  check(e.gain > 0, '考试没有涨知识 XP');
+  check(e.profGain > 0, '考试没有涨模块熟练');
+  check(e.styleGain > 0, '考试没有涨风格熟练');
+  check(MODS.some(m => after.prof[m] > before.prof[m]), '考试模块熟练没有落到具体模块');
+  const paperStyles = new Set(G.getState().lastExam.paper.filter(q => q.style).map(q => q.style));
+  Object.keys(e.styleById || {}).forEach(id => check(paperStyles.has(id), '考试涨了本卷未出现风格：' + id));
+}
+
 /* 5. 亲和影响组合练习收益：好搭配 > 坏搭配 */
 {
   const avgGain = (style, mod) => {

@@ -637,9 +637,15 @@ const DRILL_MODES = {
   style:  { name: '单风格练习', eff: 0.8, stress: 12, affinity: false },
   mixed:  { name: '综合卷',   eff: 0.35, stress: 10, affinity: false }
 };
-const BASE_PROF_GAIN = [3, 4, 6, 8, 10];
-const DRILL_XP_GAIN = [5, 8, 11, 15, 19];   // 习题课附带的知识 XP（按模块等级 D~S，再乘模式效率）   // 组合练习：模块熟练收益（D~S）
-const BASE_STYLE_GAIN = [2, 3, 4, 5, 6];   // 组合练习：风格熟练收益（D~S）
+const BASE_PROF_GAIN = [2, 3, 5, 7, 9];      // v8.1 下调：习题课已附带知识 XP，考试也会涨熟练
+const DRILL_XP_GAIN = [5, 8, 11, 15, 19];   // 习题课附带的知识 XP（按模块等级 D~S，再乘模式效率）
+
+// 手动模拟考试：每道题同时给「知识 XP / 模块熟练 / 风格熟练」
+// 每道题的模块熟练增量（按该题得分率缩放；D~S）
+const EXAM_PROF_PER_Q = [1, 2, 2, 3, 3];
+// 每道题的风格熟练增量（有风格标签的题才有）
+const EXAM_STYLE_PER_Q = [1, 1, 2, 2, 3];   // 组合练习：模块熟练收益（D~S）
+const BASE_STYLE_GAIN = [2, 3, 3, 4, 5];     // v8.1 下调：考试按题目风格涨风格熟练   // 组合练习：风格熟练收益（D~S）
 
 
 /* ============================== v8 切片 B：课表 / 自动推进 / 注意力 ============================== */
