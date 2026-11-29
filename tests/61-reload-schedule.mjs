@@ -48,5 +48,16 @@ check(!st.retire || !st.retire.list || st.retire.list.length === 0, '读档没�
 const raw = JSON.parse(store.get('phys-coach-sim-v1'));
 check(raw && raw.v === 9, '刷新后存档版本不是 9');
 
+/* 备份档：主档损坏时回退上一份可用存档 */
+{
+  const bak = store.get('phys-coach-sim-v1.bak');
+  check(!!bak, '没有生成备份存档');
+  store.set('phys-coach-sim-v1', '{bad json');
+  const C = makeEnv(store);
+  const stC = C.window.PhysCoach.getState();
+  check(stC && stC.week >= 1, '主档损坏后没有从备份读档');
+  check(C.window.GameEngine.api.wasBackupLoaded() === true, '没有标记为备份恢复');
+}
+
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
 console.log('PASS: 刷新读档保留课表（含习题课风格）/ 周次 / 存档版本');

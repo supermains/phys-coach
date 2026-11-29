@@ -4090,9 +4090,16 @@
     if (suppressSave) return;
     if (!STORAGE_OK) return;
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      const raw = JSON.stringify(state);
+      const prev = localStorage.getItem(SAVE_KEY);
+      if (prev && prev !== raw) {
+        try {
+          if (isValidSave(JSON.parse(prev))) localStorage.setItem(SAVE_BAK_KEY, prev);
+        } catch (e) { /* 旧档损坏就不覆盖备份 */ }
+      }
+      localStorage.setItem(SAVE_KEY, raw);
     } catch (e) {
-      /* 隐私模式等场景下静默失败，不影响本局游玩 */
+      /* 隐私模式/配额不足时静默失败，不影响本局游玩；主界面会在下次载入时回退备份 */
     }
     checkAchievements();
   }
@@ -4196,9 +4203,10 @@
     return obj;
   }
 
-  function load() {
+  let loadedFromBackup = false;
+  function loadFromKey(key) {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      const raw = localStorage.getItem(key);
       if (!raw) return null;
       let obj = JSON.parse(raw);
       if (!isValidSave(obj)) return null;
@@ -4424,11 +4432,25 @@
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
       uiState = normalizeUI(obj.ui);
       delete obj.ui;
+      if (key === SAVE_BAK_KEY) loadedFromBackup = true;
       return attachUI(withStaminaAlias(obj));
     } catch (e) {
+      // 保留损坏原文，方便之后排查（不阻塞读档）
+      try { const raw = localStorage.getItem(key); if (raw) localStorage.setItem(key + '.corrupt', raw); } catch (e2) {}
+      if (typeof console !== 'undefined' && console.warn) console.warn('[存档] 读档失败：' + key, e);
       return null;
     }
   }
+
+  /** 先读主档，失败则回退到上一份可用备份 */
+  function load() {
+    loadedFromBackup = false;
+    const main = loadFromKey(SAVE_KEY);
+    if (main) return main;
+    const bak = loadFromKey(SAVE_BAK_KEY);
+    return bak || null;
+  }
+  function wasBackupLoaded() { return loadedFromBackup; }
 
   window.GameEngine = {
     init: initEngine,
@@ -4472,6 +4494,6 @@
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,
     classroomCost, buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents,
     skipRecruitSeason, investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach,
-    upgradeFacilityLevel, resetGame, save, isValidSave, migrate, load
+    upgradeFacilityLevel, resetGame, save, isValidSave, migrate, load, wasBackupLoaded
     }
   };

@@ -15,6 +15,7 @@ const SOURCE_TIERS = [
 ];
 
 const SAVE_KEY = 'phys-coach-sim-v1';
+const SAVE_BAK_KEY = 'phys-coach-sim-v1.bak';   // 上一份可用存档，主档损坏时回退
 const SAVE_VERSION = 9;   // v9：时间自动推进（clock）
 
 const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];

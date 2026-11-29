@@ -10,6 +10,9 @@
 
   const loaded = load();
   state = loaded || newState();
+  if (loaded && window.GameEngine && window.GameEngine.api.wasBackupLoaded && window.GameEngine.api.wasBackupLoaded()) {
+    setMsg('主存档损坏，已从上一份可用备份恢复（可能回退少量进度）。', 'bad');
+  }
   if (loaded) syncGiftCoach();
   const deepHelp = typeof U.helpHashId === 'function' ? U.helpHashId() : '';
   if (deepHelp && (window.HELP_SECTIONS || []).some(x => x.id === deepHelp)) {
