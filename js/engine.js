@@ -2555,9 +2555,21 @@
             s.weekStylePractice[id] = true;
           });
         }
+        // 习题课同时附带少量知识 XP（按模式效率分摊；单风格模式五科各 25% 分摊）
+        const xpMods = modeId === 'style' ? MODULES : mods;
+        const xpShare = modeId === 'style' ? 0.25 : 1 / Math.max(1, xpMods.length);
+        let xpSum = 0;
+        xpMods.forEach(m => {
+          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m) * scheduledGainMul;
+          const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
+          const before = s.xp[m] || 0;
+          s.xp[m] = clampXP(before + gain);
+          xpSum += s.xp[m] - before;
+          s.weekPractice[m] = true;
+        });
         const sd = Math.max(1, Math.round(rollStress(mode.stress, 4) * talentStressMul(s) * (1 - roomCut()) / (s.dil || 1)));
         coachAddStress(s, sd);
-        return `${s.name} 熟练 +${profSum} · 风格 +${styleSum}（压力 +${sd}）`;
+        return `${s.name} 知识 +${xpSum} · 熟练 +${profSum} · 风格 +${styleSum}（压力 +${sd}）`;
       });
       const styleName = (STYLE_DEFS.find(x => x.id === styleId) || {}).name || '';
       const affTag = modeId === 'combo' ? `，亲和 ×${affinityOf(styleId, mod).toFixed(2)}` : '';

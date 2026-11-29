@@ -1346,6 +1346,13 @@
           }, 0));
           lines.push(`预计模块熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${mods.map(m => esc(m)).join('、')}${mods.length > 1 ? '，三科合计' : ''}；接近 100 时收益变小）`);
         }
+        const xpMods = modeId === 'style' ? MODULES : mods;
+        const xpShare = modeId === 'style' ? 0.25 : 1 / Math.max(1, xpMods.length);
+        const perXp = takers.map(s => xpMods.reduce((n, m) => {
+          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
+          return n + Math.max(1, Math.round(base));
+        }, 0));
+        lines.push(`预计知识：每人 <b>+${Math.min(...perXp)} ~ +${Math.max(...perXp)}</b> XP（按模块等级与模式效率）`);
         if (modeId !== 'single') {
           const styleTier = s => modeId === 'style'
             ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)

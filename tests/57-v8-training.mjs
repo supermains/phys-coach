@@ -90,19 +90,22 @@ const rate = (s, tier = 'B', style = 'sym') => API.questionRate(s, { module: '�
   const before = JSON.parse(JSON.stringify(st.students[0]));
   G.act('drill', '力学', 's1', { mode: 'combo', style: 'sym' });
   const a = G.getState().students[0];
-  check(a.prof['力学'] > 0, '组合练习没涨模块熟练');
-  check(a.styleProf.sym > 0, '组合练习没涨风格熟练');
+  check(a.prof['力学'] > before.prof['力学'], '组合练习没涨模块熟练');
+  check(a.styleProf.sym > before.styleProf.sym, '组合练习没涨风格熟练');
+  check(a.xp['力学'] > before.xp['力学'], '组合练习没有附带知识 XP');
   check(a.weekPractice['力学'] === true, '组合练习没记练习');
 
   const st2 = reset(); boost(st2, 600, 0, 0); st2.money = 9999; st2.stamina = 9;
   G.act('drill', '力学', 's1', { mode: 'single', style: 'sym' });
   const b = G.getState().students[0];
   check(b.prof['力学'] > 0 && b.styleProf.sym === 0, '单科练习应只涨模块熟练');
+  check(b.xp['力学'] > 0, '单科练习没有附带知识 XP');
 
   const st3 = reset(); boost(st3, 600, 0, 0); st3.money = 9999; st3.stamina = 9;
   G.act('drill', '力学', 's1', { mode: 'style', style: 'sym' });
   const c = G.getState().students[0];
   check(c.prof['力学'] === 0 && c.styleProf.sym > 0, '单风格练习应只涨风格熟练');
+  check(MODS.some(m => c.xp[m] > 0), '单风格练习没有附带知识 XP');
 
   const st4 = reset(); boost(st4, 600, 0, 0); st4.money = 9999; st4.stamina = 9;
   const zero = MODS.map(m => st4.students[0].prof[m]);

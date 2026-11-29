@@ -506,7 +506,7 @@ const ACTS = {
   drill: {
     id: 'drill', kind: 'drill', name: '习题课', stamina: 1, money: 0, target: 'all',
     stress: 14, stressSpread: 4,
-    desc: '选择模式与模块/风格：组合练习涨熟练+风格（受亲和影响），单科/单风格/综合卷各有取舍'
+    desc: '选择模式与模块/风格：组合涨熟练+风格（受亲和影响），并附带少量知识 XP；单科/单风格/综合卷各有取舍'
   },
   experiment: {
     id: 'experiment', kind: 'experiment', name: '实验课', stamina: 1, money: 0, target: 'all',
@@ -637,7 +637,8 @@ const DRILL_MODES = {
   style:  { name: '单风格练习', eff: 0.8, stress: 12, affinity: false },
   mixed:  { name: '综合卷',   eff: 0.35, stress: 10, affinity: false }
 };
-const BASE_PROF_GAIN = [3, 4, 6, 8, 10];   // 组合练习：模块熟练收益（D~S）
+const BASE_PROF_GAIN = [3, 4, 6, 8, 10];
+const DRILL_XP_GAIN = [5, 8, 11, 15, 19];   // 习题课附带的知识 XP（按模块等级 D~S，再乘模式效率）   // 组合练习：模块熟练收益（D~S）
 const BASE_STYLE_GAIN = [2, 3, 4, 5, 6];   // 组合练习：风格熟练收益（D~S）
 
 
