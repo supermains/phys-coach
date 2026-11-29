@@ -3004,13 +3004,17 @@
     };
   }
   function pauseMoney() {
+    // 每周结算是「现有经费 + 本周学费 − 本周支出」；这里用结算后预计余额判断，
+    // 避免“现金暂时低于本周支出、但学费到账后其实够”时莫名暂停。
     const money = Math.round(state.money || 0);
+    const income = weeklyIncome(state);
     const cost = weeklyCost();
-    if (money > 0 && money >= cost) return null;
+    const projected = money + income - cost;
+    if (projected >= 0) return null;
     return {
       key: 'money',
-      text: `经费不足：现有 ¥${money}，本周固定支出约 ¥${cost}`,
-      detail: '可以去行政楼签约机构/调整设施，或减少外培等高支出安排。'
+      text: `经费将不足：现有 ¥${money} + 本周学费 ¥${income} − 支出 ¥${cost} = ¥${projected}`,
+      detail: '先减少高支出安排/设施，或提高收入；否则本周结算会赤字、经费归零。'
     };
   }
   function pauseRetire() {

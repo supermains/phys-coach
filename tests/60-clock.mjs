@@ -56,10 +56,22 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
 
   reset();
   st().clock.pauseSettings = noPause({ money: true });
-  st().money = 0;
+  // 现金低于本周支出，但加上本周学费后够：不应暂停
+  const income0 = API.weeklyIncome(st());
+  const cost0 = API.weeklyCost();
+  st().money = Math.max(0, cost0 - 10);
+  check(income0 >= 10, '测试前提失败：本周收入过低 ' + income0);
   r = API.advanceAuto(1);
-  check(r.weeks === 0 && r.pause.key === 'money', '经费不足没有阻断：' + JSON.stringify(r));
-  check(/¥/.test(r.pause.text), '经费暂停没有给出金额：' + r.pause.text);
+  check(r.weeks === 1 && !(r.pause && r.pause.key === 'money'), '现金低于支出但学费够时仍被暂停：' + JSON.stringify(r));
+  // 结算后预计仍为负：应暂停，并说明学费/支出/预计余额
+  reset();
+  st().clock.pauseSettings = noPause({ money: true });
+  st().money = 0;
+  st().incomeCut = { pct: 0.99, weeks: 2 };
+  check(API.weeklyIncome(st()) + st().money < API.weeklyCost(), '测试前提失败：预计余额不为负');
+  r = API.advanceAuto(1);
+  check(r.weeks === 0 && r.pause.key === 'money', '预计赤字没有阻断：' + JSON.stringify(r));
+  check(/学费/.test(r.pause.text) && /支出/.test(r.pause.text) && /¥/.test(r.pause.text), '经费暂停没有说明学费/支出/金额：' + r.pause.text);
 
   reset();
   st().clock.pauseSettings = noPause();
