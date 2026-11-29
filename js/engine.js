@@ -1540,8 +1540,11 @@
       star.apt[mod] = Math.max(star.apt[mod], 1.3);
     }
 
+    const gameRng = (typeof window !== 'undefined' && window.GameRng) || null;
     const st = {
       v: SAVE_VERSION,
+      seed: gameRng ? gameRng.seed : 0,
+      rngState: gameRng ? gameRng.getState() : 0,
       week: 1,
       money: 5000,
       campUnlocked: !!neutral,
@@ -4021,6 +4024,12 @@
   }
 
   function resetGame(opts) {
+    if (typeof window !== 'undefined' && window.GameRng) {
+      const rng = window.GameRng;
+      if (opts && Number.isFinite(Number(opts.seed))) rng.reseed(opts.seed);
+      else if (rng.initialSeed != null) rng.reseed(rng.initialSeed);
+      else rng.reseed(rng.newSeed());
+    }
     state = newState(opts && opts.neutral);
     setMsg('', '');
     save();
@@ -4090,6 +4099,7 @@
     if (suppressSave) return;
     if (!STORAGE_OK) return;
     try {
+      if (typeof window !== 'undefined' && window.GameRng) state.rngState = window.GameRng.getState();
       const raw = JSON.stringify(state);
       const prev = localStorage.getItem(SAVE_KEY);
       if (prev && prev !== raw) {

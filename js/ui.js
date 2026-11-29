@@ -2762,6 +2762,11 @@
       eduBadge.textContent = `教育局 · ${r.name} · 信任 ${state.eduTrust}`;
       if (eduBadge.dataset) eduBadge.dataset.rating = String(r.id);
     }
+    const seedBadge = document.getElementById('seedBadge');
+    if (seedBadge) {
+      seedBadge.textContent = `种子 ${state.seed || '—'}`;
+      seedBadge.title = state.seed ? `随机种子 ${state.seed} · URL 加 ?seed=${state.seed} 可复现同一局` : '旧存档没有记录随机种子';
+    }
     renderClockBar();
     if (document.body && document.body.classList) document.body.classList.toggle('auto-running', autoRunning());
     ensureClockTimer();

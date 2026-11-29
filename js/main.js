@@ -10,6 +10,11 @@
 
   const loaded = load();
   state = loaded || newState();
+  if (loaded && window.GameRng && typeof loaded.rngState === 'number') {
+    window.GameRng.setState(loaded.rngState);
+  } else if (loaded && window.GameRng && typeof loaded.seed === 'number' && loaded.seed) {
+    window.GameRng.reseed(loaded.seed);
+  }
   if (loaded && window.GameEngine && window.GameEngine.api.wasBackupLoaded && window.GameEngine.api.wasBackupLoaded()) {
     setMsg('主存档损坏，已从上一份可用备份恢复（可能回退少量进度）。', 'bad');
   }
