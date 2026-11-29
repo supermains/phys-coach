@@ -1461,7 +1461,7 @@
       archiveOpen: false, archiveSid: null, contestOpen: false, contestView: null,
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
       drillMode: 'combo', drillStyle: 'auto', drillSingleAuto: false, drillStyleAutoModule: false, campType: 'module', campStyle: 'est',
-      scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false,
+      scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false, seedModalOpen: false,
       recruitSel: {}, helpSearch: '', lastReportSeason: null
     };
   }
@@ -1484,6 +1484,7 @@
     if (!Array.isArray(u.scheduleDraft)) u.scheduleDraft = null;
     if (typeof u.autoSummaryOpen !== 'boolean') u.autoSummaryOpen = false;
     if (typeof u.clockSettingsOpen !== 'boolean') u.clockSettingsOpen = false;
+    if (typeof u.seedModalOpen !== 'boolean') u.seedModalOpen = false;
     if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
     return u;
   }
@@ -1545,6 +1546,7 @@
       v: SAVE_VERSION,
       seed: gameRng ? gameRng.seed : 0,
       rngState: gameRng ? gameRng.getState() : 0,
+      seedLegacy: false,
       week: 1,
       money: 5000,
       campUnlocked: !!neutral,
@@ -4291,6 +4293,9 @@
       if (!obj.reform || typeof obj.reform !== 'object') obj.reform = { generation: 1, announced: 1 };
       if (typeof obj.reform.announced !== 'number') obj.reform.announced = 1;
       if (!obj.affinityPractice || typeof obj.affinityPractice !== 'object') obj.affinityPractice = {};
+      if (typeof obj.seed !== 'number') { obj.seed = 0; obj.seedLegacy = true; }
+      if (typeof obj.rngState !== 'number') obj.rngState = 0;
+      if (typeof obj.seedLegacy !== 'boolean') obj.seedLegacy = false;
       if (typeof obj.attention !== 'number') obj.attention = ATTENTION.start;
       const defaultClock = () => ({
         auto: true, suspended: true, speed: CLOCK.defaultSpeed,

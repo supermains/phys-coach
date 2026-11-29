@@ -8,8 +8,36 @@
   // 注入 UI 回调：engine 通过 uiRender 刷新，不直接引用 render
   if (window.GameEngine) window.GameEngine.init({ render: U.render });
 
-  const loaded = load();
+  // 挑战链接 ?seed=N&fresh=1：有存档时先确认再覆盖，否则直接开种子局
+  let urlSeed = null, freshSeed = false, loaded = null;
+  try {
+    const params = new URLSearchParams(location.search);
+    const raw = params.get('seed');
+    if (raw != null && raw !== '') {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= 0 && n <= 0xffffffff) urlSeed = n >>> 0;
+    }
+    freshSeed = params.get('fresh') === '1' && urlSeed !== null;
+  } catch (e) {}
+  let freshStarted = false;
+  if (freshSeed) {
+    const key = typeof SAVE_KEY !== 'undefined' ? SAVE_KEY : 'phys-coach-sim-v1';
+    const hasSave = !!localStorage.getItem(key);
+    const ok = !hasSave || (typeof confirm === 'function' ? confirm(`用种子 ${urlSeed} 开始挑战会覆盖当前存档，继续？`) : true);
+    loaded = ok ? null : load();
+    freshStarted = ok;
+  } else {
+    loaded = load();
+  }
   state = loaded || newState();
+  // 挑战链接只强制开局一次：去掉 fresh 参数，之后刷新正常读档
+  if (freshStarted) {
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete('fresh');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) {}
+  }
   if (loaded && window.GameRng && typeof loaded.rngState === 'number') {
     window.GameRng.setState(loaded.rngState);
   } else if (loaded && window.GameRng && typeof loaded.seed === 'number' && loaded.seed) {

@@ -168,7 +168,7 @@
         <div class="auto-pause-text">${esc(lp.text || '自动推进已暂停')}</div>
         ${detail ? `<div class="auto-pause-detail">${esc(detail)}</div>` : ''}
       </div>
-      <div class="auto-pause-actions">${renderPauseActions(lp)}<button class="btn-primary" type="button" data-clock-toggle="1">继续</button></div>
+      <div class="auto-pause-actions">${state.seedLegacy ? '' : `<button class="btn-ghost seed-chip" type="button" data-seed-open="1">种子 #${Number.isFinite(Number(state.seed)) ? state.seed : '—'}</button>`}${renderPauseActions(lp)}<button class="btn-primary" type="button" data-clock-toggle="1">继续</button></div>
     </div>`;
   }
 
@@ -2200,6 +2200,34 @@
     </div>`;
   }
 
+  /* ===== 种子 / 挑战链接弹窗 ===== */
+  function challengeUrl(seed) {
+    let base = '';
+    try { base = String(location.href).split('?')[0].split('#')[0]; } catch (e) {}
+    return `${base}?seed=${seed}&fresh=1`;
+  }
+  function renderSeedModal() {
+    if (!uiState.seedModalOpen) return '';
+    const n = Number(state.seed);
+    const seed = Number.isFinite(n) ? n : 0;
+    const link = challengeUrl(seed);
+    const legacy = !!state.seedLegacy;
+    return `<div class="seed-modal-overlay">
+      <div class="seed-panel card">
+        <div class="card-head"><span class="card-title">随机种子 / 挑战链接</span><button class="btn-ghost" type="button" data-seed-close="1">关闭</button></div>
+        ${legacy ? '<div class="seed-warn">这是旧存档，没有记录开局种子，无法复现同一开局；可以输入新种子重新开始挑战。</div>' : ''}
+        <div class="seed-big">#<b>${seed}</b></div>
+        <div class="seed-row"><span>挑战链接</span><code class="seed-link">${esc(link)}</code></div>
+        <div class="seed-row"><span>种子</span><input class="seed-input" id="seedInput" type="number" min="0" max="4294967295" step="1" value="${seed}" /></div>
+        <div class="seed-actions">
+          <button class="btn-primary" type="button" data-seed-copy="1">复制挑战链接</button>
+          <button class="btn-ghost" type="button" data-seed-challenge="1">用该种子重开（会覆盖当前存档）</button>
+        </div>
+        <div class="seed-note">同一开局只固定随机数；观众的操作不同，三年后的成绩也会不同。挑战文案建议：“同一开局，看谁省一多”。</div>
+      </div>
+    </div>`;
+  }
+
   /* ===== 底部时间条：学年 12 个月进度（当前月按上/下半月填充） ===== */
   function renderTimeBar() {
     const bar = document.getElementById('timeBar');
@@ -2738,6 +2766,7 @@
       ${renderArtModal()}
       ${renderScheduleModal()}
       ${renderAutoSummaryModal()}
+      ${renderSeedModal()}
       ${renderClockSettings()}
       ${renderEventModal()}
       ${renderHelp()}
@@ -2764,8 +2793,14 @@
     }
     const seedBadge = document.getElementById('seedBadge');
     if (seedBadge) {
-      seedBadge.textContent = `种子 ${state.seed || '—'}`;
-      seedBadge.title = state.seed ? `随机种子 ${state.seed} · URL 加 ?seed=${state.seed} 可复现同一局` : '旧存档没有记录随机种子';
+      const n = Number(state.seed);
+      if (state.seedLegacy) {
+        seedBadge.textContent = '种子 —（旧档）';
+        seedBadge.title = '旧存档没有记录随机种子；新开局可使用种子分享';
+      } else {
+        seedBadge.textContent = `种子 ${Number.isFinite(n) ? n : '—'}`;
+        seedBadge.title = `当前种子 ${n} · 点击查看/复制挑战链接`;
+      }
     }
     renderClockBar();
     if (document.body && document.body.classList) document.body.classList.toggle('auto-running', autoRunning());
@@ -2838,8 +2873,9 @@
     if (mask && mask.contains('schedule-overlay')) { closeSchedule(); return; }
     if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
+    if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -2850,6 +2886,29 @@
       if (autoRunning() && !el.closest(AUTO_SAFE)) {
         setMsg('自动推进中：先暂停（或点顶部暂停）再操作。', 'bad');
         render();
+        return;
+      }
+      if (el.dataset.seedOpen) { uiState.seedModalOpen = true; render(); return; }
+      if (el.dataset.seedClose) { uiState.seedModalOpen = false; render(); return; }
+      if (el.dataset.seedCopy) {
+        const input = document.getElementById('seedInput');
+        const n = Number(input && input.value);
+        if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) { setMsg('种子必须是 0~4294967295 的整数。', 'bad'); render(); return; }
+        const link = challengeUrl(n);
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(() => setMsg('挑战链接已复制：' + link, 'ok'), () => setMsg('复制失败，请手动复制：' + link, 'bad'));
+        } else {
+          setMsg('挑战链接：' + link, 'ok');
+        }
+        render();
+        return;
+      }
+      if (el.dataset.seedChallenge) {
+        const input = document.getElementById('seedInput');
+        const n = Number(input && input.value);
+        if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) { setMsg('种子必须是 0~4294967295 的整数。', 'bad'); render(); return; }
+        const yes = typeof confirm === 'function' ? confirm(`用种子 ${n} 重新开始？当前存档会被覆盖。`) : true;
+        if (yes) { uiState.seedModalOpen = false; resetGame({ seed: n }); setMsg(`已用种子 ${n} 开始新挑战。`, 'ok'); }
         return;
       }
       if (el.dataset.clockToggle) {

@@ -22,7 +22,7 @@
       const raw = new URLSearchParams(location.search).get('seed');
       if (raw == null || raw === '') return null;
       const n = Number(raw);
-      return Number.isFinite(n) ? (n >>> 0) : null;
+      return Number.isFinite(n) && n >= 0 && n <= 0xffffffff ? (n >>> 0) : null;
     } catch (e) { return null; }
   }
 
@@ -51,7 +51,7 @@
     setState: v => { if (Number.isFinite(Number(v))) rng.setState(Number(v)); },
     reseed: s => {
       const n = Number(s);
-      seed = Number.isFinite(n) && n !== 0 ? (n >>> 0) : randomSeed();
+      seed = Number.isFinite(n) && n >= 0 && n <= 0xffffffff ? (n >>> 0) : randomSeed();
       rng = mulberry32(seed);
       return seed;
     },

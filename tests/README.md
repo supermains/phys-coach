@@ -2,7 +2,7 @@
 
 ## 目录
 
-共 **59 个 Node 测试**（编号到 60，19 / 23 / 33 / 42 为历史空号）＋ **5 个浏览器测试**。
+共 **60 个 Node 测试**（编号到 60，19 / 23 / 33 / 42 为历史空号）＋ **6 个浏览器测试**。
 
 | 文件 | 作用 |
 |---|---|
@@ -58,6 +58,7 @@
 | `54-ui-state.mjs` | UI 状态（不入档 / 重置 / 旧档迁移 / 旧档 `facilities.coach` → 教练实体迁移） |
 | `55-route.mjs` | 学生路线（推导 / 指定 / 阳奉阴违 / 窗口 / 批量） |
 | `56-flavor.mjs` | 路线提醒时机 / 日志趣味事件 |
+| `64-sim-seed.mjs` | sim 与浏览器同种子初始名单对拍 |
 | `63-seed.mjs` | 可复现种子（URL seed / RNG 状态存档 / 同操作结果一致） |
 | `62-affinity.mjs` | 亲和发现 3 次 / 单科自动遍历 / 单风格自动遍历 / 已确认考试加成 |
 | `61-reload-schedule.mjs` | 刷新读档保留课表（含习题课/考试槽）/ week / 存档版本 |
@@ -77,7 +78,7 @@
 | `camp.mjs` | 外培（先花 35 关系点真实解锁）/ 全模块扣费 / 训练五科 / 日志实际难度 / 价格冷却 |
 | `all-module.mjs` | 自习全模块 / 散步全模块顺带 / 价格缓慢回落 |
 | `groups-lock.mjs` | 顺带自习也锁换组（置灰 / 提示 / 拒绝 / 新周解锁） |
-| `run-all.mjs` | 顺序跑上面 5 个测试并汇总 PASS/FAIL，失败 exit 1 |
+| `run-all.mjs` | 顺序跑上面 6 个测试并汇总 PASS/FAIL，失败 exit 1 |
 | `shot.mjs` | **截图工具，不是测试**：`node tests/browser/shot.mjs <输出路径> [宽] [高] [要执行的 JS]` |
 
 ## 跑测试
@@ -89,16 +90,16 @@
 
 `run-all.mjs` 的行为：
 
-- 按文件名顺序跑全部 `NN-*.mjs`，最后打印 `全部通过（59/59 个测试）` 或失败数量。
+- 按文件名顺序跑全部 `NN-*.mjs`，最后打印 `全部通过（60/60 个测试）` 或失败数量。
 - 含随机采样的测试失败时会**自动重试一次**；如果重试通过，会显式打印「首轮失败后重试通过」以及**首轮失败的具体原因**（不会只显示“重试通过”）。
-- 校验测试数量：发现数量少于文档记录的 59 个会报错并列出缺失编号；多于 59 个会提示更新本 README。
+- 校验测试数量：发现数量少于文档记录的 60 个会报错并列出缺失编号；多于 60 个会提示更新本 README。
 
 ```bash
 # 浏览器测试：先起 Edge headless（CDP 9333）
 "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" --headless=new --no-sandbox \
   --allow-file-access-from-files --remote-debugging-port=9333 --user-data-dir=/tmp/e2e-dsh about:blank &
 
-# 一次跑 5 个（推荐）
+# 一次跑 6 个（推荐）
 node tests/browser/run-all.mjs
 
 # 或单独跑

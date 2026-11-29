@@ -1,4 +1,4 @@
-// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10] [--max-groups 6] [--actions 3] [--bare] [--detail] [--help]
+// 10 年模拟：node tools/sim.mjs [--js <目录>] [--seeds 5] [--years 10] [--max-groups 6] [--actions 3] [--bare] [--detail] [--names] [--help]
 // 固定策略：按组上课/自习、压力高就体育、按钱升级设施与生源、教室满了扩建或开组。
 // 用于比较改数值前后的长期平衡，不参与 run-all。
 import fs from 'node:fs';
@@ -20,6 +20,7 @@ const USAGE = `用法：node tools/sim.mjs [选项]
   --camp            强制启用外培
   --detail [2]      打印逐年明细；--detail 2 额外打印每场比赛时间线
   --eval-log        打印每学年教育局评估明细
+  --names           只打印每个种子的初始学生名单（用于和浏览器 ?seed=N 对拍）
   --quiet           只打印汇总，不打印每个种子的明细
   --help, -h        显示本帮助并退出
 
@@ -64,17 +65,8 @@ if (detailIdx >= 0 && detailRaw !== undefined && !detailRaw.startsWith('--')) {
 }
 const detail = detailIdx >= 0 ? (Number(detailRaw) === 2 ? 2 : 1) : 0;
 
-function mulberry32(a) {
-  return function () {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-
 function boot(seed) {
-  const code = ['data', 'engine', 'ui', 'main']
+  const code = ['rng', 'data', 'engine', 'ui', 'main']
     .map(f => fs.readFileSync(path.join(jsDir, f + '.js'), 'utf8')).join('\n');
   const els = new Map();
   const document = {
@@ -83,17 +75,19 @@ function boot(seed) {
     querySelector() { return null; }
   };
   const store = new Map();
-  const M = Object.create(Math);
-  M.random = mulberry32(seed);
   const sb = {
     document,
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) },
-    confirm: () => true, console, Math: M
+    confirm: () => true, console,
+    location: { search: '?seed=' + seed, hash: '' },
+    navigator: { userAgent: 'sim' },
+    URLSearchParams
   };
   sb.window = sb; sb.globalThis = sb;
   vm.createContext(sb); vm.runInContext(code, sb);
   const G = sb.window.PhysCoach;
-  G.reset();
+  // main 启动时已按 URL seed 建了第一局；这里重新播种，确保模拟的是种子第一局
+  G.reset({ seed });
   if (campMode) G.getState().campUnlocked = true;
   return G;
 }
@@ -399,6 +393,15 @@ function run(seed) {
 }
 
 const rows = [];
+if (argv.includes('--names')) {
+  for (let seed = 1; seed <= seedCount; seed++) {
+    const G = boot(seed);
+    const names = G.getState().students.map(s => s.name).join(',');
+    console.log(`seed ${seed}: ${names}`);
+  }
+  process.exit(0);
+}
+
 for (let seed = 1; seed <= seedCount; seed++) {
   const r = run(seed);
   rows.push(r);

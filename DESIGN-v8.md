@@ -825,5 +825,7 @@ startClock() / stopClock() / setSpeed(x) / stepWeek()
 - 新增 `js/rng.js`：页面最先加载，用 mulberry32 接管全局 `Math.random`。
 - `?seed=<uint32>` 指定开局种子；不传则用 `crypto.getRandomValues`/时间生成，顶栏状态条显示当前种子。
 - 存档新增 `seed` 与 `rngState`；`save()` 写盘前记录 RNG 状态，`load()` 后立即恢复，因此**同种子 + 同样操作**在刷新前后结果一致。
-- 旧档没有字段时显示“种子 —”，不保证可复现。
+- 旧档没有字段时标记 `seedLegacy`，显示“种子 —（旧档）”，不伪造历史种子。
+- 顶栏种子可点击：大号种子 + 复制挑战链接 `?seed=N&fresh=1` + 按输入种子重开；有存档时先确认覆盖；`fresh` 启动后自动移除，刷新不会反复重开。
+- `?seed=0` 合法；`tools/sim.mjs` 已加载同一 `rng.js` 并用 `G.reset({seed})`，`--seeds N` 与浏览器 `?seed=N` 同开局（`64-sim-seed` 对拍）。
 - 边界：种子只固定随机序列，不固定玩家操作/暂停时机；分享同一局需要同时分享操作序列。

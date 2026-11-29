@@ -8,7 +8,7 @@
 import { spawnSync } from 'node:child_process';
 const PORT = 9333;
 const dir = new URL('.', import.meta.url);
-const files = ['exam', 'stress', 'camp', 'all-module', 'groups-lock'];
+const files = ['exam', 'stress', 'camp', 'all-module', 'groups-lock', 'seed'];
 
 try {
   const r = await fetch(`http://127.0.0.1:${PORT}/json/version`);

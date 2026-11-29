@@ -9,13 +9,13 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（59 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
+# 规则测试（60 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
 ```
 
-浏览器测试需要先起 Edge CDP 9333，然后跑 `node tests/browser/run-all.mjs`（5 个全过才算通过）；单跑脚本也在 `tests/browser/`。
+浏览器测试需要先起 Edge CDP 9333，然后跑 `node tests/browser/run-all.mjs`（6 个全过才算通过）；单跑脚本也在 `tests/browser/`。
 
 ## 2. 文件结构
 
@@ -34,8 +34,8 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `DESIGN-v8.md` | v8 训练/考试系统重构设计稿 + `design/` UI 稿（**未实现**） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 59 个 Node 测试 + 5 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
-| `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
+| `tests/` | 60 个 Node 测试 + 6 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
+| `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all；已接入 `rng.js`，同种子与浏览器开局一致） |
 
 > 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。UI 状态（页签/选中学生/难度）的 `uiState` 实际定义在 `engine.js` 内（不在 `ui.js`），以非枚举 getter 挂在 `state.ui` 上，不进存档。全部是经典 script，`file://` 双击可玩。
 >
@@ -121,7 +121,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 
 最近提交不在文档里写死（手抄会过期）：以 `git log --oneline -10` 为准。
 
-- 最近 10 个种子模拟（10 年，v8 含考纲改革，`node tools/sim.mjs --seeds 10 --quiet`）：省一 30.5 / 省队 3.8 / 集训队 0.0 / top2 5.3 / C9 6.9，经费 ¥57 万。
+- 最近 10 个种子模拟（10 年，v8 含考纲改革，`node tools/sim.mjs --seeds 10 --quiet`）：省一 30.5 / 省队 3.8 / 集训队 0.0 / top2 5.3 / C9 6.9，经费 ¥57 万。**注意：该基线来自 sim 双 reset 旧版本，接入 rng.js 后种子局已改变，数值待重跑。**
 - 外培+机构 10 seeds（`node tools/sim.mjs --seeds 10 --camp --quiet`）：见 `tools/sim.mjs` 输出（v8 校准后重跑）。
 - top2 前期（前 5 年）0.6、后期 4.0，符合“前期没有、后期出现”的设计；学生生涯约 57 回合 ≈ 2.4 年。
 

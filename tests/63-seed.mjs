@@ -81,7 +81,46 @@ const storeA = new Map(), storeB = new Map();
   check(got === expect, '读档后继续 3 周与不中断结果不一致');
 }
 
-/* 4. 不同 seed 开局不同 */
+/* 4. seed=0 合法：URL、重置、徽章都不应变成随机/— */
+{
+  const A = makeEnv(new Map(), '?seed=0');
+  check(A.window.GameRng.seed === 0, '?seed=0 没有被接受：' + A.window.GameRng.seed);
+  check(A.window.PhysCoach.getState().seed === 0, 'seed=0 没有进存档');
+  A.window.PhysCoach.reset({ seed: 0 });
+  check(A.window.PhysCoach.getState().seed === 0, '按 seed=0 重置后种子变了');
+  const badge = A.document.getElementById('seedBadge');
+  check(/种子 0/.test(badge.textContent), 'seed=0 徽章显示异常：' + badge.textContent);
+}
+
+/* 5. 旧档没有 seed/rngState：标记 legacy，不伪造可复现 */
+{
+  const storeL = new Map();
+  const A = makeEnv(storeL, '?seed=5');
+  A.window.PhysCoach.advance();
+  const raw = JSON.parse(storeL.get('phys-coach-sim-v1'));
+  delete raw.seed; delete raw.rngState; delete raw.seedLegacy;
+  storeL.set('phys-coach-sim-v1', JSON.stringify(raw));
+  const B = makeEnv(storeL, '');
+  const st = B.window.PhysCoach.getState();
+  check(st.seedLegacy === true, '旧档没有标记 seedLegacy');
+  const badge = B.document.getElementById('seedBadge');
+  check(/旧档/.test(badge.textContent), '旧档徽章没有提示不可复现：' + badge.textContent);
+}
+
+/* 6. fresh=1 挑战链接：有存档时确认后忽略存档，按 URL 种子开第一局 */
+{
+  const storeF = new Map();
+  const A = makeEnv(storeF, '?seed=111');
+  A.window.PhysCoach.reset({ neutral: true });
+  A.window.PhysCoach.advance();
+  const B = makeEnv(storeF, '?seed=222&fresh=1');
+  check(B.window.PhysCoach.getState().seed === 222, 'fresh=1 没有按 URL 种子开新局');
+  const fresh = makeEnv(new Map(), '?seed=222').window.PhysCoach.getState();
+  const names = x => x.students.map(s => s.name).join(',');
+  check(names(B.window.PhysCoach.getState()) === names(fresh), 'fresh=1 开局与直接 seed=222 不一致');
+}
+
+/* 7. 不同 seed 开局不同 */
 {
   const A = makeEnv(new Map(), '?seed=1').window.PhysCoach.getState();
   const B = makeEnv(new Map(), '?seed=2').window.PhysCoach.getState();
