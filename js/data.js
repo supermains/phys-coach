@@ -488,7 +488,7 @@ const ACTS = {
     id: 'self', kind: 'study', name: '复习', stamina: 1, money: 0, target: 'all',
     levelGain: { D: 9, C: 15, B: 22, A: 30, S: 39 },
     spread: 0.2, stress: 9, stressSpread: 3,
-    desc: '全队复习同模块：少量熟练 + 防遗忘（知识收益较低）'
+    desc: '全队复习同模块：知识收益较低，但熟练 +1/科、记本周练习防遗忘'
   },
   class: {
     id: 'class', kind: 'study', name: '知识课', stamina: 1, money: 0, target: 'all',

@@ -1235,6 +1235,9 @@
         }
       }
 
+      if (a.id === 'self') {
+        lines.push(`熟练：${mod === CAMP_ALL_MODULE ? '五科各 +1' : esc(mod) + ' +1'}，并记本周练习（防遗忘）`);
+      }
       if (a.campDiff) {
         lines.push(`标称 <b>${uiState.campDiff}</b> 级训练，实际难度会在上下浮动一档`);
         if (!state.campUnlocked) lines.push(`<span class="warn">外培未解锁：先到行政楼花 ${CAMP_UNLOCK_REP} 关系点解锁外培资质</span>`);

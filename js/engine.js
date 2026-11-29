@@ -2784,7 +2784,9 @@
 
         const critTag = critAny ? '[[crit:状态爆发]]' : '';
         const scope = isAllMod ? '全模块，' : '';
-        return `${s.name} [[good:+${total}]]${critTag}（${scope}压力 +${sd}）`;
+        const profTag = a.id === 'self' ? ` · 熟练 +1${isAllMod ? '/科' : ''}`
+          : (a.campDiff ? ` · 熟练 +2${isAllMod ? '/科' : ''}` : '');
+        return `${s.name} [[good:+${total}]]${critTag}（${scope}压力 +${sd}${profTag}）`;
       }
 
       // 体育锻炼：习惯类负面天赋会削弱效果

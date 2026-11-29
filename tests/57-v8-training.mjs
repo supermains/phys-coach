@@ -117,6 +117,18 @@ const rate = (s, tier = 'B', style = 'sym') => API.questionRate(s, { module: '�
   check(stylesGained >= 2, `综合卷只练了 ${stylesGained} 种风格`);
 }
 
+/* 4.4 复习（原自习）也涨熟练：+1/科 + 防遗忘 */
+{
+  const st = reset();
+  st.students.forEach(s => { s.xp['力学'] = 600; s.prof['力学'] = 0; s.drillCount['力学'] = 0; s.stress = 0; });
+  const beforeXp = st.students[0].xp['力学'];
+  G.act('self', '力学', 's1');
+  const after = G.getState().students[0];
+  check(after.prof['力学'] === 1, '复习没有给模块熟练 +1：' + after.prof['力学']);
+  check(after.xp['力学'] > beforeXp, '复习没有涨知识 XP');
+  check((G.getState().log.slice().reverse().find(l => l.text.includes('复习')) || {}).text.includes('熟练 +1'), '复习日志没有显示熟练 +1');
+}
+
 /* 4.5 考试也涨熟练 + 按题目风格涨风格熟练 */
 {
   const st = reset();
