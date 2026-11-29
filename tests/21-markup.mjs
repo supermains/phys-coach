@@ -179,8 +179,9 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   const sched = els.get('app').innerHTML;
   const styleCount = (sched.match(/data-schedule-style=/g) || []).length;
   const modCount = (sched.match(/data-schedule-mod=/g) || []).length;
-  check(styleCount === 4, '课表单科槽位仍显示风格：' + styleCount);
-  check(modCount === 5, '课表单风格槽位仍显示模块：' + modCount);
+  check(styleCount === 6, '课表单科槽位风格/自动选项数量不对：' + styleCount);
+  check(modCount === 7, '课表单风格槽位模块/自动选项数量不对：' + modCount);
+  check(/data-schedule-style="auto"/.test(sched) && /data-schedule-mod="auto"/.test(sched), '课表缺少单科/单风格自动遍历选项');
   check(/随机 2~4 科/.test(sched), '课表综合卷没有说明随机覆盖范围');
   st.ui.scheduleOpen = false; st.ui.scheduleDraft = null;
   st.ui.act = 'self';

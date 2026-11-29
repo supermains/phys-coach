@@ -613,6 +613,8 @@ const MODULE_WEIGHTS = {
 };
 
 const AFFINITY_EXAM_MIN = 0.95;   // 复赛/决赛只出「亲和不会太低」的组合
+const AFFINITY_DISCOVER_COUNT = 3;    // 同一组合练满 3 次才彻底确认亲和
+const AFFINITY_EXAM_BONUS = 0.015;    // 已确认组合在考卷上出现时，全队每题得分率 +1.5%
 const STYLE_SWING = 0.20;         // 考试风格乘区：±10%
 const STYLE_INIT = 35;            // 新生初始风格熟练
 

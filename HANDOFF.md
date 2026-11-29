@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（57 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
+# 规则测试（58 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -34,7 +34,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `DESIGN-v8.md` | v8 训练/考试系统重构设计稿 + `design/` UI 稿（**未实现**） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 57 个 Node 测试 + 5 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
+| `tests/` | 58 个 Node 测试 + 5 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all） |
 
 > 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。UI 状态（页签/选中学生/难度）的 `uiState` 实际定义在 `engine.js` 内（不在 `ui.js`），以非枚举 getter 挂在 `state.ui` 上，不进存档。全部是经典 script，`file://` 双击可玩。

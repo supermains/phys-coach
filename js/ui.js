@@ -11,7 +11,7 @@
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
-    profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf,
+    profOf, styleProfOf, unlockedStyles, affinityOf, affinityPracticeOf, affinityKnown, bestDrillStyle, rotatingStyleFor, rotatingModuleFor, memLevelOf,
     coachBonus, bankBonus,
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
@@ -53,14 +53,22 @@
     const short = q && q.style ? styleShortOf(q.style) : '';
     return short ? ` · ${short}` : '';
   }
-  /** 习题课实际生效的风格：旧档/未解锁时回退到第一个已解锁风格（与引擎一致） */
+  /** 亲和发现状态：0~2 次只给模糊印象，3 次后才显示精确倍率 */
+  function affinityInfo(styleId, mod) {
+    const count = affinityPracticeOf(styleId, mod);
+    const known = affinityKnown(styleId, mod);
+    const aff = affinityOf(styleId, mod);
+    const tier = aff >= 1.10 ? '契合' : (aff <= 0.95 ? '不搭' : '一般');
+    return { count, known, aff, tier };
+  }
+  /** 习题课实际生效的风格：自动 = 已知最优；无已知时按练习次数最少轮换 */
   function drillStyleId() {
     const list = unlockedStyles();
+    if (uiState.drillMode === 'single') {
+      return uiState.drillSingleAuto ? rotatingStyleFor(uiState.mod) : (list[0] ? list[0].id : 'est');
+    }
     if (uiState.drillStyle !== 'auto' && list.some(x => x.id === uiState.drillStyle)) return uiState.drillStyle;
-    // 自动：与引擎一致，选当前模块亲和最高的已解锁风格
-    let best = list[0] ? list[0].id : 'est', bestAff = -Infinity;
-    list.forEach(st => { const a = affinityOf(st.id, uiState.mod); if (a > bestAff) { bestAff = a; best = st.id; } });
-    return best;
+    return bestDrillStyle(uiState.mod);
   }
   /** 单题标签：模块 · 风格（有则显示，实验题写「无风格」） · 难度 + 得分；答题卡/赛事卡共用 */
   function qChipHtml(q, styleId) {
@@ -1322,18 +1330,37 @@
     } else if (a.kind === 'drill') {
       const modeId = DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo';
       const mode = DRILL_MODES[modeId];
+      const autoSingle = modeId === 'single' && uiState.drillSingleAuto;
+      const autoStyleMode = modeId === 'style' && uiState.drillStyleAutoModule;
       const styles = unlockedStyles();
-      const styleId = drillStyleId();
+      let styleId = drillStyleId();
+      let pairMod = mod;
+      if (autoSingle) styleId = rotatingStyleFor(mod);
+      if (autoStyleMode) { styleId = (uiState.drillStyle && uiState.drillStyle !== 'auto' && styles.some(x => x.id === uiState.drillStyle)) ? uiState.drillStyle : (styles[0] ? styles[0].id : 'est'); pairMod = rotatingModuleFor(styleId); }
       const styleDef = styleDefOf(styleId) || { id: styleId, name: styleId, short: styleId };
       const takers = healthyStudents();
-      const aff = mode.affinity ? affinityOf(styleId, mod) : 1;
-      const mods = modeId === 'mixed' ? MODULES : [mod];
+      const gainMode = (autoSingle || autoStyleMode) ? DRILL_MODES.combo : mode;
+      const aff = gainMode.affinity ? affinityOf(styleId, pairMod) : 1;
+      const mods = modeId === 'mixed' ? MODULES : [pairMod];
       const sts = modeId === 'mixed' ? styles.map(x => x.id) : [styleId];
-      const scope = modeId === 'style' ? `${esc(styleDef.name)}` : (modeId === 'mixed' ? '随机 2~4 科 × 2~3 种风格（结算时抽定）' : `${esc(mod)}${modeId === 'combo' ? ` × ${esc(styleDef.name)}${uiState.drillStyle === 'auto' ? '（自动）' : ''}` : ''}`);
-      lines.push(`目标：<b>全体 ${takers.length} 人</b> · <b>${esc(mode.name)}</b> · ${scope}`);
-      if (mode.affinity) {
-        const cls = aff >= 1.1 ? 'up' : (aff <= 0.9 ? 'down' : '');
-        lines.push(`亲和：${esc(styleDef.short)} × ${esc(mod)} <b class="${cls}">×${aff.toFixed(2)}</b>（1.00 中性；组合练习按此加成）`);
+      const titleText = autoSingle ? `单科自动遍历` : autoStyleMode ? `单风格自动遍历` : mode.name;
+      const scope = autoSingle ? `固定 ${esc(mod)}，轮换风格 → ${esc(styleDef.name)}`
+        : autoStyleMode ? `固定 ${esc(styleDef.name)}，轮换模块 → ${esc(pairMod)}`
+        : modeId === 'style' ? `${esc(styleDef.name)}`
+        : modeId === 'mixed' ? '随机 2~4 科 × 2~3 种风格（结算时抽定）'
+        : `${esc(pairMod)}${modeId === 'combo' ? ` × ${esc(styleDef.name)}${uiState.drillStyle === 'auto' ? '（自动）' : ''}` : ''}`;
+      lines.push(`目标：<b>全体 ${takers.length} 人</b> · <b>${esc(titleText)}</b> · ${scope}`);
+      const discoverable = modeId === 'combo' || autoSingle || autoStyleMode;
+      if (discoverable) {
+        const info = affinityInfo(styleId, pairMod);
+        if (info.known) {
+          const cls = info.aff >= 1.1 ? 'up' : (info.aff <= 0.9 ? 'down' : '');
+          lines.push(`亲和：<b class="${cls}">×${info.aff.toFixed(2)}（已确认）</b> · 该组合卷面题全队 +1.5% 得分率`);
+        } else if (info.count > 0) {
+          lines.push(`亲和：初步印象「${info.tier}」 · 已练 ${info.count}/${AFFINITY_DISCOVER_COUNT} 次，再练 ${AFFINITY_DISCOVER_COUNT - info.count} 次确认`);
+        } else {
+          lines.push(`亲和：未知（0/${AFFINITY_DISCOVER_COUNT}） · 组合练习 3 次可确认`);
+        }
       }
       if (!takers.length) {
         lines.push('<span class="warn">本组学生都在病假/请假中，这周无法上习题课</span>');
@@ -1346,26 +1373,29 @@
         lines.push(`压力：每人 <b>+${Math.max(1, mode.stress - 4)} ~ +${mode.stress + 4}</b>左右（勤奋越高涨得越少）`);
         if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
       } else {
-        if (modeId !== 'style') {
+        const gainProf = modeId !== 'style' || autoStyleMode;
+        const gainStyle = modeId !== 'single' || autoSingle;
+        if (gainProf) {
           const per = takers.map(s => mods.reduce((n, m) => {
-            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus());
+            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus());
             return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(profOf(s, m))));
           }, 0));
-          lines.push(`预计模块熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${mods.map(m => esc(m)).join('、')}${mods.length > 1 ? '，三科合计' : ''}；接近 100 时收益变小）`);
+          lines.push(`预计模块熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${mods.map(m => esc(m)).join('、')}${mods.length > 1 ? '，合计' : ''}；接近 100 时收益变小）`);
         }
-        const xpMods = modeId === 'style' ? MODULES : mods;
-        const xpShare = modeId === 'style' ? 0.25 : 1 / Math.max(1, xpMods.length);
+        const xpMods = (modeId === 'style' && !autoStyleMode) ? MODULES : mods;
+        const xpShare = (modeId === 'style' && !autoStyleMode) ? 0.25 : 1 / Math.max(1, xpMods.length);
         const perXp = takers.map(s => xpMods.reduce((n, m) => {
-          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * mode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
+          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
           return n + Math.max(1, Math.round(base));
         }, 0));
         lines.push(`预计知识：每人 <b>+${Math.min(...perXp)} ~ +${Math.max(...perXp)}</b> XP（按模块等级与模式效率）`);
-        if (modeId !== 'single') {
-          const styleTier = s => modeId === 'style'
-            ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)
+        if (gainStyle) {
+          const styleTier = s => (autoSingle || autoStyleMode) ? tierIndex(s.xp[pairMod] || 0)
+            : modeId === 'style' ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)
+            : modeId === 'mixed' ? Math.round(mods.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / mods.length)
             : tierIndex(s.xp[mod] || 0);
           const per = takers.map(s => sts.reduce((n, id) => {
-            const base = BASE_STYLE_GAIN[styleTier(s)] * mode.eff * (modeId === 'combo' ? aff : 1) * (1 + bankBonus());
+            const base = BASE_STYLE_GAIN[styleTier(s)] * gainMode.eff * (gainMode.affinity ? aff : 1) * (1 + bankBonus());
             return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(styleProfOf(s, id))));
           }, 0));
           lines.push(`预计风格熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${sts.map(id => esc(styleShortOf(id))).join('、')}${sts.length > 1 ? '，两种风格合计' : ''}）`);
@@ -1439,15 +1469,27 @@
     return `
       ${modeId === 'single' ? `
       <div class="field">
-        <div class="field-label"><span>风格</span><span>单科练习只练模块熟练，不需要选择风格</span></div>
+        <div class="field-label"><span>风格</span><span>${uiState.drillSingleAuto ? '自动轮换 5 种风格：每次练一个组合，双涨模块/风格熟练' : '只练模块熟练；想同时练风格可开自动遍历'}</span></div>
+        <div class="picks drill-picks">
+          <button class="pick" type="button" data-drill-single-auto="1" aria-pressed="${uiState.drillSingleAuto}">自动遍历风格</button>
+          <button class="pick" type="button" data-drill-single-auto="0" aria-pressed="${!uiState.drillSingleAuto}">只练模块</button>
+        </div>
       </div>` : modeId === 'mixed' ? `
       <div class="field">
         <div class="field-label"><span>覆盖范围</span><span>综合卷随机覆盖 2~4 科 + 2~3 种风格（结算时抽定，不需要选择模块/风格）</span></div>
       </div>` : `
+      ${modeId === 'style' ? `
+      <div class="field">
+        <div class="field-label"><span>模块</span><span>${uiState.drillStyleAutoModule ? '自动轮换 5 个模块：每次练一个组合，双涨模块/风格熟练' : '只练风格熟练；想同时练模块可开自动遍历'}</span></div>
+        <div class="picks drill-picks">
+          <button class="pick" type="button" data-drill-auto-module="1" aria-pressed="${uiState.drillStyleAutoModule}">自动遍历模块</button>
+          <button class="pick" type="button" data-drill-auto-module="0" aria-pressed="${!uiState.drillStyleAutoModule}">只练风格</button>
+        </div>
+      </div>` : ''}
       <div class="field">
         <div class="field-label"><span>风格</span><span>已解锁 ${styles.length} / ${STYLE_DEFS.length} · 风格熟练越高，对应风格题目得分越高</span></div>
         <div class="picks drill-picks">
-          ${modeId === 'combo' ? `<button class="pick" type="button" data-drillstyle="auto" aria-pressed="${uiState.drillStyle === 'auto'}" title="按当前模块自动选择亲和最高的已解锁风格">自动</button>` : ''}
+          ${modeId === 'combo' ? `<button class="pick" type="button" data-drillstyle="auto" aria-pressed="${uiState.drillStyle === 'auto'}" title="已知亲和里选最优；没有已知时按练习次数最少轮换，自然发现">自动（已知最优/轮流发现）</button>` : ''}
           ${styles.length
             ? styles.map(st => `<button class="pick" type="button" data-drillstyle="${st.id}" aria-pressed="${uiState.drillStyle !== 'auto' && curStyle === st.id}" title="${esc(styleTip(st))}">${esc(st.short)}</button>`).join('')
             : '<span class="warn">没有已解锁风格</span>'}
@@ -1500,12 +1542,13 @@
       const mode = DRILL_MODES[modeId];
       const st = (STYLE_DEFS || []).find(x => x.id === slot.style);
       const mod = slot.mod || MODULES[0];
-      if (modeId === 'single') return `${mode.name} · ${mod}`;
+      if (modeId === 'single') return slot.style === 'auto' ? `单科自动遍历 · ${mod}（轮换风格）` : `${mode.name} · ${mod}`;
       if (modeId === 'mixed') return `${mode.name} · 随机 2~4 科`;
-      if (modeId === 'style') return `${mode.name} · ${st ? st.name : '风格'}`;
+      if (modeId === 'style') return slot.mod === 'auto' ? `单风格自动遍历 · ${st ? st.name : '风格'}（轮换模块）` : `${mode.name} · ${st ? st.name : '风格'}`;
       if (slot.style === 'auto' || !st) {
-        const best = (unlockedStyles() || []).slice().sort((a, b) => affinityOf(b.id, mod) - affinityOf(a.id, mod))[0];
-        return `${mode.name} · ${mod} × 自动${best ? '（' + best.short + '）' : ''}`;
+        const auto = bestDrillStyle(mod);
+        const info = affinityInfo(auto, mod);
+        return `${mode.name} · ${mod} × 自动（${info.known ? '已确认' : '轮流发现'}）`;
       }
       return `${mode.name} · ${mod} × ${st.name}`;
     }
@@ -1544,6 +1587,7 @@
       slot.mode = (prev && DRILL_MODES[prev.mode]) ? prev.mode : 'combo';
       const styles = unlockedStyles().map(x => x.id);
       slot.style = (prev && (prev.style === 'auto' || styles.includes(prev.style))) ? prev.style : 'auto';
+      if (slot.mode === 'style') slot.mod = (prev && prev.mod === 'auto') ? 'auto' : 'auto';
     }
     if (act === 'moduleExam' || act === 'fullExam') {
       slot.diff = (prev && DIFFS[prev.diff]) ? prev.diff : 'prelim';
@@ -1669,6 +1713,14 @@
         if (drillMode !== 'style' && drillMode !== 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
           `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
         if (drillMode === 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">覆盖范围</span><span class="schedule-hintbad">随机 2~4 科 + 2~3 种风格（结算时抽定，不需要选择）</span></div>`;
+        if (drillMode === 'single') extra += `<div class="schedule-field"><span class="schedule-field-label">风格</span><div class="picks">
+          <button class="pick" type="button" data-schedule-style="auto" data-schedule-slot="${i}" aria-pressed="${slot.style === 'auto'}">自动遍历 5 种风格</button>
+          <button class="pick" type="button" data-schedule-style="manual" data-schedule-slot="${i}" aria-pressed="${slot.style !== 'auto'}">只练模块</button>
+        </div></div>`;
+        if (drillMode === 'style') extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">
+          <button class="pick" type="button" data-schedule-mod="auto" data-schedule-slot="${i}" aria-pressed="${slot.mod === 'auto'}">自动遍历 5 个模块</button>
+          <button class="pick" type="button" data-schedule-mod="manual" data-schedule-slot="${i}" aria-pressed="${slot.mod !== 'auto'}">只练风格</button>
+        </div></div>`;
         if (drillMode !== 'single' && drillMode !== 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">风格</span><div class="picks">${styles.length
           ? (drillMode === 'combo' ? `<button class="pick" type="button" data-schedule-style="auto" data-schedule-slot="${i}" aria-pressed="${slot.style === 'auto'}" title="按模块自动选亲和最高的已解锁风格">自动</button>` : '') + styles.map(st => `<button class="pick" type="button" data-schedule-style="${st.id}" data-schedule-slot="${i}" aria-pressed="${slot.style === st.id}" title="${esc(st.name)}：对应风格题目得分最高 ±10%">${esc(st.short)}</button>`).join('')
           : '<span class="warn">没有已解锁风格</span>'}</div></div>`;
@@ -2782,7 +2834,7 @@
     if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
       : null;
 
     if (el) {
@@ -2994,7 +3046,10 @@
       if (el.dataset.scheduleMod) {
         const i = Number(el.dataset.scheduleSlot);
         const draft = scheduleDraftOf();
-        if (draft[i]) draft[i] = Object.assign({}, draft[i], { mod: el.dataset.scheduleMod });
+        if (draft[i]) {
+          if (el.dataset.scheduleMod === 'manual') { const n = Object.assign({}, draft[i]); delete n.mod; draft[i] = n; }
+          else draft[i] = Object.assign({}, draft[i], { mod: el.dataset.scheduleMod });
+        }
         render();
         return;
       }
@@ -3090,7 +3145,12 @@
         let execMod = uiState.mod;
         let opts;
         if (uiState.act === 'drill') {
-          opts = { mode: uiState.drillMode, style: uiState.drillStyle };
+          const dm = uiState.drillMode;
+          opts = dm === 'single'
+            ? { mode: 'single', style: uiState.drillSingleAuto ? 'auto' : undefined }
+            : dm === 'style'
+              ? { mode: 'style', style: uiState.drillStyle, autoModule: !!uiState.drillStyleAutoModule }
+              : { mode: dm, style: uiState.drillStyle };
         } else if (uiState.act === 'camp') {
           const campKind = campTypeNow();
           opts = { campType: campKind, style: campStyleNow() };

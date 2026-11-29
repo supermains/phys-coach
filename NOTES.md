@@ -15,7 +15,7 @@
 | `js/help.js` | 140 | 帮助页章节数据 |
 | `js/art.js` | 27 | 里程碑插画数据 |
 | `js/main.js` | 89 | 启动 + `PhysCoach` 调试接口 |
-| `tests/` | — | 57 个 Node 测试 + 5 个浏览器测试（`run-all.mjs` 负责调度；`browser/shot.mjs` 是截图工具，不算测试） |
+| `tests/` | — | 58 个 Node 测试 + 5 个浏览器测试（`run-all.mjs` 负责调度；`browser/shot.mjs` 是截图工具，不算测试） |
 | `assets/fonts/` | — | 像素字体子集与兜底字体（OFL，见该目录 README） |
 | `backup/` | — | 拆分过程的历史快照：step0 起始快照 + step1 / step2 / step3-css / step4 / step5 / step6-before-national-source / step7-before-doc-sync / step8-before-modularize / step9-before-8bit（共 10 个 step 快照） |
 
@@ -89,7 +89,7 @@ node tests/browser/run-all.mjs        # 一次跑 exam / stress / camp / all-mod
 |---|---|---|---|---|---|
 | 复习（自习） | 1 | 0 | 全队 | 每人 **9/15/22/30/39**（D→S），全模块 ×0.25；另 +1 熟练/科、记练习防遗忘 | +9 |
 | 知识课（上课） | 1 | 0 | 全队 | 每人 **48 ×（1/0.95/0.88/0.80/0.72）**，等级越高越低；只涨知识、不练熟练 | +16 |
-| 习题课 | 1 | 0 | 全队 | 4 模式：组合（双修、乘亲和、效率 0.8、可自动选风格）/单科 0.8/单风格 0.8/综合卷 0.35；**附带少量知识 XP**（D~S 约 5/8/11/15/19 × 模式效率，单风格按五科各 25% 分摊）；组合练习是唯一稳定测亲和的途径 | +14/+12/+12/+10 |
+| 习题课 | 1 | 0 | 全队 | 4 模式：组合（双修、乘亲和、效率 0.8、可自动选已知最优/轮流发现）/单科 0.8/单风格 0.8/综合卷 0.35；**附带少量知识 XP**（D~S 约 5/8/11/15/19 × 模式效率，单风格按五科各 25% 分摊）；组合练习是唯一稳定测亲和的途径 | +14/+12/+12/+10 |
 | 模块/综合考试 | 2 | ¥100~230/次（同档连考涨价） | 全队 | 按成绩涨知识 XP；每道题按模块给模块熟练、按风格给风格熟练；压力随得分变化 | +14~22 |
 | 实验课（v8） | 1 | 0 | 全队 | 第 1 次改革预告后 + 实验室 Lv≥1；涨实验操作知识/熟练，上限受实验室等级限制 | +14 |
 | 外出培训 | 2 | **¥220/人**（按人数收；需先解锁外培资质） | 全队 | **74/90/107/121/132** × 难度匹配系数，全模块每科 ×0.2 | +40 |
@@ -454,6 +454,8 @@ node tests/browser/run-all.mjs        # 一次跑 exam / stress / camp / all-mod
 
 ## 12. 分组、课表与助理教练
 
+- **亲和发现（v8.2）**：组合练习同一「风格×模块」练满 3 次才确认精确亲和（0 次未知 / 1~2 次初步印象）；已确认组合在卷面题出现时全队 +1.5% 得分率；练习次数存 `state.affinityPractice`。
+- **单科/单风格自动遍历（v8.2）**：单科自动=固定模块轮换 5 风格；单风格自动=固定风格轮换 5 模块；按组合方式双涨模块/风格，自动完成亲和发现，课表可设置。
 - **习题课自动风格（v8.2）**：组合练习可选「自动」，按当前模块自动选亲和最高的已解锁风格；组合模式基础效率调到 0.80，让低亲和组合不再无脑优于单科、高亲和组合值得用。
 - **组级课表（v8）**：每个组一张课表（槽位数 = 该组体力 3/4/5），槽位可选 知识课/复习/习题课/体育/散步/聚餐/外培/实验课/模块考试/综合考试；考试槽占 2 体力并按槽位难度扣考试费。
 - **自动推进（v8）**：`PhysCoach.advanceToNextStop(n)` / 顶栏按钮「推进到下一节点」；遇到事件、招生季、比赛/课内考试结束、学生压力 ≥85、退役判定、或每 4 周复盘时暂停。
@@ -484,9 +486,9 @@ node tests/browser/run-all.mjs        # 一次跑 exam / stress / camp / all-mod
 
 ## 15. 测试
 
-Node（57 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
+Node（58 个测试文件，`tests/run-all.mjs` 依次执行，失败自动重试一次）：
 
-`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`（教练招募/培训/解雇与按组加成）、`21-markup`（渲染标记完整）、`22-grade`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）、`43-help`（帮助 / 5 步教程 / 目录 / 关闭重开）、`44-coach`（主教练经验/技能/重置）、`45-events`（学生事件 / 选项代价 / 技能门槛）、`46-art`（里程碑插画 / 队列 / 去重 / 无姓名）、`47-school-class`（竞赛班建制 / 一次性升级 / 三处倍率）、`48-history`（年度快照 / 校史馆 / 趋势图）、`49-high3`（课内准备度 / 高三冲刺 / 大学档位 / top2 奖励）、`50-alumni`（校友统计 / 筛选 / 名单）、`51-bond`（谈心 / 事件关系 / 课内辅导 / 毕业捐赠）、`52-eval`（教育局评估 / 信任 / 评级门槛 / 结局）、`53-achievements`（解锁 / 去重 / 跨存档 / 成就点）、`54-ui-state`（UI 状态不入档 / 重置 / 旧档迁移）、`55-route`（学生路线 / 阳奉阴违 / 窗口 / 批量）、`56-flavor`（路线提醒时机 / 日志趣味事件）、`57-v8-training`（双指数 / 风格 / 亲和 / 习题课 4 模式 / 记忆 / 地板 / 迁移）、`58-timetable`（课表 / 自动推进 / 注意力 / 同课表 debuff）、`59-reform-experiment`（考纲改革 / 训练门槛 / 外培 4 类 / 实验室 / 实验操作）、`60-clock`（自动时钟 / 暂停策略 / 存档 v9 / 旧档迁移）、`61-reload-schedule`（刷新读档保留课表 / 存有习题课的课表不丢档）。
+`01-exam-curve`（自习/难度/倒U/压力/模拟考节奏）、`02-camp-and-heat`（上课衰减/外培难度/全模块/价格冷却/低分更亏）、`03-all-module`、`04-price-curves`、`05-preview-scan`（7 活动 × 3 考试难度 × 5 外培难度 × 2 模块范围，预览无 NaN）、`06-state-leak`、`07-efficiency-table`、`08-heat-table`、`09-groups`、`10-move-lock`、`11-traits`、`12-talents`、`13-names`、`14-sport`、`15-ceiling`、`16-curve`、`17-contest`、`18-retire`、`20-facility`（教练招募/培训/解雇与按组加成）、`21-markup`（渲染标记完整）、`22-grade`、`24-recruit`、`25-expel`（劝退）、`26-capacity`（分组容量）、`27-reputation`（关系点）、`28-fame`（名声）、`29-exchange`（折算）、`30-methodology`（方法论）、`31-archive`（历年成绩）、`32-preset`（安排方案）、`34-academic`（课内考试）、`35-national-source`（全国生源价目）、`36-scout-unlimited`（档位不设上限）、`37-contest-spread`（赛场 sd 标定与切线护栏）、`38-subsidy`（新校生均补贴）、`39-elite-train`（尖子组体力 / 重点培养）、`40-shortfall`（经费不足提示）、`41-contractor`（竞赛机构 / 外培解锁 / 赠教练 / 宽限）、`43-help`（帮助 / 5 步教程 / 目录 / 关闭重开）、`44-coach`（主教练经验/技能/重置）、`45-events`（学生事件 / 选项代价 / 技能门槛）、`46-art`（里程碑插画 / 队列 / 去重 / 无姓名）、`47-school-class`（竞赛班建制 / 一次性升级 / 三处倍率）、`48-history`（年度快照 / 校史馆 / 趋势图）、`49-high3`（课内准备度 / 高三冲刺 / 大学档位 / top2 奖励）、`50-alumni`（校友统计 / 筛选 / 名单）、`51-bond`（谈心 / 事件关系 / 课内辅导 / 毕业捐赠）、`52-eval`（教育局评估 / 信任 / 评级门槛 / 结局）、`53-achievements`（解锁 / 去重 / 跨存档 / 成就点）、`54-ui-state`（UI 状态不入档 / 重置 / 旧档迁移）、`55-route`（学生路线 / 阳奉阴违 / 窗口 / 批量）、`56-flavor`（路线提醒时机 / 日志趣味事件）、`57-v8-training`（双指数 / 风格 / 亲和 / 习题课 4 模式 / 记忆 / 地板 / 迁移）、`58-timetable`（课表 / 自动推进 / 注意力 / 同课表 debuff）、`59-reform-experiment`（考纲改革 / 训练门槛 / 外培 4 类 / 实验室 / 实验操作）、`60-clock`（自动时钟 / 暂停策略 / 存档 v9 / 旧档迁移）、`61-reload-schedule`（刷新读档保留课表 / 存有习题课的课表不丢档）、`62-affinity`（亲和发现 3 次 / 单科与单风格自动遍历 / 已确认组合考试加成）。
 
 浏览器（5 个，需 Edge CDP 9333）：`exam` / `stress` / `camp` / `all-module` / `groups-lock`；一次跑全部用 `node tests/browser/run-all.mjs`（`browser/shot.mjs` 是截图工具，不是测试）。
 
