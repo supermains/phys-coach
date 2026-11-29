@@ -164,6 +164,7 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   check(/data-drillstyle=/.test(style), '单风格练习缺少风格选择');
   const combo = htmlFor('combo');
   check(/data-mod="/.test(combo) && /data-drillstyle=/.test(combo), '组合练习缺少模块或风格选择');
+  check(/data-drillstyle="auto"/.test(combo), '组合练习缺少自动风格选项');
   const mixed = htmlFor('mixed');
   check(!/data-mod="/.test(mixed) && !/data-drillstyle=/.test(mixed), '综合卷仍显示模块/风格选择');
   check(/随机覆盖 2~4 科/.test(mixed), '综合卷没有说明随机覆盖范围');

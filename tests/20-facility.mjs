@@ -111,7 +111,7 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
       G.reset({ neutral: true });
       const st = G.getState();
       st.facilities.bank = lvl;
-      st.students.forEach(s => { s.stress = 0; s.xp = Object.fromEntries(MODS.map(m => [m, 0])); s.talents = []; s.prof['力学'] = 0; s.styleProf.sym = 0; });
+      st.students.forEach(s => { s.stress = 0; s.xp = Object.fromEntries(MODS.map(m => [m, 1200])); s.talents = []; s.prof['力学'] = 0; s.styleProf.sym = 0; });
       G.act('drill', '力学', 's1', { mode: 'combo', style: 'sym' });
       const stu = G.getState().students[0];
       prof.push(stu.prof['力学']);

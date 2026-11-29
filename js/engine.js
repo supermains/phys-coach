@@ -567,6 +567,17 @@
     return contentGateOk(gen);
   }
   function styleGainMul(id) { return contentGainMul(styleGen(id)); }
+  /** 组合练习「自动选风格」：在当前已解锁风格里选与模块亲和最高的一个 */
+  function bestDrillStyle(mod) {
+    const list = unlockedStyles();
+    if (!list.length) return 'est';
+    let best = list[0].id, bestAff = -Infinity;
+    list.forEach(st => {
+      const aff = affinityOf(st.id, mod);
+      if (aff > bestAff + 1e-9) { bestAff = aff; best = st.id; }
+    });
+    return best;
+  }
   function moduleGainMul(id) { return contentGainMul(moduleGen(id)); }
   function unlockedStyles() { return STYLE_DEFS.filter(x => styleTrainable(x.id)); }
   function examStyles() { const gen = reformInfo().gen; return STYLE_DEFS.filter(x => (x.gen || 1) <= gen); }
@@ -1426,7 +1437,7 @@
       historyOpen: false, historyYear: null, alumniOpen: false, alumniFilter: 'all', achOpen: false,
       archiveOpen: false, archiveSid: null, contestOpen: false, contestView: null,
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
-      drillMode: 'combo', drillStyle: 'est', campType: 'module', campStyle: 'est',
+      drillMode: 'combo', drillStyle: 'auto', campType: 'module', campStyle: 'est',
       scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false,
       recruitSel: {}, helpSearch: '', lastReportSeason: null
     };
@@ -1441,7 +1452,7 @@
     if (!DIFFS[u.diff]) u.diff = 'prelim';
     if (!TIERS.includes(u.campDiff)) u.campDiff = 'C';
     if (!DRILL_MODES[u.drillMode]) u.drillMode = 'combo';
-    if (!STYLE_DEFS.some(x => x.id === u.drillStyle)) u.drillStyle = 'est';
+    if (u.drillStyle !== 'auto' && !STYLE_DEFS.some(x => x.id === u.drillStyle)) u.drillStyle = 'auto';
     if (!CAMP_TYPES[u.campType]) u.campType = 'module';
     if (!STYLE_DEFS.some(x => x.id === u.campStyle)) u.campStyle = 'est';
     if (typeof u.scheduleOpen !== 'boolean') u.scheduleOpen = false;
@@ -2547,7 +2558,9 @@
       const modeId = (opts && opts.mode) || 'combo';
       const mode = DRILL_MODES[modeId] || DRILL_MODES.combo;
       const styles = unlockedStyles();
-      const styleId = (opts && opts.style && styles.some(x => x.id === opts.style)) ? opts.style : styles[0].id;
+      const wantStyle = opts && opts.style;
+      const styleId = wantStyle === 'auto' ? bestDrillStyle(mod)
+        : (wantStyle && styles.some(x => x.id === wantStyle) ? wantStyle : bestDrillStyle(mod));
       // 综合卷不指定模块/风格：结算时随机覆盖 2~4 科、2~3 个风格
       const mixedMods = modeId === 'mixed' ? shuffle(MODULES).slice(0, 2 + Math.floor(Math.random() * 3)) : null;
       const mixedStyles = modeId === 'mixed' ? shuffle(styles.map(x => x.id)).slice(0, 2 + Math.floor(Math.random() * 2)) : null;
@@ -3244,7 +3257,7 @@
       }
       if (raw.act === 'drill') {
         slot.mode = DRILL_MODES[raw.mode] ? raw.mode : 'combo';
-        slot.style = STYLE_DEFS.some(x => x.id === raw.style) ? raw.style : 'est';
+        slot.style = raw.style === 'auto' ? 'auto' : (STYLE_DEFS.some(x => x.id === raw.style) ? raw.style : 'auto');
       }
       if (raw.act === 'moduleExam' || raw.act === 'fullExam') {
         slot.diff = DIFFS[raw.diff] ? raw.diff : 'prelim';
@@ -4376,7 +4389,7 @@
     scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
-    labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
+    labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,

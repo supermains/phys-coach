@@ -169,6 +169,20 @@ const st = () => G.getState();
   check(again.ok === false, '体力用完后还能再次执行安排');
 }
 
+/* 11.5 课表组合练习「自动风格」）
+{
+  reset();
+  st().groups[0].schedule = [
+    { act: 'drill', mod: '力学', mode: 'combo', style: 'auto' },
+    { act: 'sport' },
+    { act: 'sport' }
+  ];
+  const r = API.runGroupSchedule('g1');
+  check(r.ok && r.executed > 0, '自动风格课表执行失败：' + JSON.stringify(r));
+  const s0 = st().students[0];
+  check(s0.styleProf.est > 0, '课表自动风格没有练到最高亲和风格');
+}
+
 /* 12. 课表考试槽位：消耗体力/经费、按槽位难度执行、不推进周 */
 {
   reset();

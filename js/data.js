@@ -632,7 +632,7 @@ const PROF_INIT_PER_TIER = 5;
 
 // 习题课 4 模式（效率系数）
 const DRILL_MODES = {
-  combo:  { name: '组合练习', eff: 1.0,  stress: 14, affinity: true },
+  combo:  { name: '组合练习', eff: 0.8,  stress: 14, affinity: true },
   single: { name: '单科练习', eff: 0.8,  stress: 12, affinity: false },
   style:  { name: '单风格练习', eff: 0.8, stress: 12, affinity: false },
   mixed:  { name: '综合卷',   eff: 0.35, stress: 10, affinity: false }

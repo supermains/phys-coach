@@ -117,6 +117,24 @@ const rate = (s, tier = 'B', style = 'sym') => API.questionRate(s, { module: '�
   check(stylesGained >= 2, `综合卷只练了 ${stylesGained} 种风格`);
 }
 
+/* 4.3 组合练习「自动风格」：按模块自动选亲和最高的已解锁风格 */
+{
+  const st = reset();
+  st.students.forEach(s => {
+    s.xp = Object.fromEntries(MODS.map(m => [m, 600]));
+    s.prof = Object.fromEntries(MODS.map(m => [m, 0]));
+    s.styleProf = Object.fromEntries(STYLES.map(x => [x.id, 0]));
+    s.stress = 0;
+  });
+  st.ui.drillMode = 'combo';
+  st.ui.drillStyle = 'auto';
+  check(API.bestDrillStyle('力学') === 'est', '自动风格没有选亲和最高的估算量纲型：' + API.bestDrillStyle('力学'));
+  G.act('drill', '力学', 's1', { mode: 'combo', style: 'auto' });
+  const after = G.getState().students[0];
+  check(after.styleProf.est > 0, '自动组合练习没有练到估算量纲型');
+  check(STYLES.filter(x => x.id !== 'est').every(x => after.styleProf[x.id] === 0), '自动组合练习错误地练了其他风格');
+}
+
 /* 4.4 复习（原自习）也涨熟练：+1/科 + 防遗忘 */
 {
   const st = reset();

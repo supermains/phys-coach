@@ -56,7 +56,11 @@
   /** 习题课实际生效的风格：旧档/未解锁时回退到第一个已解锁风格（与引擎一致） */
   function drillStyleId() {
     const list = unlockedStyles();
-    return list.some(x => x.id === uiState.drillStyle) ? uiState.drillStyle : (list[0] ? list[0].id : 'est');
+    if (uiState.drillStyle !== 'auto' && list.some(x => x.id === uiState.drillStyle)) return uiState.drillStyle;
+    // 自动：与引擎一致，选当前模块亲和最高的已解锁风格
+    let best = list[0] ? list[0].id : 'est', bestAff = -Infinity;
+    list.forEach(st => { const a = affinityOf(st.id, uiState.mod); if (a > bestAff) { bestAff = a; best = st.id; } });
+    return best;
   }
   /** 单题标签：模块 · 风格（有则显示，实验题写「无风格」） · 难度 + 得分；答题卡/赛事卡共用 */
   function qChipHtml(q, styleId) {
@@ -1325,7 +1329,7 @@
       const aff = mode.affinity ? affinityOf(styleId, mod) : 1;
       const mods = modeId === 'mixed' ? MODULES : [mod];
       const sts = modeId === 'mixed' ? styles.map(x => x.id) : [styleId];
-      const scope = modeId === 'style' ? `${esc(styleDef.name)}` : (modeId === 'mixed' ? '随机 2~4 科 × 2~3 种风格（结算时抽定）' : `${esc(mod)}${modeId === 'combo' ? ` × ${esc(styleDef.name)}` : ''}`);
+      const scope = modeId === 'style' ? `${esc(styleDef.name)}` : (modeId === 'mixed' ? '随机 2~4 科 × 2~3 种风格（结算时抽定）' : `${esc(mod)}${modeId === 'combo' ? ` × ${esc(styleDef.name)}${uiState.drillStyle === 'auto' ? '（自动）' : ''}` : ''}`);
       lines.push(`目标：<b>全体 ${takers.length} 人</b> · <b>${esc(mode.name)}</b> · ${scope}`);
       if (mode.affinity) {
         const cls = aff >= 1.1 ? 'up' : (aff <= 0.9 ? 'down' : '');
@@ -1443,8 +1447,9 @@
       <div class="field">
         <div class="field-label"><span>风格</span><span>已解锁 ${styles.length} / ${STYLE_DEFS.length} · 风格熟练越高，对应风格题目得分越高</span></div>
         <div class="picks drill-picks">
+          ${modeId === 'combo' ? `<button class="pick" type="button" data-drillstyle="auto" aria-pressed="${uiState.drillStyle === 'auto'}" title="按当前模块自动选择亲和最高的已解锁风格">自动</button>` : ''}
           ${styles.length
-            ? styles.map(st => `<button class="pick" type="button" data-drillstyle="${st.id}" aria-pressed="${curStyle === st.id}" title="${esc(styleTip(st))}">${esc(st.short)}</button>`).join('')
+            ? styles.map(st => `<button class="pick" type="button" data-drillstyle="${st.id}" aria-pressed="${uiState.drillStyle !== 'auto' && curStyle === st.id}" title="${esc(styleTip(st))}">${esc(st.short)}</button>`).join('')
             : '<span class="warn">没有已解锁风格</span>'}
         </div>
       </div>`}`;
@@ -1498,7 +1503,11 @@
       if (modeId === 'single') return `${mode.name} · ${mod}`;
       if (modeId === 'mixed') return `${mode.name} · 随机 2~4 科`;
       if (modeId === 'style') return `${mode.name} · ${st ? st.name : '风格'}`;
-      return `${mode.name} · ${mod}${st ? ' × ' + st.name : ''}`;
+      if (slot.style === 'auto' || !st) {
+        const best = (unlockedStyles() || []).slice().sort((a, b) => affinityOf(b.id, mod) - affinityOf(a.id, mod))[0];
+        return `${mode.name} · ${mod} × 自动${best ? '（' + best.short + '）' : ''}`;
+      }
+      return `${mode.name} · ${mod} × ${st.name}`;
     }
     if (slot.act === 'class' || slot.act === 'self') return slot.mod || MODULES[0];
     if (slot.act === 'camp') return `${slot.mod || MODULES[0]} · 按人数收费`;
@@ -1534,7 +1543,7 @@
     if (act === 'drill') {
       slot.mode = (prev && DRILL_MODES[prev.mode]) ? prev.mode : 'combo';
       const styles = unlockedStyles().map(x => x.id);
-      slot.style = (prev && styles.includes(prev.style)) ? prev.style : (styles[0] || 'est');
+      slot.style = (prev && (prev.style === 'auto' || styles.includes(prev.style))) ? prev.style : 'auto';
     }
     if (act === 'moduleExam' || act === 'fullExam') {
       slot.diff = (prev && DIFFS[prev.diff]) ? prev.diff : 'prelim';
@@ -1661,7 +1670,7 @@
           `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
         if (drillMode === 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">覆盖范围</span><span class="schedule-hintbad">随机 2~4 科 + 2~3 种风格（结算时抽定，不需要选择）</span></div>`;
         if (drillMode !== 'single' && drillMode !== 'mixed') extra += `<div class="schedule-field"><span class="schedule-field-label">风格</span><div class="picks">${styles.length
-          ? styles.map(st => `<button class="pick" type="button" data-schedule-style="${st.id}" data-schedule-slot="${i}" aria-pressed="${slot.style === st.id}" title="${esc(st.name)}：对应风格题目得分最高 ±10%">${esc(st.short)}</button>`).join('')
+          ? (drillMode === 'combo' ? `<button class="pick" type="button" data-schedule-style="auto" data-schedule-slot="${i}" aria-pressed="${slot.style === 'auto'}" title="按模块自动选亲和最高的已解锁风格">自动</button>` : '') + styles.map(st => `<button class="pick" type="button" data-schedule-style="${st.id}" data-schedule-slot="${i}" aria-pressed="${slot.style === st.id}" title="${esc(st.name)}：对应风格题目得分最高 ±10%">${esc(st.short)}</button>`).join('')
           : '<span class="warn">没有已解锁风格</span>'}</div></div>`;
       }
       if (act === 'experiment') {
