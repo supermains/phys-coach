@@ -18,6 +18,12 @@ const SAVE_KEY = 'phys-coach-sim-v1';
 const SAVE_BAK_KEY = 'phys-coach-sim-v1.bak';   // 上一份可用存档，主档损坏时回退
 const SAVE_VERSION = 9;   // v9：时间自动推进（clock）
 
+// 五科固定色：贯穿名单/课表/图表，用颜色代替文字
+const MOD_COLORS = {
+  力学: '#c0392b', 电磁学: '#2f6fed', 热学: '#d97706', 光学: '#b58900', 近代物理: '#7c4dff',
+  理论力学: '#0f9d76', 统计力学: '#0e7490', 电动力学: '#b91c1c', 量子力学: '#6d28d9'
+};
+
 const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];
 const TIERS = ['D', 'C', 'B', 'A', 'S'];
 const TIER_XP = [0, 240, 600, 1200, 2000];
@@ -468,6 +474,14 @@ const MOCK_BONUS = 100;      // 达标奖励
 
 const MOCK_BONUS_EXCELLENT = 250;  // 优秀奖励
 
+// 全省模拟考排名：把本年级平均分放进 N 所虚拟学校的正态分布里取名次
+// mu 按卷面难度给（卷子越难，全省平均越低），sigma 是校际差距
+const MOCK_RANK = {
+  students: 3000,              // 全省参赛人数（个体名次的分母）
+  sigma: 45,                   // 个人成绩的省际离散度（比学校均值分散得多）
+  mu: { prelim: 165, semi: 150, final: 135 }   // 卷子越难，全省个人均分越低
+};
+
 const TIER_MEAN = { D: 0.32, C: 0.49, B: 0.64, A: 0.76, S: 0.90 };
 
 const TIER_NOISE = 0.10;   // 单题波动（原 ±18%，现 ±10%）
@@ -493,6 +507,23 @@ const GIVEN = [
   '秋月','冬梅','夏雨','立新','卫东','向阳','建军','建平','文军','文静','海涛','海峰','俊峰','俊豪','家豪','家俊',
   '子健','天佑','天磊','明辉','明亮','晓峰','晓东','晓丽','晓红','晓静','小燕','小敏','小刚','小丽','小军','小华'
 ];
+
+// 季度邀请赛：8 月金牌联盟 / 1 月启慧 / 4 月泛珠。
+// 消耗「本周全部体力」，不产生省一/省队资格；名次给钱/名声/关系点，并小幅影响退役倾向。
+// money/rep/fame 三档 = [前列(省前 10%), 中段(前 25%), 参与]
+const INVITATIONS = [
+  { id: 'gold',   month: 8, name: '金牌联盟模拟赛', diff: 'final', gate: 'shot',
+    money: [2000, 1200, 400], rep: [10, 6, 2], fame: [6, 3, 1], prof: 6, retireDown: 0.06, retireUp: 0.03 },
+  { id: 'qihui',  month: 1, name: '启慧邀请赛',     diff: 'final', gate: null,
+    money: [1600, 900, 300],  rep: [9, 5, 2],  fame: [5, 3, 1], prof: 6, retireDown: 0.06, retireUp: 0.03 },
+  { id: 'panzhu', month: 4, name: '泛珠物理联赛',   diff: 'semi',  gate: null,
+    money: [1200, 700, 250],  rep: [7, 4, 1],  fame: [4, 2, 1], prof: 4, retireDown: 0.05, retireUp: 0.02 }
+];
+
+// 月度成长评审：按「本月全队等级提升总数」发关系点，替代原模拟考的关系点产出
+const REP_GROWTH = { perLevel: 4, cap: 8 };
+
+const RECRUIT_EXTRA = 4;   // 招生候选池 = 名额 + 4
 
 const MOCK_GRACE = 4;        // 入学前 4 个回合（7、8 月）不参加模拟考
 
@@ -634,6 +665,17 @@ const MODULE_WEIGHTS = {
 const AFFINITY_EXAM_MIN = 0.95;   // 复赛/决赛只出「亲和不会太低」的组合
 const AFFINITY_DISCOVER_COUNT = 3;    // 同一组合练满 3 次才彻底确认亲和
 const AFFINITY_EXAM_BONUS = 0.015;    // 已确认组合在考卷上出现时，全队每题得分率 +1.5%
+const EPIPHANY_BONUS = 0.05;          // 创意讨论成功后升级为「顿悟」：该组合 +5%
+
+// 创意讨论：知识课/外培后学生冒出想法，下周可花全组体力讨论，成败两分
+const IDEA = {
+  chance: 0.08, cooldownWeeks: 8, perYear: 3, ttlWeeks: 8,
+  base: 0.35, styleWeight: 0.30, tierWeight: 0.10, stressWeight: 0.20,
+  minChance: 0.15, maxChance: 0.85,
+  winProf: 6, winStyle: 8, winRep: 3,
+  loseProf: 3, loseKnowledgePct: 0.02, loseStress: 25, loseStressProposer: 5,
+  dupProf: 8, dupStyle: 10
+};
 const STYLE_SWING = 0.20;         // 考试风格乘区：±10%
 const STYLE_INIT = 35;            // 新生初始风格熟练
 
@@ -672,7 +714,30 @@ const BASE_STYLE_GAIN = [2, 3, 3, 4, 5];     // v8.1 下调：考试按题目风
 /* ============================== v8 切片 B：课表 / 自动推进 / 注意力 ============================== */
 
 // 教练注意力：调课消耗，每周自动恢复
-const ATTENTION = { cap: 10, start: 10, recoverPerWeek: 1, scheduleCost: 1 };
+const ATTENTION = { cap: 6, start: 6, recoverPerWeek: 1, scheduleCost: 1, coachCapBonus: 2 };
+
+// 隐藏属性侦察：上限 / 学习能力从「完全未知」逐步变成「已知范围」
+// 知识观测（测量层）：界面显示的是估计值，不是真实 XP
+const MEASURE = {
+  dailyGain: 0.10, examGain: 1.0, contestGain: 1.5,
+  capDaily: 1.9,
+  tiers: { rough: 0.8, approx: 2.0, exact: 4.0 },
+  decay: [[4, 1.0], [8, 0.6], [16, 0.3]],
+  approxBand: 0.15, exactBand: 0.03,
+  goodNews: 0.55, badNews: 0.15,
+  breakStreak: 3, breakStreakHardWorker: 4,
+  peakBand: 0.25, breakGap: 0.2, peakDecay: 0.02
+};
+
+const SCOUT = {
+  obsConfirm: 3,          // 达到确认所需观测
+  assessAttention: 3,     // 评估消耗注意力
+  assessMoney: 500,       // 评估花费
+  assessCooldown: 4,      // 每生冷却（周）
+  coachObsEvery: 3,       // 外校教练每 3 周 +1
+  timeObsEvery: 8,        // 时间每 8 周 +1
+  timeObsCap: 2           // 时间最多贡献 2 次
+};
 
 // 同课表疲劳：连续同一课表，学习收益递减并增加压力
 const STALE = { graceWeeks: 2, perWeek: 0.05, minMul: 0.75, stressPerWeek: 2 };

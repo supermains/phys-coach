@@ -45,12 +45,14 @@ const st = () => G.getState();
 /* 3. 注意力每周恢复、封顶 */
 {
   reset();
-  st().attention = 5;
+  const cap = st().attentionCap;
+  check(cap === 6, '注意力上限应为 6：' + cap);
+  st().attention = cap - 2;
   G.advance(); G.advance();
-  check(st().attention === 7, '注意力没有每周 +1：' + st().attention);
-  st().attention = st().attentionCap;
+  check(st().attention === cap, '注意力没有每周 +1 或提前封顶：' + st().attention);
+  st().attention = cap;
   G.advance();
-  check(st().attention === st().attentionCap, '注意力应封顶：' + st().attention);
+  check(st().attention === cap, '注意力应封顶：' + st().attention);
 }
 
 /* 4. 按课表自动执行：知识/习题/复习都生效；体力清空；周计划不污染 */

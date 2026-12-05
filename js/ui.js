@@ -16,6 +16,7 @@
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
+    invitationInfo, runInvitational, resolveIdea, assessStudent, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     groupSchedule, setGroupSchedule, staleMulOf, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
@@ -306,7 +307,119 @@
     render();
   }
 
+
+  /* ===== 全省名次（个体）：最强学生 + 走势 ===== */
+  function renderStanding() {
+    const st = state.standing;
+    if (!st) return '';
+    const hist = (Array.isArray(state.standingHistory) ? state.standingHistory : []).slice(-16);
+    const prev = hist.length >= 2 ? hist[hist.length - 2] : null;
+    const delta = prev && st.rank ? prev.rank - st.rank : null;
+    const deltaTxt = delta === null
+      ? '<span class="note">本周开始记录</span>'
+      : delta > 0 ? `<b class="up">↑${delta}</b>` : delta < 0 ? `<b class="down">↓${-delta}</b>` : '<span class="note">持平</span>';
+
+    if (!st.rank) {
+      return `<div class="card standing"><div class="standing-head"><span class="card-title">全省名次</span></div>
+        <div class="standing-main"><div class="standing-rank"><span>暂无在队学生</span></div></div></div>`;
+    }
+
+    let spark = '';
+    if (hist.length >= 2) {
+      const W = 168, H = 44, PAD = 3;
+      const maxRank = st.total || 3000;
+      const pts = hist.map((h, i) => {
+        const x = PAD + (W - PAD * 2) * (i / (hist.length - 1));
+        const y = PAD + (H - PAD * 2) * ((h.rank - 1) / (maxRank - 1));
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      const last = pts[pts.length - 1].split(',');
+      spark = `<svg class="standing-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points="${pts.join(' ')}" fill="none" stroke="${delta !== null && delta < 0 ? '#c0392b' : '#2f7a4f'}" stroke-width="2"/>
+        <circle cx="${last[0]}" cy="${last[1]}" r="2.4" fill="#2b2a27"/>
+      </svg>`;
+    }
+
+    const top = (st.top || []).slice(0, 3).map(t =>
+      `<span class="standing-top-item">${esc(t.name)} <b>第 ${t.rank}</b></span>`).join('');
+
+    return `<div class="card standing">
+      <div class="standing-head">
+        <span class="card-title">全省名次</span>
+        <span class="card-note">按个人成绩估算，每周更新</span>
+      </div>
+      <div class="standing-main">
+        <div class="standing-rank">
+          <b>${st.rank}</b><span> / ${st.total}</span>
+        </div>
+        <div class="standing-meta">
+          <div>最优：<b>${esc(st.name)}</b> · ${st.grade || ''} · 实力分 <b>${st.score}</b></div>
+          <div>较上周 ${deltaTxt}</div>
+        </div>
+        ${spark}
+      </div>
+      ${top ? `<div class="standing-tops">${top}</div>` : ''}
+    </div>`;
+  }
+
+
+  /* ===== 创意讨论（待处理） ===== */
+  function renderIdeaCard() {
+    const p = state.pendingIdea;
+    if (!p) return '';
+    const g = state.groups.find(x => x.id === p.group);
+    if (!g || g.id !== (currentGroup() || {}).id) return '';
+    const cap = groupStaminaMax(g);
+    const canRun = state.stamina >= cap;
+    const pct = Math.round(p.chance * 100);
+    const tone = pct >= 60 ? 'ok' : pct >= 40 ? 'mid' : 'bad';
+    return `<div class="card idea">
+      <div class="card-head">
+        <span class="card-title">创意讨论</span>
+        <span class="card-note">提出者 ${esc(p.name)} · 第 ${p.week} 周</span>
+      </div>
+      <div class="idea-body">
+        <div class="idea-title">「${esc(p.styleName)} × ${esc(p.module)}」</div>
+        <div class="idea-chance ${tone}">成功率 <b>${pct}%</b></div>
+        <div class="invite-row"><span>成功</span><b>顿悟：该组合考试 +5% · 熟练 +6 · 关系点 +3</b></div>
+        <div class="invite-row"><span>失败</span><b>熟练 −3 · 知识 −2% · 压力 +25</b></div>
+        <div class="invite-row"><span>消耗</span><b>本周全部体力（${cap} 点）</b></div>
+        <div class="idea-actions">
+          <button class="idea-btn primary" type="button" data-idea="accept" ${canRun ? '' : 'disabled'}>讨论 ▸</button>
+          <button class="idea-btn" type="button" data-idea="decline">放弃</button>
+        </div>
+        ${canRun ? '' : `<div class="invite-why">需要保留本周全部体力（${cap} 点）</div>`}
+      </div>
+    </div>`;
+  }
+
+  /* ===== 季度邀请赛 ===== */
+  function renderInviteCard() {
+    const info = invitationInfo();
+    if (!info) return '';
+    const inv = info.inv;
+    const gateTxt = inv.gate === 'shot' ? '有机会冲省队的学生（全省前 600）' : '全队可参加';
+    const tierTxt = `前列 ¥${inv.money[0]} / 中段 ¥${inv.money[1]} / 参与 ¥${inv.money[2]}`;
+    const why = info.done ? '本周已经参赛' : (!info.staminaOk ? `需要保留本周全部体力（${info.cap} 点）` : (!info.list.length ? '没有符合资格的学生' : ''));
+    return `<div class="card invite">
+      <div class="card-head">
+        <span class="card-title">${esc(inv.name)}</span>
+        <span class="card-note">${monthNumber(state.week)} 月 · ${DIFFS[inv.diff].name}难度</span>
+      </div>
+      <div class="invite-body">
+        <div class="invite-row"><span>资格</span><b>${gateTxt}</b></div>
+        <div class="invite-row"><span>符合条件</span><b>${info.list.length} 人</b></div>
+        <div class="invite-row"><span>消耗</span><b>本周全部体力（${info.cap} 点）</b></div>
+        <div class="invite-row"><span>奖金</span><b>${tierTxt}</b></div>
+        <div class="invite-row"><span>附带</span><b>关系点 + 名声 + 随机模块熟练 +${inv.prof}</b></div>
+        <button class="btn-primary invite-btn" type="button" data-invite="${inv.id}" ${info.canRun ? '' : 'disabled'}>参赛 ▸</button>
+        ${why ? `<div class="invite-why">${why}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
   function renderStats() {
+    const st = state.standing || null;
     const cap = groupStaminaMax();
     const pips = Array.from({ length: cap }, (_, i) =>
       `<span class="pip${i < state.stamina ? ' on' : ''}${i >= MAX_STAMINA ? ' elite' : ''}"></span>`
@@ -334,9 +447,9 @@
       </div>
       <div class="card stat">
         <div>
-          <div class="stat-label">团队总评</div>
-          <div class="stat-value tabnum">${totalPoints(state)} <span class="stat-unit">分</span></div>
-          <div class="stat-sub">${state.students.length} 人 · 名声 ${state.fame}（${fameTitle(state.fame).name}）</div>
+          <div class="stat-label">最强学生</div>
+          <div class="stat-value stat-name">${st && st.name ? esc(st.name) : '—'}</div>
+          <div class="stat-sub">${st && st.rank ? `全省第 ${st.rank} / ${st.total} · ${esc(st.grade || '')}` : '暂无在队学生'} · 名声 ${state.fame}（${fameTitle(state.fame).name}）</div>
         </div>
       </div>
       <div class="card stat">
@@ -366,19 +479,25 @@
     `;
   }
 
+  const MEASURE_LABEL = { none: '未测', rough: '粗估', approx: '大概（±15%）', exact: '精确' };
   function renderModCell(s, mod) {
-    const xp = clampXP(s.xp[mod]);
-    const ti = tierIndex(xp);
-    const pct = Math.round(tierProgress(xp) * 100);
-    const next = ti >= TIERS.length - 1 ? '已满级' : `距 ${TIERS[ti + 1]} 还差 ${TIER_XP[ti + 1] - xp} XP`;
+    const m = measureDisplay(s, mod);
+    const ti = m.tier === '?' ? -1 : TIERS.indexOf(m.tier);
+    const pct = Math.round((m.progress || 0) * 100);
     const prof = Math.round(profOf(s, mod));
     const count = (s.drillCount && s.drillCount[mod]) || 0;
     const memLv = memLevelOf(count);
+    const label = MEASURE_LABEL[m.state] || '未测';
+    const bar = (m.state === 'approx' || m.state === 'exact')
+      ? `<span class="bar"><i style="width:${pct}%;opacity:${m.state === 'approx' ? 0.5 : 1}"></i></span>`
+      : '<span class="bar bar-q"></span>';
+    const mc = modColorOf(mod);
+    const chip = m.tier === '?' ? '<span class="chip chip-q">?</span>' : `<span class="chip t-${ti}" style="color:${mc};border-color:${mc}">${m.tier}</span>`;
     return `
-      <div class="mod t-${ti}" title="${esc(mod)}：${xp} XP（${TIERS[ti]}） · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次） · ${next}">
-        <span class="mlabel">${mod}</span>
-        <span class="chip t-${ti}">${TIERS[ti]}</span>
-        <span class="bar"><i style="width:${pct}%"></i></span>
+      <div class="mod t-${ti < 0 ? 'q' : ti}" title="${esc(mod)}：${m.tier}（${label}） · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次）">
+        <span class="mlabel" style="color:${modColorOf(mod)}">${mod}</span>
+        ${chip}
+        ${bar}
       </div>
     `;
   }
@@ -455,44 +574,68 @@
 
   function renderRecruitPanel() {
     if (!state.recruitPending) return '';
-    const sel = uiState.recruitSel || (uiState.recruitSel = {});
-    const rows = SOURCE_TIERS.map((t, i) => {
+    const pool = buildRecruitPool();
+    const picks = uiState.recruitPicks || (uiState.recruitPicks = {});
+    const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+    const selIds = Object.keys(picks).filter(id => picks[id]);
+    let money = 0, rep = 0;
+    const perTier = {};
+    selIds.forEach(id => {
+      for (const k of Object.keys(pool)) {
+        const c = pool[k].find(x => x.id === id);
+        if (c) { const t = SOURCE_TIERS[c.candidateTier]; money += t.recruitCost; rep += t.recruitRep; perTier[k] = (perTier[k] || 0) + 1; }
+      }
+    });
+
+    const tierBlocks = SOURCE_TIERS.map((t, i) => {
       if (!scoutUnlocked(i)) return '';
       const quota = scoutQuota(i);
-      const q = quota === Infinity ? '∞' : quota;
-      const n = sel[i] || 0;
-      return `
-        <div class="recruit-row">
-          <div class="recruit-main">
-            <div class="scout-name">${t.name}级</div>
-            <div class="scout-sub">名额 ${n} / ${q} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}</div>
+      const list = pool[i] || [];
+      if (!list.length) return '';
+      const cards = list.map(c => {
+        const tiers = MODULES.map(m => {
+          const d = measureDisplay(c, m);
+          return `<span class="rc-tier">${d.tier === '?' ? '?' : d.tier}</span>`;
+        }).join('');
+        const on = !!picks[c.id];
+        const scout = c.scout || 0;
+        const canAssess = scout < 2 && state.attention >= SCOUT.assessAttention && state.money >= SCOUT.assessMoney;
+        return `<div class="rc-card${on ? ' on' : ''}">
+          <div class="rc-top">
+            <b>${esc(c.name)}</b>
+            <span class="rc-src">${t.name}</span>
+            ${scout >= 2 ? '<span class="rc-note">已看清</span>' : ''}
           </div>
-          <div class="recruit-btns">
-            <button class="btn-ghost btn-coach" data-recdec="${i}" data-delta="-1" type="button">−</button>
-            <button class="btn-ghost btn-coach" data-recdec="${i}" data-delta="1" type="button">＋</button>
+          <div class="rc-tiers">${tiers}</div>
+          <div class="rc-talents">${renderTalents(c)}</div>
+          <div class="rc-actions">
+            <button class="rc-btn" type="button" data-recassess="${c.id}" ${canAssess ? '' : 'disabled'} title="花 ${SCOUT.assessAttention} 注意力 + ¥${SCOUT.assessMoney}，最多看到 2/2">评估</button>
+            <button class="rc-btn pick${on ? ' on' : ''}" type="button" data-recpick="${c.id}">${on ? '已选' : '选'}</button>
           </div>
         </div>`;
+      }).join('');
+      return `<div class="rc-group">
+        <div class="rc-head"><b>${t.name}级</b><span>名额 ${perTier[i] || 0} / ${quota} · ¥${t.recruitCost}/人${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}</span></div>
+        <div class="rc-list">${cards}</div>
+      </div>`;
     }).join('');
-    const total = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) : 0), 0);
-    const money = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) * t.recruitCost : 0), 0);
-    const rep = SOURCE_TIERS.reduce((n, t, i) => n + (scoutUnlocked(i) ? (sel[i] || 0) * t.recruitRep : 0), 0);
-    const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+
     return `
       <div class="card recruit-panel">
         <div class="card-head">
           <span class="card-title">招生季 · 第 ${Math.ceil(state.week / SEASON_WEEKS)} 年 7 月</span>
-          <span class="card-note">教室空位 ${space}</span>
+          <span class="card-note">教室空位 ${space} · 候选人按教练初步评估排序</span>
         </div>
-        <div class="recruit-list">${rows}</div>
+        <div class="rc-wrap">${tierBlocks || '<div class="roster-empty">还没有解锁任何生源档位。</div>'}</div>
         <div class="recruit-foot">
-          <span>已选 ${total} 人 · ¥${money}${rep ? ` · 关系点 ${rep}` : ''}${total > space ? ` · <b class="short">空位还差 ${total - space}</b>` : ''}${state.money < money ? ` · <b class="short">经费还差 ¥${(money - state.money).toLocaleString('zh-CN')}</b>` : ''}${state.reputation < rep ? ` · <b class="short">关系点还差 ${rep - state.reputation}</b>` : ''}</span>
+          <span>已选 ${selIds.length} 人 · ¥${money}${rep ? ` · 关系点 ${rep}` : ''}${selIds.length > space ? ` · <b class="short">空位还差 ${selIds.length - space}</b>` : ''}${state.money < money ? ` · <b class="short">经费还差 ¥${(money - state.money).toLocaleString('zh-CN')}</b>` : ''}${state.reputation < rep ? ` · <b class="short">关系点还差 ${rep - state.reputation}</b>` : ''}</span>
           <span class="recruit-actions">
             <button class="btn-ghost" data-recauto="1" type="button">自动招满</button>
             <button class="btn-ghost" data-recskip="1" type="button">今年不招</button>
-            <button class="btn-primary" data-recconfirm="1" type="button" ${total > space || state.money < money || state.reputation < rep ? 'disabled' : ''}>确认招生</button>
+            <button class="btn-primary" data-recconfirm="1" type="button" ${!selIds.length || selIds.length > space || state.money < money || state.reputation < rep ? 'disabled' : ''}>确认招生</button>
           </span>
         </div>
-        <div class="fac-note">名额按招生额度计算；总人数不能超过教室容量。完成招生后才能进入 8 月。</div>
+        <div class="fac-note">候选人只显示教练的初步评估（粗估档位）；入学后可以再评估/考试看清。</div>
       </div>`;
   }
 
@@ -887,6 +1030,123 @@
     </div>`;
   }
 
+
+  /* ===== 学生档案弹窗 ===== */
+  const CURVE_LABEL = { early: '早熟', normal: '标准', late: '晚成' };
+  function renderProfileModal() {
+    const s = uiState.profileSid ? state.students.find(x => x.id === uiState.profileSid) : null;
+    if (!s) return '';
+    const scout = s.scout || 0;
+    const confirmed = scout >= SCOUT.obsConfirm;
+    const cooldown = Math.max(0, SCOUT.assessCooldown - (state.week - (typeof s.assessWeek === 'number' ? s.assessWeek : -999)));
+    const assessBlocked = (s.scout || 0) >= SCOUT.obsConfirm ? '已确认'
+      : cooldown > 0 ? `冷却 ${cooldown} 周`
+      : state.attention < SCOUT.assessAttention ? `需要 ${SCOUT.assessAttention} 注意力（当前 ${state.attention}）`
+      : state.money < SCOUT.assessMoney ? `需要 ¥${SCOUT.assessMoney}`
+      : '';
+
+    const adv = advancedModules();
+    const mods = MODULES.concat(adv);
+    const modRows = mods.map(m => {
+      const mm = measureDisplay(s, m);
+      const tier = mm.tier;
+      const pct = Math.round((mm.progress || 0) * 100);
+      const prof = Math.round(profOf(s, m));
+      const mem = memLevelOf((s.drillCount && s.drillCount[m]) || 0);
+      const stateTxt = mm.state === 'none' ? '未测' : mm.state === 'rough' ? '粗估' : mm.state === 'approx' ? '大概' : '精确';
+      const prog = (mm.state === 'approx' || mm.state === 'exact')
+        ? `<span class="pf-prog"><i style="width:${pct}%;opacity:${mm.state === 'approx' ? 0.5 : 1}"></i></span>`
+        : '<span class="pf-prog pf-prog-q"></span>';
+      return `<div class="pf-mod">
+        <span class="pf-mod-name" style="color:${modColorOf(m)}">${esc(m)}</span>
+        <span class="pf-tier">${tier}</span>
+        ${prog}
+        <span class="pf-num">${prof}</span>
+        <span class="pf-mem">${stateTxt} · Lv${mem}</span>
+      </div>`;
+    }).join('');
+
+    const potRows = mods.map(m => {
+      const set = ceilingSetOf(s, m);
+      const words = aptWordOf(s, m);
+      return `<div class="pf-pot-row">
+        <span>${esc(m)}</span>
+        <b>${set.join(' / ')}</b>
+        <em>${words.join(' / ')}</em>
+      </div>`;
+    }).join('');
+
+    const styles = unlockedStyles().map(st => {
+      const v = Math.round(styleProfOf(s, st.id));
+      return `<div class="pf-style"><span>${esc(st.name)}</span><i><b style="width:${v}%"></b></i><em>${v}</em></div>`;
+    }).join('');
+
+    const contests = (s.contestLog || []).slice().reverse().map(c =>
+      `<div class="pf-contest"><span>${esc(c.name)}</span><b>${c.total} 分</b><em>${c.rank ? '第 ' + c.rank : ''}${c.award ? ' · ' + esc(c.award) : ''}</em></div>`
+    ).join('') || '<div class="pf-empty">还没有比赛记录。</div>';
+
+    const doneTrain = s.trainCount || {};
+    const trainAvail = MODULES.filter(m => !((doneTrain[m] || 0) > 0));
+    const training = !!(s.train && s.train.left > 0);
+    const canTrain = !training && trainAvail.length > 0 && state.money >= TRAIN_PROGRAM.cost;
+    const trainWhy = training ? `培养中：${s.train.mod} · 剩 ${s.train.left} 回合`
+      : trainAvail.length === 0 ? '所有科目都已培养过'
+      : state.money < TRAIN_PROGRAM.cost ? `还差 ¥${(TRAIN_PROGRAM.cost - state.money).toLocaleString('zh-CN')}`
+      : '';
+    const trainPick = uiState.trainPick === s.id
+      ? `<div class="pf-train-pick">${trainAvail.map(m => `<button class="pf-btn" type="button" data-profile-train-mod="${m}">${m}</button>`).join('')}<button class="pf-btn ghost" type="button" data-profile-train-cancel="1">取消</button></div>`
+      : '';
+
+    const curveHint = scout >= 2
+      ? `<div class="pf-hint">成长曲线：<b>${CURVE_LABEL[s.curve] || '标准'}</b>（推测）</div>`
+      : `<div class="pf-hint">成长曲线：<span class="muted">观察不足，再评估几次</span></div>`;
+
+    return `<div class="pf-overlay">
+      <div class="pf-panel">
+        <div class="pf-head">
+          <div class="pf-name">${esc(s.name)}
+            <span class="pf-grade">${gradeLabel(s)}</span>
+            <span class="route-chip r-${routeOf(s)}">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span>
+            <span class="pf-bond">${bondLabel(s.bond || 50)}</span>
+            ${s.sick ? '<span class="pf-flag sick">病假</span>' : ''}${s.leave ? '<span class="pf-flag">请假</span>' : ''}
+          </div>
+          <div class="pf-sub">压力 <b>${Math.round(s.stress || 0)}</b> · 本周 ${s.weekActs || 0} 次 · 上限观测 <b>${scout}/${SCOUT.obsConfirm}</b>${confirmed ? '' : ' <span class="pf-q">?</span>'}</div>
+          <button class="pf-close" type="button" data-profile-close="1">✕</button>
+        </div>
+
+        <div class="pf-cols">
+          <div class="pf-col">
+            <div class="pf-label">五科（等级 / 进度 / 熟练 / 记忆）</div>
+            <div class="pf-mods">${modRows}</div>
+            <div class="pf-label">潜力${confirmed ? '' : ' <span class="pf-q">?</span>'}
+              <button class="assess-btn" type="button" data-assess="${s.id}" ${assessDisabled(s) ? 'disabled' : ''} title="花 ${SCOUT.assessAttention} 点注意力看清他的上限与学习能力，不改变等级判断">潜力评估 −${SCOUT.assessAttention}⚡ −¥${SCOUT.assessMoney}</button>
+            </div>
+            <div class="pf-pots">${potRows}</div>
+            ${assessBlocked ? `<div class="pf-why">${assessBlocked}</div>` : ''}
+            ${curveHint}
+          </div>
+          <div class="pf-col">
+            <div class="pf-label">风格熟练</div>
+            <div class="pf-styles">${styles}</div>
+            <div class="pf-label">天赋</div>
+            <div class="pf-talents">${renderTalents(s)}</div>
+            <div class="pf-label">比赛记录（${(s.contestLog || []).length} 场）</div>
+            <div class="pf-contests">${contests}</div>
+          </div>
+        </div>
+
+        ${trainPick}
+        <div class="pf-actions">
+          <button class="pf-btn" type="button" data-heart="${s.id}">谈心（1 体力）</button>
+          <button class="pf-btn" type="button" data-profile-train="${s.id}" ${canTrain ? '' : 'disabled'}>重点培养 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}</button>
+          <button class="pf-btn" type="button" data-route-open="${s.id}">改路线</button>
+          <button class="pf-btn ghost" type="button" data-profile-close="1">关闭</button>
+        </div>
+        ${trainWhy ? `<div class="pf-why">${trainWhy}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
   function renderAchievementsModal() {
     if (!uiState.achOpen) return '';
     const p = achProfile();
@@ -1035,6 +1295,12 @@
     ).join('')}</span>`;
   }
 
+  function assessDisabled(s) {
+    if ((s.scout || 0) >= SCOUT.obsConfirm) return true;
+    if (state.week - (typeof s.assessWeek === 'number' ? s.assessWeek : -999) < SCOUT.assessCooldown) return true;
+    return state.attention < SCOUT.assessAttention || state.money < SCOUT.assessMoney;
+  }
+
   function renderRoster() {
     const members = groupMembers();
     if (members.length === 0) {
@@ -1048,7 +1314,7 @@
       const curMod = trainableModules().includes(uiState.mod) ? uiState.mod : MODULES[0];
       const curProf = Math.round(profOf(s, curMod));
       const curLv = memLevelOf((s.drillCount && s.drillCount[curMod]) || 0);
-      const fiveTitle = MODULES.map(m => `${m} 熟练 ${Math.round(profOf(s, m))}/100 · 记忆 Lv${memLevelOf((s.drillCount && s.drillCount[m]) || 0)}`).join('；');
+      const fiveTitle = MODULES.map(m => `${m} 熟练 ${Math.round(profOf(s, m))}/100 · 记忆 Lv${memLevelOf((s.drillCount && s.drillCount[m]) || 0)} · 上限 ${ceilingSetOf(s, m).join('/')} · 学习能力 ${aptWordOf(s, m).join('/')}`).join('；');
       // 改革后解锁的进阶内容（实验操作 / 决赛模块）：不占名单网格，收进姓名下的细节行与 title
       const advMods = advancedModules();
       const advMeta = advMods.map(m => {
@@ -1062,7 +1328,7 @@
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
-          <span class="name">${esc(s.name)}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
+          <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
           ${renderTalents(s)}${renderRetireRisk(s)}
@@ -1072,7 +1338,7 @@
                     aria-label="把 ${esc(s.name)} 分到">
               ${state.groups.map(g => `<option value="${g.id}"${g.id === s.groupId ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}
             </select>
-            <button class="archive-btn" type="button" data-archive="${s.id}" title="查看历年成绩">历年成绩</button>
+
           </span>
         </div>
       `;
@@ -1080,13 +1346,14 @@
 
     return `
       <div class="roster-head">
-        <span>学生</span><span>压力</span>${MODULES.map(m => `<span>${m}</span>`).join('')}<span>天赋</span><span>组</span>
+        <span>学生</span><span>压力</span>${MODULES.map(m => `<span style="color:${modColorOf(m)}">${m}</span>`).join('')}<span>天赋</span><span>组</span>
       </div>
       <div class="roster">${rows}</div>
       <div class="contests">
         <div class="contests-head">
           <span class="t">赛季赛事</span>
           <span class="h">${nextContestHint()}</span>
+          ${(state.lastContest || state.lastInvite) ? '<button class="link-btn" type="button" data-result-open="1">上场成绩</button>' : ''}
         </div>
         <div class="contest-grid">
           ${CONTESTS.map(c => {
@@ -1658,8 +1925,9 @@
     const rows = list.map((slot, i) => {
       const locked = !!(slot && ((slot.act === 'camp' && !state.campUnlocked) || (slot.act === 'experiment' && labLevel() < 1)));
       const detail = scheduleDetail(slot);
+      const mc = slot && slot.mod ? modColorOf(slot.mod) : '#c9b494';
       return `
-        <div class="schedule-slot">
+        <div class="schedule-slot" style="border-left:5px solid ${mc}">
           <span class="schedule-idx">${i + 1}</span>
           <span class="schedule-act">${esc(scheduleActLabel(slot && slot.act))}${locked ? ' <span class="schedule-lock">未解锁</span>' : ''}</span>
           <span class="schedule-meta">${esc(detail)}</span>
@@ -1994,6 +2262,34 @@
         <div class="ci-qs">${(r.qs || []).map(q => qChipHtml(q)).join('')}</div>
         <div class="ci-score"><b>${r.total}</b>${e.id === 'city' ? '' : `<span class="ci-rank">${r.rank ? `#${r.rank}` : ''}</span>`}${awardOf(r)}</div>
       </div>`).join('');
+    // ---- 发售式抬头：成品 + 评价 + 比较 ----
+    const best = (e.results || []).slice().sort((a, b) => b.total - a.total)[0] || null;
+    let bestQ = null;
+    (best && best.qs ? best.qs : []).forEach(q => {
+      if (!q || !q.points) return;
+      if (!bestQ || (q.score / q.points) > (bestQ.score / bestQ.points)) bestQ = q;
+    });
+    const histStand = state.standingHistory || [];
+    const after = histStand.find(h => h.w === e.week) || (e.week === state.week - 1 ? state.standing : null);
+    const before = histStand.filter(h => h.w < e.week).slice(-1)[0];
+    const rankDelta = (after && before && after.rank && before.rank) ? before.rank - after.rank : null;
+    const rankTxt = (after && after.rank)
+      ? `名次 <b>${before && before.rank ? before.rank : '—'}</b> → <b>${after.rank}</b>` + (rankDelta === null ? '' : rankDelta > 0 ? ` <b class="up">↑${rankDelta}</b>` : rankDelta < 0 ? ` <b class="down">↓${-rankDelta}</b>` : ' <span class="note">持平</span>')
+      : '';
+    const big = e.id === 'city'
+      ? `${passSet.size} 人达标`
+      : e.id === 'prov'
+        ? `${adv} 人进省队`
+        : `${adv} 人进集训队`;
+    const styleName = bestQ && bestQ.style ? (styleDefOf(bestQ.style) || {}).name || '' : '';
+    const comment = e.empty ? '' : (e.id === 'city'
+      ? (passSet.size === (e.results || []).length ? '「全员过线，算是开了个好头。」' : '「有人掉队了，回去得盯一盯。」')
+      : e.id === 'prov'
+        ? ((counts['一等'] || 0) > 0 ? '「有省一，评委总算记住我们学校了。」' : adv > 0 ? '「进了省队，下一步看决赛。」' : '「没进省队，差在熟练度上。」')
+        : ((counts['金牌'] || 0) > 0 ? '「金牌到手，这两年没白熬。」' : adv > 0 ? '「集训队，算是摸到顶了。」' : '「决赛还是差一口气。」'));
+    const bestLine = best
+      ? `最高分 <b>${esc(best.name)}</b> ${best.total}${best.rank ? `（全省第 ${best.rank}）` : ''}${bestQ ? ` · ${esc(bestQ.module)}${styleName ? '·' + esc(styleName) : ''} 答得最好` : ''}`
+      : '';
     return `
       <div class="card contest-result">
         <div class="card-head">
@@ -2002,9 +2298,61 @@
         </div>
         ${e.empty
           ? '<div class="roster-empty">没有学生晋级，本届弃赛。</div>'
-          : `<div class="contest-summary">${summary}</div>
-             <div class="contest-list">${rows2}</div>`}
+          : `<div class="rel">
+              <div class="rel-big">${big}</div>
+              <div class="rel-line">${bestLine}</div>
+              ${rankTxt ? `<div class="rel-line">${rankTxt}</div>` : ''}
+              <div class="rel-quote">${comment}</div>
+            </div>
+            <div class="contest-summary">${summary}</div>
+            <div class="contest-list">${rows2}</div>`}
       </div>`;
+  }
+
+
+  /* ===== 邀请赛结果：发售式抬头 ===== */
+  function renderInviteResult() {
+    const e = state.lastInvite;
+    if (!e || e.week !== state.week - 1) return '';
+    const tierTxt = ['前列', '中段', '参与'][e.tier] || '参与';
+    const best = (e.entries || []).slice().sort((a, b) => b.total - a.total)[0] || null;
+    let bestQ = null;
+    (best && best.qs ? best.qs : []).forEach(q => {
+      if (!q || !q.points) return;
+      if (!bestQ || (q.score / q.points) > (bestQ.score / bestQ.points)) bestQ = q;
+    });
+    const styleName = bestQ && bestQ.style ? (styleDefOf(bestQ.style) || {}).name || '' : '';
+    const quote = e.tier === 0 ? '「这一场打出了水平，值了。」' : e.tier === 1 ? '「中规中矩，还有空间。」' : '「见世面了，但差距也看清了。」';
+    return `<div class="card contest-result">
+      <div class="card-head">
+        <span class="card-title">${esc(e.name)} <span class="kind-badge mock">邀请赛</span></span>
+        <span class="card-note">第 ${Math.ceil(e.week / 24)} 年 · 第 ${e.week} 回合</span>
+      </div>
+      <div class="rel">
+        <div class="rel-big">${tierTxt}</div>
+        <div class="rel-line">${best ? `最高分 <b>${esc(best.name)}</b> ${best.total}${bestQ ? ` · ${esc(bestQ.module)}${styleName ? '·' + esc(styleName) : ''} 答得最好` : ''}` : ''}</div>
+        <div class="rel-line">奖金 <b class="up">+¥${e.money}</b> · 关系点 <b>+${e.rep}</b> · 名声 <b>+${e.fame}</b></div>
+        <div class="rel-quote">${quote}</div>
+      </div>
+    </div>`;
+  }
+
+
+  /* ===== 发售式结果弹窗：比赛 / 邀请赛 ===== */
+  function renderResultModal() {
+    const c = state.lastContest;
+    const i = state.lastInvite;
+    const cShow = c && c.week === state.week - 1 && uiState.resultDismissed !== ('c' + c.week);
+    const iShow = i && !cShow && i.week === state.week - 1 && uiState.resultDismissed !== ('i' + i.week);
+    if (!cShow && !iShow) return '';
+    const body = cShow ? renderContestCard() : renderInviteResult();
+    if (!body) return '';
+    return `<div class="result-overlay" data-result-close="1">
+      <div class="result-panel" data-result-stop="1">
+        ${body}
+        <div class="result-actions"><button class="btn-primary" type="button" data-result-close="1">继续</button></div>
+      </div>
+    </div>`;
   }
 
   function renderContestHistory() {
@@ -2712,6 +3060,52 @@
       </div>`;
   }
 
+  function showMilestoneToasts() {
+    if (typeof document === 'undefined' || !document.body || !document.createElement) return;
+    takeMilestoneToasts().forEach((m, i) => {
+      const el = document.createElement('div');
+      el.className = 'ms-toast';
+      el.innerHTML = `<b>${m.title}</b><span>${m.quote}</span>`;
+      el.style.bottom = (78 + i * 64) + 'px';
+      document.body.appendChild(el);
+      if (el.remove) setTimeout(() => el.remove(), 4200 + i * 500);
+    });
+  }
+
+
+  /* ===== 模块色 / 音效 / 过场 ===== */
+  function modColorOf(m) { return (typeof MOD_COLORS === 'object' && MOD_COLORS[m]) || '#5a5248'; }
+  let sfxEnabled = (() => { try { return localStorage.getItem('phys-sfx') !== 'off'; } catch (e) { return true; } })();
+  let audioCtx = null;
+  function sfx(kind) {
+    if (!sfxEnabled) return;
+    try {
+      const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+      if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      const t = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      if (kind === 'stamp') {
+        o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(58, t + 0.18);
+        g.gain.setValueAtTime(0.10, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+        o.start(t); o.stop(t + 0.23);
+      } else if (kind === 'flip') {
+        o.type = 'triangle'; o.frequency.setValueAtTime(300, t); o.frequency.linearRampToValueAtTime(540, t + 0.09);
+        g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+        o.start(t); o.stop(t + 0.14);
+      } else if (kind === 'tick') {
+        o.type = 'square'; o.frequency.setValueAtTime(520, t);
+        g.gain.setValueAtTime(0.035, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        o.start(t); o.stop(t + 0.06);
+      } else {
+        o.type = 'square'; o.frequency.setValueAtTime(900, t);
+        g.gain.setValueAtTime(0.025, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+        o.start(t); o.stop(t + 0.05);
+      }
+    } catch (e) { /* 忽略：无音频环境 */ }
+  }
+
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
@@ -2720,12 +3114,14 @@
       ${renderAutoBanner()}
       ${state.recruitPending ? renderRecruitPanel() : ''}
       ${renderArchive()}
+      <button class="sfx-btn${sfxEnabled ? '' : ' off'}" type="button" data-sfx-toggle="1" title="音效开关">${sfxEnabled ? '♪' : '♪'}</button>
       ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
       ${renderCampus()}
       ${uiState.tab === 'admin' ? renderAdmin() : uiState.tab === 'academic' ? renderAcademic() : `
       ${renderReformBanner()}
       ${renderGroupBar()}
       <div class="stats">${renderStats()}</div>
+      ${renderStanding()}
       <div class="grid">
         <div class="col">
           ${renderScheduleCard()}
@@ -2740,7 +3136,7 @@
             ${renderRoster()}
           </div>
           ${renderExamCard()}
-          ${renderContestCard()}
+          ${renderResultModal()}
           <div class="card">
             <div class="card-head">
               <span class="card-title">本周记录</span>
@@ -2751,6 +3147,8 @@
           ${renderContestHistory()}
         </div>
         <div class="col">
+          ${renderIdeaCard()}
+          ${renderInviteCard()}
           ${renderActionCard()}
           ${renderPresetCard()}
           ${renderWeekCard()}
@@ -2769,10 +3167,12 @@
       ${renderSeedModal()}
       ${renderClockSettings()}
       ${renderEventModal()}
+      ${renderProfileModal()}
       ${renderHelp()}
     `;
 
     showAchievementToasts();
+    showMilestoneToasts();
     renderTimeBar();
     const attBadge = document.getElementById('attentionBadge');
     if (attBadge) {
@@ -2875,10 +3275,18 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-result-close],[data-result-open],[data-sfx-toggle]')
       : null;
 
     if (el) {
+      if (el.dataset.sfxToggle) {
+        sfxEnabled = !sfxEnabled;
+        try { localStorage.setItem('phys-sfx', sfxEnabled ? 'on' : 'off'); } catch (e) {}
+        if (sfxEnabled) sfx('click');
+        render();
+        return;
+      }
+      if (el.tagName === 'BUTTON' || el.dataset.exec != null) sfx(el.dataset.advance != null || el.dataset.autoAdvance != null ? 'tick' : 'click');
       // 点菜单项后收起顶栏菜单
       if (el.closest && el.closest('.top-menu-list')) { const d = el.closest('details'); if (d) d.open = false; }
       // 自动推进运行中：只允许暂停/速度/设置/导航类操作，避免边跑边改
@@ -3027,12 +3435,10 @@
       if (el.dataset.recauto) { autoRecruit(); return; }
       if (el.dataset.recskip) { skipRecruit(); return; }
       if (el.dataset.recconfirm) {
-        const sel = uiState.recruitSel || {};
-        const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
-        const total = Object.values(sel).reduce((n, v) => n + v, 0);
-        if (total > space) { setMsg('教室空位不够。', 'bad'); render(); return; }
-        recruitBatch(SOURCE_TIERS.map((t, i) => sel[i] || 0));
-        uiState.recruitSel = {};
+        const picks = uiState.recruitPicks || {};
+        const ids = Object.keys(picks).filter(id => picks[id]);
+        recruitSelected(ids);
+        uiState.recruitPicks = {};
         return;
       }
       if (el.dataset.recdec !== undefined) {
@@ -3140,6 +3546,74 @@
       }
       if (el.dataset.autoAdvance) { doAutoAdvance(); return; }
       if (el.dataset.autoSummaryClose) { closeAutoSummary(); return; }
+      if (el.dataset.profile) {
+        uiState.profileSid = el.dataset.profile;
+        render();
+        return;
+      }
+      if (el.dataset.profileTrain) {
+        uiState.trainPick = uiState.trainPick === el.dataset.profileTrain ? null : el.dataset.profileTrain;
+        render();
+        return;
+      }
+      if (el.dataset.profileTrainMod) {
+        const sid = uiState.trainPick;
+        uiState.trainPick = null;
+        if (sid) startTraining(sid, el.dataset.profileTrainMod);
+        render();
+        return;
+      }
+      if (el.dataset.profileTrainCancel) {
+        uiState.trainPick = null;
+        render();
+        return;
+      }
+      if (el.dataset.profileClose) {
+        uiState.profileSid = null;
+        uiState.trainPick = null;
+        uiState.profileSid = null;
+        render();
+        return;
+      }
+      if (el.dataset.heart) {
+        applyAction('heartTalk', MODULES[0], el.dataset.heart);
+        return;
+      }
+      if (el.dataset.resultClose) {
+        const c = state.lastContest, i = state.lastInvite;
+        if (c && c.week === state.week - 1) uiState.resultDismissed = 'c' + c.week;
+        else if (i && i.week === state.week - 1) uiState.resultDismissed = 'i' + i.week;
+        render();
+        return;
+      }
+      if (el.dataset.resultOpen) {
+        uiState.resultDismissed = null;
+        render();
+        return;
+      }
+      if (el.dataset.recpick) {
+        const id = el.dataset.recpick;
+        uiState.recruitPicks = uiState.recruitPicks || {};
+        uiState.recruitPicks[id] = !uiState.recruitPicks[id];
+        render();
+        return;
+      }
+      if (el.dataset.recassess) {
+        assessCandidate(el.dataset.recassess);
+        return;
+      }
+      if (el.dataset.assess) {
+        assessStudent(el.dataset.assess);
+        return;
+      }
+      if (el.dataset.idea) {
+        resolveIdea(el.dataset.idea);
+        return;
+      }
+      if (el.dataset.invite) {
+        runInvitational(el.dataset.invite);
+        return;
+      }
       if (el.dataset.act) {
         uiState.act = el.dataset.act;
         if (!['camp', 'self'].includes(uiState.act) && uiState.mod === CAMP_ALL_MODULE) uiState.mod = '力学';
@@ -3312,16 +3786,21 @@
           : '';
         const rows = g.entries.map(en => `
           <div class="contest-item">
-            <div class="ci-name">${esc(en.name)}</div>
+            <div class="ci-name">${esc(en.name)}${typeof en.rank === 'number' ? `<span class="ci-rank">全省第 ${en.rank}</span>` : ''}</div>
             <div class="ci-qs">${qp(en, g.paper)}</div>
             <div class="ci-score"><b>${en.total}</b></div>
           </div>`).join('');
 
+        const rankDeltaTxt = (typeof g.rank === 'number')
+          ? (g.rankDelta === null || g.rankDelta === undefined
+              ? ' <span class="note">首次</span>'
+              : g.rankDelta > 0 ? ` <b class="up">↑${g.rankDelta}</b>` : g.rankDelta < 0 ? ` <b class="down">↓${-g.rankDelta}</b>` : ' <span class="note">持平</span>')
+          : '';
         return `
           <div class="mock-group">
             <div class="exam-banner ${g.pass ? 'ok' : 'flat'}">
-              <b>${g.grade} · ${DIFFS[g.diff].name}</b> · 本年级平均 <b>${g.avg}</b> / ${EXAM_MAX}
-              · 达标线 ${line} · 优秀线 ${excellentLine}
+              <b>${g.grade} · ${DIFFS[g.diff].name}</b>${typeof g.rank === 'number' ? ` · 全省最好 <b>${esc(g.rankName || '—')}</b> 第 <b>${g.rank} / ${g.rankTotal}</b>` : ''}${rankDeltaTxt}
+              <br><span class="note">本年级平均 ${g.avg} / ${EXAM_MAX}（只用于达标奖励）· 达标线 ${line} · 优秀线 ${excellentLine}</span>
               <br>${g.excellent
                 ? `优秀 <b class="up">+¥${MOCK_BONUS_EXCELLENT}</b>`
                 : g.pass
@@ -3362,14 +3841,14 @@
   }
 
   window.GameUI = {
-    esc, logHtml, shortfallText, avgStress, renderGroupBar,
+    esc, logHtml, shortfallText, avgStress, renderGroupBar, renderStanding,
     switchGroup, upgradeClassroom, recruitCoach, moveStudent, renderStats,
     renderStress, renderModCell, renderRetireRisk, recruitBatch, autoRecruit,
     skipRecruit, renderSourceCard, renderRecruitPanel, renderMethodCard, investMethod,
     renderContractCard, renderCoachCard, hireCoach, trainCoach, assignCoach,
     dismissCoach, renderTrainingCard, renderSchoolClassCard, renderFacilityCards, renderAdmin,
     upgradeFacility, nextContestHint, renderTalents, renderRoster, renderActs,
-    rangeText, renderPreview, renderActionCard, renderWeekCard, renderContestCard,
+    rangeText, renderPreview, renderActionCard, renderWeekCard, renderContestCard, renderInviteResult,
     renderContestHistory, renderPresetCard, renderArchive, renderLog, renderAcademic,
     renderCampus, renderDock, nextContestInfo, maintenanceOf, helpSections, helpActiveSection, helpFilteredSections,
     helpNavHtml, helpHashId, setHelpHash, clearHelpHash, openHelp,

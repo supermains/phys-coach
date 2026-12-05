@@ -24,26 +24,37 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   };
 }
 
-/* 模拟考：把全队拉到 B 级（期望分高），跑一次，关系点应在 1~5 */
+/* 月度成长评审：按全队等级提升发点，且有月度上限 */
 {
   G.reset({ neutral: true });
-  G.getState().students.forEach(s => {
-    s.xp = { 力学: 400, 电磁学: 400, 热学: 400, 光学: 400, 近代物理: 400 };
-    s.stress = 0; s.sick = false; s.talents = [];
-  });
-  G.getState().week = 5;
-  G.advance();   // → 6
-  G.advance();   // 结算第 6 回合时进行模拟考
   const st = G.getState();
-  const e = st.lastExam;
-  check(e && e.kind === 'mock', '第 6 回合没有模拟考');
-  const g = e && e.groups && e.groups[0];
-  if (g) {
-    const line = C.MOCK_LINES[G.getState().source] || C.MOCK_LINES[0];
-    const expect = g.avg > line ? 1 + Math.floor((g.avg - line) / C.REP_MOCK_STEP) : 0;
-    check(g.rep === expect, `模拟考关系点不对：avg=${g.avg} rep=${g.rep} expect=${expect}`);
-    check(st.reputation >= expect, '关系点没有入账：' + st.reputation + ' vs ' + expect);
-  }
+  st.students.forEach(s => { s.joinWeek = -40; s.sick = false; s.leave = false; });
+  G.runMonthlyReview();                 // 基线
+  const r0 = st.reputation;
+  st.students.forEach(s => { s.xp = { 力学: 400, 电磁学: 400, 热学: 400, 光学: 400, 近代物理: 400 }; });
+  G.runMonthlyReview();
+  const gain = st.reputation - r0;
+  check(gain >= 1, '成长评审没有给关系点：' + gain);
+  check(gain <= C.REP_GROWTH.cap, `成长评审超过月度上限：${gain} > ${C.REP_GROWTH.cap}`);
+  const r1 = st.reputation;
+  G.runMonthlyReview();
+  check(st.reputation === r1, '没有新的等级提升却继续给点');
+}
+
+/* 邀请赛：全队满级时参赛给钱/关系点/名声 */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.week = 4;
+  st.students.forEach(s => {
+    s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0;
+    s.xp = Object.fromEntries(C.MODULES.map(m => [m, 2000]));
+    s.prof = Object.fromEntries(C.MODULES.map(m => [m, 50]));
+  });
+  st.stamina = C.MAX_STAMINA;
+  const rep0 = st.reputation;
+  check(G.runInvitational('gold') === true, '满级队应能参加金牌联盟');
+  check(st.reputation > rep0, '邀请赛没有给关系点');
 }
 
 /* 行政楼：Lv1 免关系点，Lv2 要关系点 */
@@ -74,7 +85,7 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   G.advance();                 // → 4，维护
   check(G.getState().reputation === 9, 'Lv3 维护没扣关系点：' + G.getState().reputation);
   check(!G.getState().degraded || !G.getState().degraded.bank, '关系点够却降档了');
-  // 第 6 回合有模拟考，可能加关系点；先让全队病假跳过模拟考
+  // 第 6 回合有月度评审，但本周没有等级提升，不会加关系点
   G.getState().students.forEach(x => { x.sick = true; });
   G.getState().week = 6;
   G.advance();                 // 7，不是维护回合
@@ -111,4 +122,4 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 关系点（模拟考不封顶 / Lv1 免费 / Lv2 要关系点 / Lv3 维护与降档）');
+console.log('PASS: 关系点（成长评审 / 邀请赛 / Lv1 免费 / Lv2 要关系点 / Lv3 维护与降档）');

@@ -327,9 +327,19 @@ function run(seed) {
   for (let w = 0; w < weeks; w++) {
     if (!bare) manage();
     rebalanceElite();
-    for (const g of st().groups.slice()) {
-      if (!st().groups.some(x => x.id === g.id)) continue;
-      actGroup(g.id);
+    const inv = G.invitationInfo ? G.invitationInfo() : null;
+    if (inv && inv.canRun) {
+      // 季度邀请赛：能打就打，占掉本周全部体力
+      G.runInvitational(inv.inv.id);
+    } else {
+      for (const g of st().groups.slice()) {
+        if (!st().groups.some(x => x.id === g.id)) continue;
+        actGroup(g.id);
+      }
+    }
+    if (st().pendingIdea && G.resolveIdea) {
+      const idea = st().pendingIdea;
+      G.resolveIdea(idea.chance >= 0.5 ? 'accept' : 'decline');
     }
     G.advance();
     if (evalLog) {

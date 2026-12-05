@@ -172,68 +172,31 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   check(good < 0, `高分没有减压：${good.toFixed(1)}`);
 }
 
-/* ---------- 模拟考：每月一次，按个人考试次数决定难度 ---------- */
+/* ---------- 模拟考事件已移除：推进不再产生考试结果 ---------- */
 {
   G.reset();
   ['1:city','1:prov','1:nation','2:city','2:prov','2:nation'].forEach(k => { G.getState().contests[k] = { done: true, results: [] }; });
-  const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = false; });
-
-  // 入学前 4 回合（7、8 月）不考试：第 2、4 回合的模拟考应当取消
-  for (let i = 0; i < 4; i++) { calm(); G.advance(); }
-  check(!G.getState().lastExam, '入学两个月内不该有模拟考');
-
-  const diffs = [];
-  for (let i = 0; i < 9; i++) {
-    for (let k = 0; k < 2; k++) { calm(); G.advance(); }
-    const e = G.getState().lastExam;
-    diffs.push(e && e.groups ? e.groups[0].diff : null);
+  for (let i = 0; i < 6; i++) {
+    G.getState().students.forEach(s => { s.stress = 0; s.sick = false; });
+    G.advance();
   }
-  const expected = ['prelim','prelim','prelim','prelim','semi','semi','semi','semi','semi'];
-  check(JSON.stringify(diffs) === JSON.stringify(expected), '模拟考难度节奏不对：' + diffs.join(','));
-  check(G.getState().students[0].mockCount === 9, '个人模拟考次数不是 9：' + G.getState().students[0].mockCount);
+  check(!G.getState().lastExam, '模拟考事件应已移除，推进不应再产生考试结果');
+  check(G.getState().log.some(l => String(l.text).includes('月度评审')), '推进时应出现月度评审日志');
 }
 
-/* ---------- 只奖不罚 ---------- */
-{
-  G.reset();
-  for (let i = 0; i < 6; i++) G.advance();
-  const st = G.getState();
-  const g = st.lastExam && st.lastExam.groups && st.lastExam.groups[0];
-  if (g && !g.pass) check(g.delta === 0, '未达标却扣钱了');
-}
-
-/* ---------- 模拟考：每个年级一张卷、每届只结算一次、奖励只发一次 ---------- */
+/* ---------- 月度成长评审：按全队等级提升发关系点 ---------- */
 {
   G.reset({ neutral: true });
   const st = G.getState();
-  // 同年级但个人考试次数不同：难度取该年级中位数（5 次 -> 复赛），不应按“年级+难度”分桶
-  st.students.forEach((s, i) => {
-    s.xp = Object.fromEntries(MODS.map(m => [m, 2000]));   // 满级：稳定拿优秀奖励
-    s.apt = Object.fromEntries(MODS.map(m => [m, 1.5]));
-    s.dil = 1.2;
-    s.stress = 0; s.sick = false; s.joinWeek = 1;
-    s.mockCount = i === 0 ? 0 : i === 1 ? 9 : 5;
-  });
-  ['1:city', '1:prov', '1:nation'].forEach(k => { st.contests[k] = { done: true, results: [] }; });
-  st.week = 6;                       // 模拟考在本回合结束时结算（第 6 回合）
-  st.money = 50000;
-  const taken0 = st.mock.taken;
-  const logStart = st.log.length;
-  G.advance();
-  const e = G.getState().lastExam;
-  check(e && e.kind === 'mock', '第 6 回合没有模拟考');
-  check(e.groups.length === 1, '同年级模拟考出现了多个分组（应按年级只出一张卷）：' + (e.groups || []).length);
-  check(e.groups[0].grade === '高一', '模拟考分组年级不对：' + e.groups[0].grade);
-  check(e.groups[0].diff === 'semi', '模拟考难度没有按年级 mockCount 中位数：' + e.groups[0].diff);
-  check(e.groups[0].entries.length === G.getState().students.length, '模拟考没有覆盖全年级：' + e.groups[0].entries.length);
-  check(st.mock.taken === taken0 + 1, '模拟考统计次数不是只 +1：' + taken0 + ' -> ' + st.mock.taken);
-  check(e.groups[0].delta === 250, '模拟考奖励金额不对：' + e.groups[0].delta);
-  const mockLogs = st.log.slice(logStart).filter(l => String(l.text).includes('模拟考（'));
-  check(mockLogs.length === 1, '模拟考日志条数不是 1：' + mockLogs.length);
-  const bonusLogs = st.log.slice(logStart).filter(l => /\+¥250/.test(l.text));
-  check(bonusLogs.length === 1, '模拟考优秀奖励不是只发一次：' + bonusLogs.length);
-  check(!st.log.slice(logStart).some(l => /\+¥100/.test(l.text)), '模拟考重复发放了达标奖励');
-  check(st.students.every((s, i) => s.mockCount === (i === 0 ? 1 : i === 1 ? 10 : 6)), '个人模拟考次数没有各 +1：' + st.students.map(s => s.mockCount).join(','));
+  st.students.forEach(s => { s.joinWeek = -40; s.sick = false; s.leave = false; });
+  G.runMonthlyReview();                 // 建立基线
+  const r0 = st.reputation;
+  st.students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, 1200])); });
+  G.runMonthlyReview();
+  check(st.reputation > r0, '成长评审没有发关系点：' + r0 + ' -> ' + st.reputation);
+  const r1 = st.reputation;
+  G.runMonthlyReview();                 // 没有新的等级提升，不应重复计分
+  check(st.reputation === r1, '同一批等级被重复计分：' + r1 + ' -> ' + st.reputation);
 }
 
 /* ---------- 存档迁移 ---------- */
@@ -257,4 +220,4 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 console.log('--- 结果 ---');
 console.log('周次', G.getState().week, '| 模拟考', G.getState().mock.taken, '| 难度', G.getState().ui.diff);
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 自习 / 难度 / 倒U / 压力 / 模拟考节奏 全部通过');
+console.log('PASS: 自习 / 难度 / 倒U / 压力 / 月度评审 全部通过');

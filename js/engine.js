@@ -573,6 +573,14 @@
     return (state.affinityPractice && state.affinityPractice[affinityKey(styleId, mod)]) || 0;
   }
   function affinityKnown(styleId, mod) { return affinityPracticeOf(styleId, mod) >= AFFINITY_DISCOVER_COUNT; }
+
+  /** 该组合的考试加成：顿悟 +5%，普通确认 +1.5%，未确认 0 */
+  function affinityBonusOf(styleId, mod) {
+    const key = affinityKey(styleId, mod);
+    if (state.epiphany && state.epiphany[key]) return EPIPHANY_BONUS;
+    if (affinityKnown(styleId, mod)) return AFFINITY_EXAM_BONUS;
+    return 0;
+  }
   function recordAffinityPractice(styleId, mod) {
     if (!styleId || !mod) return;
     state.affinityPractice = state.affinityPractice || {};
@@ -627,8 +635,11 @@
     if (withNoise) rate += rnd(-1, 1) * EXAM_NOISE * (1 - EXAM_NOISE_PROF * p);
     rate = Math.max(0, Math.min(1, rate));
     if (q.style) rate = Math.max(0, Math.min(1, rate * styleMulFor(stu, q.style)));
-    // 已彻底确认的「风格×模块」组合出现在卷面时，全队获得很小的加成
-    if (q.style && affinityKnown(q.style, q.module)) rate = Math.max(0, Math.min(1, rate * (1 + AFFINITY_EXAM_BONUS)));
+    // 已确认/顿悟的「风格×模块」组合出现在卷面时的加成（顿悟更强）
+    if (q.style) {
+      const ab = affinityBonusOf(q.style, q.module);
+      if (ab > 0) rate = Math.max(0, Math.min(1, rate * (1 + ab)));
+    }
     if (stu.stress >= STRESS_HIGH) rate = Math.max(0, Math.min(1, rate * 0.92));
     return rate;
   }
@@ -1085,7 +1096,7 @@
     prof[EXPERIMENT.module] = 0; drillCount[EXPERIMENT.module] = 0; peakXP[EXPERIMENT.module] = 0;
     lowProfWeeks[EXPERIMENT.module] = 0; weeksSinceDrill[EXPERIMENT.module] = 0;
 
-    return {
+    const stu = {
       id, name, xp,
       apt,
       ceil,
@@ -1102,6 +1113,10 @@
       academicLog: [],
       train: null,
       trainCount: {},
+      scout: 0,
+      measure: {},
+      timeObs: 0,
+      assessWeek: -999,
       academicMul: 1,
       academicWeeks: 0,
       talents,
@@ -1120,6 +1135,18 @@
       sickCount: 0,
       groupId: 'g1'
     };
+    seedMeasure(stu);
+    return stu;
+  }
+
+  /** 招生/入学时视为「考过一次」：每个模块都有一条初始观测 */
+  function seedMeasure(stu) {
+    stu.measure = stu.measure || {};
+    MODULES.forEach(m => {
+      const tier = TIERS[tierIndex(stu.xp[m] || 0)];
+      const rate = TIER_MEAN[tier] || 0.5;
+      stu.measure[m] = { obs: [{ w: 1, k: MEASURE.examGain, daily: false }], est: rate, peak: rate, bad: 0 };
+    });
   }
 
 
@@ -1462,7 +1489,7 @@
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
       drillMode: 'combo', drillStyle: 'auto', drillSingleAuto: false, drillStyleAutoModule: false, campType: 'module', campStyle: 'est',
       scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false, seedModalOpen: false,
-      recruitSel: {}, helpSearch: '', lastReportSeason: null
+      recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null
     };
   }
 
@@ -1611,6 +1638,20 @@
       lastEval: null,
       evalPopup: null,
       mock: { taken: 0, passed: 0, excellent: 0 },
+      mockRank: {},
+      standing: null,
+      standingHistory: [],
+      inviteDone: 0,
+      recruitPool: {},
+      milestones: {},
+      milestoneQueue: [],
+      lastInvite: null,
+      tierHistory: {},
+      trainedThisWeek: {},
+      pendingIdea: null,
+      ideaCount: {},
+      epiphany: {},
+      lastIdea: null,
       heat: {}
     };
     uiState = normalizeUI(null);
@@ -2011,6 +2052,7 @@
         return { module: p.module, gain: stu.xp[p.module] - before };
       });
 
+      observeExam(stu, res.questions, MEASURE.examGain);
       // 考试也是「做题」：按每道题的模块/风格给熟练度（得分率越高，练得越扎实）
       let profGainTotal = 0, styleGainTotal = 0;
       const profByMod = {}, styleById = {};
@@ -2074,6 +2116,70 @@
     if (n < 4) return 'prelim';     // 第 1~4 次
     if (n < 12) return 'semi';      // 第 5~12 次
     return 'final';                 // 第 13 次起
+  }
+
+  /**
+   * 全省个体名次：把一个人的分数放进全省 MOCK_RANK.students 名选手的正态分布，
+   * 返回名次（1 最好）。用 Abramowitz-Stegun 近似正态尾概率，避免查表。
+   */
+  function mockRankOf(avg, diff) {
+    const R = MOCK_RANK;
+    const mu = (R.mu && R.mu[diff]) || R.mu.prelim;
+    const z = (avg - mu) / R.sigma;
+    const az = Math.abs(z);
+    const t = 1 / (1 + 0.2316419 * az);
+    const poly = t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    const tail = 0.3989423 * Math.exp(-az * az / 2) * poly;   // Q(az)
+    const q = z >= 0 ? tail : 1 - tail;                        // P(别人比你高)
+    const rank = Math.max(1, Math.min(R.students, 1 + Math.round(q * R.students)));
+    return { rank, total: R.students };
+  }
+
+  /** 单个学生按预赛卷面的期望得分 → 全省个体名次 */
+  function studentStandingOf(stu, diff) {
+    const d = diff || 'prelim';
+    // 用「观测到的估计」算实力分，而不是真值——教练只能按自己的判断预测名次
+    const rate = MODULES.reduce((n, m) => {
+      const v = measureDisplay(stu, m).shown;
+      return n + (v == null ? 0.5 : v);
+    }, 0) / MODULES.length;
+    const score = Math.round(rate * EXAM_MAX);
+    const rk = mockRankOf(score, d);
+    return { sid: stu.id, name: stu.name, grade: gradeLabel(stu), score, rank: rk.rank, total: rk.total };
+  }
+
+  /** 全队当前实力分（内部分析用，不是对外指标） */
+  function teamScoreNow() {
+    const list = state.students.filter(s => !s.leave);
+    if (!list.length) return 0;
+    return Math.round(list.reduce((n, s) => n + expectedScoreFor(s, MODULES, 'prelim'), 0) / list.length);
+  }
+
+  /**
+   * 每周刷新“全省名次”。口径是**最强的那个学生**（个体名次），
+   * 而不是队伍平均分：省一/省队本来就是按个人排的。
+   * 高三毕业后最强的人离开，名次会明显回撤——这是有意的节奏。
+   */
+  function updateStanding() {
+    const list = state.students.filter(s => !s.leave);
+    const ranked = list.map(s => studentStandingOf(s, 'prelim'))
+      .sort((a, b) => a.rank - b.rank);
+    const best = ranked[0] || null;
+    state.standing = best
+      ? { week: state.week, rank: best.rank, total: best.total, score: best.score, sid: best.sid, name: best.name, grade: best.grade, top: ranked.slice(0, 3) }
+      : { week: state.week, rank: null, total: 0, score: 0, top: [] };
+
+    state.standingHistory = state.standingHistory || [];
+    const hist = state.standingHistory;
+    if (!best) return state.standing;
+    const last = hist[hist.length - 1];
+    if (!last || last.w !== state.week) {
+      hist.push({ w: state.week, rank: best.rank, score: best.score, name: best.name });
+      if (hist.length > 60) hist.splice(0, hist.length - 60);
+    } else {
+      hist[hist.length - 1] = { w: state.week, rank: best.rank, score: best.score, name: best.name };
+    }
+    return state.standing;
   }
 
   function bondRetireMul(stu) {
@@ -2145,6 +2251,10 @@
         team: (rec.teamIds || []).includes(r.sid)
       });
       if (stu.contestLog.length > 12) stu.contestLog = stu.contestLog.slice(-12);
+      if (id === 'prov' || id === 'nation') {
+        scoutAdd(stu, 1);
+        if (Array.isArray(r.qs) && r.qs.length) observeExam(stu, r.qs, MEASURE.contestGain);
+      }
     });
   }
 
@@ -2337,6 +2447,465 @@
 
 
 
+
+  /** 本周是否有季度邀请赛（每月的下半月） */
+  function invitationAt(week) {
+    if ((week - 1) % 2 !== 1) return null;
+    const m = monthNumber(week);
+    return INVITATIONS.find(x => x.month === m) || null;
+  }
+
+  /** 参赛资格：金牌联盟只对“有机会冲省队”的学生开放 */
+  function invitationStudents(inv) {
+    const healthy = state.students.filter(s => !s.sick && !s.leave);
+    if (!inv || inv.gate !== 'shot') return healthy;
+    const ranked = healthy
+      .map(s => ({ s, rank: mockRankOf(expectedScoreFor(s, MODULES, 'final'), 'final').rank }))
+      .sort((a, b) => a.rank - b.rank);
+    const gate = ranked.filter(x => x.rank <= 600).map(x => x.s);
+    return gate.length ? gate : ranked.slice(0, 2).map(x => x.s);
+  }
+
+  function invitationInfo() {
+    const inv = invitationAt(state.week);
+    if (!inv) return null;
+    const list = invitationStudents(inv);
+    const cap = groupStaminaMax(currentGroup());
+    const done = state.inviteDone === state.week;
+    const staminaOk = state.stamina >= cap;
+    return { inv, list, cap, done, staminaOk, canRun: !done && staminaOk && list.length > 0 };
+  }
+
+  /**
+   * 参加季度邀请赛：消耗本周全部体力，按“最好成绩”的全省名次分三档给钱/名声/关系点，
+   * 随机抬一个本卷模块的熟练度，并小幅影响高二/高三的退役倾向。
+   */
+  function runInvitational(id) {
+    const info = invitationInfo();
+    if (!info || info.inv.id !== id) { setMsg('本周没有这场邀请赛。', 'bad'); uiRender(); return false; }
+    if (info.done) { setMsg('本周已经参赛过了。', 'bad'); uiRender(); return false; }
+    if (!info.staminaOk) { setMsg(`参赛需要保留本周全部体力（${info.cap} 点）。`, 'bad'); uiRender(); return false; }
+    if (!info.list.length) { setMsg('没有符合资格的学生。', 'bad'); uiRender(); return false; }
+
+    const inv = info.inv;
+    state.stamina = 0;
+    state.inviteDone = state.week;
+
+    const paper = makePaper(shuffle(MODULES), inv.diff, { noExperiment: true });
+    const entries = info.list.map(stu => {
+      const res = scorePaper(stu, paper, true);
+      observeExam(stu, res.questions, MEASURE.contestGain);
+      return { sid: stu.id, name: stu.name, total: res.total, qs: withTags(stu, res.questions) };
+    });
+    const best = entries.slice().sort((a, b) => b.total - a.total)[0];
+    const rank = mockRankOf(best.total, inv.diff).rank;
+    const tier = rank <= 300 ? 0 : rank <= 750 ? 1 : 2;
+    const money = inv.money[tier], rep = inv.rep[tier], fame = inv.fame[tier];
+
+    state.money += money;
+    addRep(rep, `${inv.name}·${['前列', '中段', '参与'][tier]}`);
+    addFame(fame);
+
+    // 以赛代练：卷面命中的每个模块都算一次训练（XP + 熟练），抵消“停练一周”的损失
+    const mods = Array.from(new Set(paper.map(q => q.module)));
+    const mod = mods[Math.floor(Math.random() * mods.length)] || MODULES[0];
+    const xpGain = inv.diff === 'final' ? 55 : 45;
+    info.list.forEach(s => {
+      mods.forEach(m => {
+        s.xp[m] = clampXP((s.xp[m] || 0) + xpGain);
+        s.prof[m] = Math.min(100, (s.prof[m] || 0) + (inv.diff === 'final' ? 4 : 3));
+      });
+    });
+
+    const good = tier === 0;
+    info.list.forEach(s => {
+      if (!['高二', '高三'].includes(gradeLabel(s))) return;
+      const d = good ? -inv.retireDown : inv.retireUp;
+      s.disposition = Math.max(0.2, Math.min(2, (s.disposition || 1) + d));
+    });
+
+    state.lastInvite = {
+      id: inv.id, name: inv.name, week: state.week, diff: inv.diff, tier, rank, total: MOCK_RANK.students,
+      money, rep, fame, module: mod, best: best.name, bestScore: best.total, entries
+    };
+    pushLog(`[[b:${inv.name}]]：最好 ${best.name} ${best.total} 分，全省第 ${rank}/3000（${['前列', '中段', '参与'][tier]}），` +
+      `奖金 [[good:+¥${money}]] · 关系点 +${rep} · 名声 +${fame}；以赛代练：卷面各科 XP +${xpGain}、熟练 +${inv.diff === 'final' ? 4 : 3}。` +
+      (good ? ' 学生士气回升。' : ''));
+    save(); uiRender();
+    return true;
+  }
+
+
+  /* ====================== 创意讨论 ====================== */
+
+  /** 提出者的成功率：个人该风格熟练 + 全队等级 − 压力 */
+  function ideaChanceFor(stu, styleId, members) {
+    const sp = Math.max(0, Math.min(100, (stu.styleProf && stu.styleProf[styleId]) || 0)) / 100;
+    const tiers = members.map(s => MODULES.reduce((n, m) => n + tierIndex(s.xp[m]), 0) / MODULES.length);
+    const avgTier = tiers.length ? tiers.reduce((a, b) => a + b, 0) / tiers.length : 0;
+    const avgStress = members.length ? members.reduce((n, s) => n + (s.stress || 0), 0) / members.length : 0;
+    const p = IDEA.base + IDEA.styleWeight * sp + IDEA.tierWeight * (avgTier / 4) - IDEA.stressWeight * (avgStress / 100);
+    return Math.max(IDEA.minChance, Math.min(IDEA.maxChance, Math.round(p * 100) / 100));
+  }
+
+  function styleNameOf(id) { const d = STYLE_DEFS.find(x => x.id === id); return d ? d.name : id; }
+
+  /**
+   * 周结算末尾：本周有知识课/外培的组，按概率冒出一个待处理创意。
+   * 冷却、学年上限、邀请赛/比赛周互斥都在这里。
+   */
+  function maybeTriggerIdea() {
+    const trained = state.trainedThisWeek || {};
+    state.trainedThisWeek = {};
+    if (state.pendingIdea) return null;
+    if (invitationAt(state.week)) return null;
+    const season = seasonOf(state.week);
+    state.ideaCount = state.ideaCount || {};
+    if ((state.ideaCount[season] || 0) >= IDEA.perYear) return null;
+    for (const g of state.groups) {
+      if (!trained[g.id]) continue;
+      if (state.week - (g.ideaCooldown || -999) < IDEA.cooldownWeeks) continue;
+      if (Math.random() >= IDEA.chance) continue;
+      const members = state.students.filter(s => s.groupId === g.id && !s.sick && !s.leave);
+      if (!members.length) continue;
+      // 提出者：风格熟练最高者 40%，其余随机
+      const byStyle = members.slice().sort((a, b) => {
+        const sa = Math.max(...unlockedStyles().map(t => (a.styleProf && a.styleProf[t.id]) || 0));
+        const sb = Math.max(...unlockedStyles().map(t => (b.styleProf && b.styleProf[t.id]) || 0));
+        return sb - sa;
+      });
+      const stu = (Math.random() < 0.4 && byStyle[0]) ? byStyle[0] : members[Math.floor(Math.random() * members.length)];
+      const styles = unlockedStyles();
+      // 他在这块最没底的风格，最容易冒出“新想法”
+      const style = styles.slice().sort((a, b) => ((stu.styleProf && stu.styleProf[a.id]) || 0) - ((stu.styleProf && stu.styleProf[b.id]) || 0))[0];
+      const mods = availableModules();
+      const mod = mods[Math.floor(Math.random() * mods.length)] || MODULES[0];
+      const chance = ideaChanceFor(stu, style.id, members);
+      state.pendingIdea = {
+        group: g.id, sid: stu.id, name: stu.name, style: style.id, styleName: style.name,
+        module: mod, chance, week: state.week, expire: state.week + IDEA.ttlWeeks
+      };
+      g.ideaCooldown = state.week;
+      state.ideaCount[season] = (state.ideaCount[season] || 0) + 1;
+      pushLog(`[[b:灵感]]：${stu.name} 在训练里冒出一个想法——「${style.name} × ${mod}」，下周可以组织讨论（成功率 ${Math.round(chance * 100)}%）。`);
+      return state.pendingIdea;
+    }
+    return null;
+  }
+
+  /** 处理待处理创意：accept 讨论（消耗全组体力）/ decline 放弃 */
+  function resolveIdea(action) {
+    const p = state.pendingIdea;
+    if (!p) return false;
+    if (action === 'decline') {
+      state.pendingIdea = null;
+      pushLog('讨论没有开成，那个想法先搁下了。');
+      save(); uiRender();
+      return true;
+    }
+    const g = state.groups.find(x => x.id === p.group);
+    if (!g) { state.pendingIdea = null; save(); uiRender(); return false; }
+    const cap = groupStaminaMax(g);
+    if (state.stamina < cap) { setMsg(`讨论需要本周全部体力（${cap} 点），先别安排其他训练。`, 'bad'); uiRender(); return false; }
+    state.stamina = 0;
+
+    const members = state.students.filter(s => s.groupId === g.id && !s.sick && !s.leave);
+    const key = affinityKey(p.style, p.module);
+    const already = !!(state.epiphany && state.epiphany[key]);
+    const proposer = members.find(s => s.id === p.sid) || members[0];
+    const ok = Math.random() < p.chance;
+
+    if (ok) {
+      state.epiphany = state.epiphany || {};
+      state.epiphany[key] = true;
+      state.affinityPractice = state.affinityPractice || {};
+      state.affinityPractice[key] = Math.max(state.affinityPractice[key] || 0, AFFINITY_DISCOVER_COUNT);
+      members.forEach(s => { s.prof[p.module] = Math.min(100, (s.prof[p.module] || 0) + (already ? IDEA.dupProf : IDEA.winProf)); });
+      if (proposer) proposer.styleProf[p.style] = Math.min(100, (proposer.styleProf[p.style] || 0) + (already ? IDEA.dupStyle : IDEA.winStyle));
+      addRep(IDEA.winRep, `讨论成功：${p.styleName} × ${p.module}`);
+      pushLog(`[[good:讨论成功]]：${p.name} 的想法站住了——「${p.styleName} × ${p.module}」${already ? '又被磨深了一层' : '被全队吃透（顿悟：该组合考试 +5%）'}。`);
+      state.lastIdea = { ok: true, name: p.name, style: p.styleName, module: p.module, week: state.week, already };
+    } else {
+      members.forEach(s => {
+        s.prof[p.module] = Math.max(0, (s.prof[p.module] || 0) - IDEA.loseProf);
+        s.xp[p.module] = Math.max(0, Math.round((s.xp[p.module] || 0) * (1 - IDEA.loseKnowledgePct)));
+        coachAddStress(s, IDEA.loseStress);
+      });
+      if (proposer) coachAddStress(proposer, IDEA.loseStressProposer);
+      pushLog(`[[bad:讨论失败]]：越想越乱，${p.module} 熟练下滑、知识回退，压力上来了。`);
+      state.lastIdea = { ok: false, name: p.name, style: p.styleName, module: p.module, week: state.week };
+    }
+    state.pendingIdea = null;
+    save(); uiRender();
+    return true;
+  }
+
+
+
+
+  /* ====================== 里程碑 ====================== */
+  const MS_QUOTE = {
+    A: '「他好像突然开窍了。」',
+    S: '「这个孩子，可能真的能走很远。」',
+    prof: '「这道题他闭着眼都能做。」',
+    省一: '「省一，咱们学校多少年没有过了。」',
+    省队: '「省队名单上有他的名字。」',
+    金牌: '「金牌。拍照的时候手都在抖。」'
+  };
+
+  function pushMilestone(key, title, quote) {
+    state.milestones = state.milestones || {};
+    if (state.milestones[key]) return false;
+    state.milestones[key] = 1;
+    state.milestoneQueue = state.milestoneQueue || [];
+    state.milestoneQueue.push({ key, title, quote });
+    pushLog(`[[b:里程碑]] ${title}`);
+    return true;
+  }
+
+  /** 每周检查一次：模块首次到 A/S、熟练满 100、学生首次省一/省队/金牌 */
+  function checkMilestones() {
+    state.students.forEach(stu => {
+      MODULES.forEach(m => {
+        const tier = TIERS[tierIndex(stu.xp[m] || 0)];
+        if (TIERS.indexOf(tier) >= TIERS.indexOf('A')) {
+          pushMilestone(`A:${stu.id}:${m}`, `${stu.name} · ${m} 首次到 A`, MS_QUOTE.A);
+        }
+        if (tier === 'S') {
+          pushMilestone(`S:${stu.id}:${m}`, `${stu.name} · ${m} 封顶 S`, MS_QUOTE.S);
+        }
+        if ((stu.prof[m] || 0) >= 100) {
+          pushMilestone(`P:${stu.id}:${m}`, `${stu.name} · ${m} 熟练满 100`, MS_QUOTE.prof);
+        }
+      });
+      (stu.contestLog || []).forEach(c => {
+        if (c.award === '省一') pushMilestone(`C1:${stu.id}`, `${stu.name} · 首次省一`, MS_QUOTE['省一']);
+        if (c.qualified) pushMilestone(`C2:${stu.id}`, `${stu.name} · 首次进省队`, MS_QUOTE['省队']);
+        if (c.award === '金牌') pushMilestone(`C3:${stu.id}`, `${stu.name} · 首枚金牌`, MS_QUOTE['金牌']);
+      });
+    });
+  }
+
+  function takeMilestoneToasts() {
+    const list = (state.milestoneQueue || []).slice();
+    state.milestoneQueue = [];
+    return list;
+  }
+
+  /* ====================== 知识观测（测量层） ====================== */
+
+  const MEASURE_TIER_RATE = { D: 0.32, C: 0.49, B: 0.64, A: 0.76, S: 0.90 };
+  function measureRecency(age) {
+    for (const [w, k] of MEASURE.decay) if (age <= w) return k;
+    return 0;
+  }
+  function measureInit(stu) { if (!stu.measure || typeof stu.measure !== 'object') stu.measure = {}; }
+
+  function measureEvidence(stu, mod) {
+    measureInit(stu);
+    const rec = stu.measure[mod];
+    if (!rec || !rec.obs || !rec.obs.length) return { evidence: 0, examE: 0, dailyE: 0, rec: null };
+    let examE = 0, dailyE = 0;
+    rec.obs.forEach(o => {
+      const k = (o.k || 0) * measureRecency(Math.max(0, state.week - o.w));
+      if (o.daily) dailyE += k; else examE += k;
+    });
+    dailyE = Math.min(MEASURE.capDaily, dailyE);
+    return { evidence: examE + dailyE, examE, dailyE, rec };
+  }
+
+  function measureStateOf(evidence) {
+    const T = MEASURE.tiers;
+    if (evidence >= T.exact) return 'exact';
+    if (evidence >= T.approx) return 'approx';
+    if (evidence >= T.rough) return 'rough';
+    return 'none';
+  }
+
+  function rateToTier(rate) {
+    const order = TIERS;
+    let idx = 0;
+    for (let i = 0; i < order.length; i++) if (rate >= MEASURE_TIER_RATE[order[i]] - 0.001) idx = i;
+    const lo = MEASURE_TIER_RATE[order[idx]];
+    const hi = idx + 1 < order.length ? MEASURE_TIER_RATE[order[idx + 1]] : 1;
+    const p = Math.max(0, Math.min(1, (rate - lo) / Math.max(0.01, hi - lo)));
+    return { tier: order[idx], progress: Math.round(p * 100) / 100 };
+  }
+
+  /** 界面用的估计：包含光环（峰值锚定）与勤奋调制 */
+  function measureDisplay(stu, mod) {
+    const { evidence, rec } = measureEvidence(stu, mod);
+    const stateOf = measureStateOf(evidence);
+    if (!rec || rec.est == null) return { state: 'none', tier: '?', progress: 0, evidence, shown: null };
+    const dil = stu.dil || 1;
+    const floor = (rec.peak || 0) - (MEASURE.peakBand - 0.10 * (dil - 0.75));
+    const shown = Math.max(rec.est, floor, 0);
+    const tp = rateToTier(shown);
+    const serious = (rec.obs || []).filter(o => !o.daily).length;
+    return { state: stateOf, tier: tp.tier, progress: tp.progress, evidence, shown, serious };
+  }
+
+  /** 记一次观测：serious=true 是考试/竞赛，false 是日常 */
+  function observeMeasure(stu, mod, rate, weight, serious) {
+    measureInit(stu);
+    const rec = stu.measure[mod] || (stu.measure[mod] = { obs: [], est: null, peak: 0, bad: 0 });
+    rate = Math.max(0, Math.min(1, rate));
+    const dil = stu.dil || 1;
+    if (rec.est == null) rec.est = rate;
+    else {
+      const good = rate >= rec.est;
+      const goodW = 0.45 + 0.10 * Math.max(0, Math.min(1, (dil - 0.75) / 0.75));
+      const w = (good ? goodW : MEASURE.badNews / Math.max(0.5, dil)) * Math.min(1, weight);
+      rec.est += (rate - rec.est) * w;
+    }
+    rec.peak = Math.max(rec.peak || 0, rate);
+    if (serious) {
+      if (rate < (rec.peak || 0) - MEASURE.breakGap) rec.bad = (rec.bad || 0) + 1;
+      else rec.bad = 0;
+      const need = dil >= 1.2 ? MEASURE.breakStreakHardWorker : MEASURE.breakStreak;
+      if (rec.bad >= need) { rec.peak = rate; rec.est = rate; rec.bad = 0; }
+    }
+    rec.obs.push({ w: state.week, k: weight, daily: !serious });
+    if (rec.obs.length > 24) rec.obs.splice(0, rec.obs.length - 24);
+  }
+
+  /** 日常观察：练过这科就记一次，噪声大、权重低 */
+  function observeDaily(stu, mod) {
+    if (!MODULES.concat(EXTRA_MODULES.map(e => e.id)).includes(mod)) return;
+    const base = knowledgeRate(stu, mod);
+    observeMeasure(stu, mod, base + rnd(-1, 1) * 0.10, MEASURE.dailyGain, false);
+  }
+
+  /** 考试观察：按卷面各模块的得分率记 strong 观测 */
+  function observeExam(stu, questions, weight) {
+    const byMod = {};
+    (questions || []).forEach(q => {
+      if (!q || !q.module) return;
+      const b = byMod[q.module] || (byMod[q.module] = { score: 0, points: 0 });
+      b.score += q.score || 0; b.points += q.points || 0;
+    });
+    Object.keys(byMod).forEach(m => {
+      const b = byMod[m];
+      const rate = b.points ? b.score / b.points : 0;
+      observeMeasure(stu, m, rate, weight, true);
+    });
+  }
+
+  /* ====================== 隐藏属性侦察 ====================== */
+
+  const APT_WORDS = [
+    { max: 0.85, word: '弱' },
+    { max: 1.0, word: '中下' },
+    { max: 1.15, word: '中上' },
+    { max: 1.3, word: '强' },
+    { max: 99, word: '极强' }
+  ];
+  function aptWordIndex(v) {
+    for (let i = 0; i < APT_WORDS.length; i++) if (v < APT_WORDS[i].max) return i;
+    return APT_WORDS.length - 1;
+  }
+  function stableBit(str) {
+    let h = 0;
+    for (let i = 0; i < String(str).length; i++) h = (h * 31 + String(str).charCodeAt(i)) % 997;
+    return h % 2;
+  }
+
+  /** 上限的可能集合：确认后 1 档，初步 2 档，未知最多 3 档 */
+  function ceilingSetOf(stu, mod) {
+    const trueTier = (stu.ceil && stu.ceil[mod]) || 'S';
+    const idx = TIERS.indexOf(trueTier);
+    const scout = stu.scout || 0;
+    if (scout >= SCOUT.obsConfirm) return [trueTier];
+    if (scout >= 1) {
+      const dir = stableBit(stu.id + mod) ? -1 : 1;
+      const j = Math.max(0, Math.min(TIERS.length - 1, idx + dir));
+      return Array.from(new Set([TIERS[idx], TIERS[j]])).sort((a, b) => TIERS.indexOf(a) - TIERS.indexOf(b));
+    }
+    const lo = Math.max(0, idx - 1), hi = Math.min(TIERS.length - 1, idx + 1);
+    return TIERS.slice(lo, hi + 1);
+  }
+
+  /** 学习能力的五档词：确认后 1 个词，初步 2 个，未知最多 3 个 */
+  function aptWordOf(stu, mod) {
+    const idx = aptWordIndex((stu.apt && stu.apt[mod]) || 1);
+    const scout = stu.scout || 0;
+    if (scout >= SCOUT.obsConfirm) return [APT_WORDS[idx].word];
+    if (scout >= 1) {
+      const dir = stableBit(stu.id + mod + 'apt') ? -1 : 1;
+      const j = Math.max(0, Math.min(APT_WORDS.length - 1, idx + dir));
+      return Array.from(new Set([idx, j])).sort((a, b) => a - b).map(i => APT_WORDS[i].word);
+    }
+    const lo = Math.max(0, idx - 1), hi = Math.min(APT_WORDS.length - 1, idx + 1);
+    return APT_WORDS.slice(lo, hi + 1).map(w => w.word);
+  }
+
+  function scoutAdd(stu, n) {
+    const before = stu.scout || 0;
+    stu.scout = Math.min(SCOUT.obsConfirm, before + (n || 1));
+    return stu.scout > before;
+  }
+
+  /** 花注意力与钱评估一个学生：只买信息，不涨任何数值 */
+  function assessStudent(sid) {
+    if (state.ended) return false;
+    const stu = state.students.find(s => s.id === sid);
+    if (!stu) return false;
+    if ((stu.scout || 0) >= SCOUT.obsConfirm) { setMsg(`${stu.name} 的上限已经确认过了。`, 'bad'); uiRender(); return false; }
+    if (state.week - (typeof stu.assessWeek === 'number' ? stu.assessWeek : -999) < SCOUT.assessCooldown) {
+      setMsg(`刚评估过 ${stu.name}，${SCOUT.assessCooldown} 回合后再来。`, 'bad'); uiRender(); return false;
+    }
+    if (state.attention < SCOUT.assessAttention) {
+      setMsg(`评估需要 ${SCOUT.assessAttention} 点注意力（当前 ${state.attention}）。`, 'bad'); uiRender(); return false;
+    }
+    if (state.money < SCOUT.assessMoney) {
+      setMsg(`评估需要 ¥${SCOUT.assessMoney}。`, 'bad'); uiRender(); return false;
+    }
+    state.attention -= SCOUT.assessAttention;
+    state.money -= SCOUT.assessMoney;
+    stu.assessWeek = state.week;
+    scoutAdd(stu, 1);
+    setMsg(`评估完成：${stu.name} 的潜力更清楚了（${stu.scout}/${SCOUT.obsConfirm}）。`, 'ok');
+    pushLog(`[[b:评估]] ${stu.name}：观测 ${stu.scout}/${SCOUT.obsConfirm}，−${SCOUT.assessAttention} 注意力 · −¥${SCOUT.assessMoney}。`);
+    save(); uiRender();
+    return true;
+  }
+
+  /** 每周的被动观测：时间 + 外校教练 */
+  function weeklyScout() {
+    if (state.week % SCOUT.timeObsEvery === 0) {
+      state.students.forEach(s => {
+        if ((s.timeObs || 0) >= SCOUT.timeObsCap) return;
+        s.timeObs = (s.timeObs || 0) + 1;
+        scoutAdd(s, 1);
+      });
+    }
+    if (state.week % SCOUT.coachObsEvery === 0) {
+      state.students.forEach(s => {
+        const g = state.groups.find(x => x.id === s.groupId);
+        if (g && coachOfGroup(g.id)) scoutAdd(s, 1);
+      });
+    }
+  }
+
+  /** 月度成长评审：按本月全队等级提升总数发关系点（替代原模拟考的关系点产出） */
+  function runMonthlyReview() {
+    const hist = state.tierHistory || {};
+    let gain = 0;
+    state.students.forEach(s => {
+      MODULES.forEach(m => {
+        const key = s.id + ':' + m;
+        const now = tierIndex(s.xp[m]);
+        const before = typeof hist[key] === 'number' ? hist[key] : now;
+        if (now > before) gain += now - before;
+        hist[key] = now;
+      });
+    });
+    state.tierHistory = hist;
+    const rep = Math.min(REP_GROWTH.cap, Math.floor(gain / REP_GROWTH.perLevel));
+    if (rep > 0) addRep(rep, `月度成长评审：本月全队提升 ${gain} 级`);
+    pushLog(`月度评审：本月全队等级提升 ${gain} 级${rep > 0 ? `，关系点 [[good:+${rep}]]` : '（不足 1 点）'}。`);
+  }
+
   function runMockExam() {
     const eligible = state.students.filter(s => !s.sick && !s.leave && (state.week - (s.joinWeek || 1)) >= MOCK_GRACE && ['高一', '高二', '高三'].includes(gradeLabel(s)));
     if (!eligible.length) {
@@ -2362,10 +2931,13 @@
       const entries = list.map(stu => {
         stu.mockCount = (stu.mockCount || 0) + 1;
         const res = scorePaper(stu, paper, true);
+        const ind = mockRankOf(res.total, diff);
         return {
           sid: stu.id,
           name: stu.name,
           total: res.total,
+          rank: ind.rank,
+          rankTotal: ind.total,
           parts: res.parts,
           qs: withTags(stu, res.questions),
           expected: expectedScoreFor(stu, MODULES, diff)
@@ -2387,6 +2959,11 @@
       });
 
       const avg = Math.round(entries.reduce((n, e) => n + e.total, 0) / entries.length);
+      const best = entries.slice().sort((a, b) => a.rank - b.rank)[0];
+      const prev = (state.mockRank || {})[grade] || null;
+      const rankDelta = prev ? prev.rank - best.rank : null;
+      state.mockRank = state.mockRank || {};
+      state.mockRank[grade] = { week: state.week, avg, rank: best.rank, total: best.rankTotal, name: best.name };
       let rep = 0;
       if (avg > line) {
         rep = 1 + Math.floor((avg - line) / REP_MOCK_STEP);
@@ -2400,7 +2977,7 @@
       if (pass) state.mock.passed += 1;
       if (excellent) state.mock.excellent = (state.mock.excellent || 0) + 1;
 
-      groups.push({ grade, diff, paper, entries, avg, pass, excellent, delta, rep });
+      groups.push({ grade, diff, paper, entries, avg, pass, excellent, delta, rep, rank: best.rank, rankTotal: best.rankTotal, rankName: best.name, rankDelta });
     });
 
     state.lastExam = {
@@ -2411,13 +2988,14 @@
     };
 
     groups.forEach(g => {
-      pushLog(`模拟考（${g.grade} · ${DIFFS[g.diff].name}）：平均 [[b:${g.avg}]]/${EXAM_MAX}，` +
+      const rd = g.rankDelta === null ? '' : (g.rankDelta > 0 ? ` [[good:↑${g.rankDelta}]]` : g.rankDelta < 0 ? ` [[bad:↓${-g.rankDelta}]]` : ' [[calm:—]]');
+      pushLog(`模拟考（${g.grade} · ${DIFFS[g.diff].name}）：平均 [[b:${g.avg}]]/${EXAM_MAX}，最好 ${g.rankName} 全省第 [[b:${g.rank}]]/${g.rankTotal}${rd}，` +
         (g.excellent
           ? `优秀（线 ${excellentLine}）[[good:+¥${MOCK_BONUS_EXCELLENT}]]`
           : g.pass
             ? `达标（线 ${line}）[[good:+¥${MOCK_BONUS}]]`
             : `未达标（线 ${line}），没有奖励`));
-      pushLog(`${g.grade}明细：${g.entries.map(e => `${e.name} ${e.total}`).join(' · ')}`);
+      pushLog(`${g.grade}明细：${g.entries.map(e => `${e.name} ${e.total}（第${e.rank}）`).join(' · ')}`);
     });
   }
 
@@ -2584,6 +3162,16 @@
     }
     state.stamina -= a.stamina;
     state.money -= cost;
+    if (['self', 'class', 'drill', 'camp', 'experiment'].includes(a.id)) {
+      const m0 = MODULES.concat(EXTRA_MODULES.map(e => e.id)).includes(mod) ? mod : uiState.mod;
+      const mem0 = state.students.filter(x => x.groupId === currentGroup().id && !x.sick && !x.leave);
+      mem0.forEach(x => observeDaily(x, m0));
+    }
+    if (a.id === 'knowledge' || a.id === 'camp') {
+      const cg = currentGroup();
+      state.trainedThisWeek = state.trainedThisWeek || {};
+      state.trainedThisWeek[cg.id] = true;
+    }
     state.weekPlan = state.weekPlan || [];
     if (a.kind === 'drill') {
       const modeId = (opts && opts.mode) || 'combo';
@@ -3475,6 +4063,7 @@
     if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
     if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
     if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
+    if (state.pendingIdea) return { key: 'idea', text: '有学生的创意待讨论。' };
     if (prevWeek && contestDoneThisWeek(prevWeek)) return { key: 'contest', text: '本周比赛刚刚结束，查看成绩后再推进。' };
     if (prevWeek && state.lastAcademic && state.lastAcademic.week === prevWeek) return { key: 'academic', text: '本周课内考试已结束。' };
     if ((state.students || []).some(s => (s.stress || 0) >= 85)) return { key: 'stress', text: '有学生压力 ≥85，建议先处理。' };
@@ -3557,7 +4146,7 @@
 
     // 每 4 周一次模拟考（在本周结束时按当前水平出分）
     if (state.week % MOCK_INTERVAL === 0) {
-      runMockExam();
+      runMonthlyReview();
     }
 
     // 正式比赛：市预赛 / 省复赛 / 全国决赛
@@ -3722,6 +4311,7 @@
       recordYearReport(sn);
       if (!state.ended) {
         state.recruitPending = true;
+        buildRecruitPool();
         state.routeNudgeWeek = state.week + 2 + (state.week % 7);
         pushLog(`[[b:招生季]]：7 月到了，去行政楼完成今年的招生，才能进入 8 月。`);
       }
@@ -3761,6 +4351,10 @@
     maybeFlavorEvent();
     maybeTriggerEvent();
     setMsg(shortfall > 0 ? `经费不足：本周缺口 ¥${shortfall}，经费已归零。` : '', shortfall > 0 ? 'bad' : '');
+    weeklyScout();
+    checkMilestones();
+    updateStanding();
+    maybeTriggerIdea();
     save();
     uiRender();
   }
@@ -3854,6 +4448,108 @@
     return { ok: true };
   }
 
+
+  /* ====================== 招生候选池 ====================== */
+
+  function candidateScore(stu) {
+    return MODULES.reduce((n, m) => {
+      const t = measureDisplay(stu, m).tier;
+      return n + Math.max(0, TIERS.indexOf(t));
+    }, 0);
+  }
+
+  /** 招生季开始时生成候选池：每档 名额 + 4 人 */
+  function buildRecruitPool() {
+    if (state.recruitPool && Object.keys(state.recruitPool).length) return state.recruitPool;
+    const pool = {};
+    SOURCE_TIERS.forEach((t, i) => {
+      if (!scoutUnlocked(i)) return;
+      const quota = scoutQuota(i);
+      const n = Math.min(12, (Number.isFinite(quota) ? quota : 8) + RECRUIT_EXTRA);
+      if (n <= 0) return;
+      const list = [];
+      for (let k = 0; k < n; k++) {
+        const id = `c${state.week}_${i}_${k}`;
+        const name = randomNameUnique(new Set(state.students.map(x => x.name).concat(list.map(x => x.name))));
+        const stu = newStudent(id, name, startXPForTier(t), 10 + Math.floor(Math.random() * 20), false, t);
+        stu.joinWeek = state.week;
+        stu.sourceName = t.name;
+        stu.candidateTier = i;
+        list.push(stu);
+      }
+      pool[i] = list;
+    });
+    state.recruitPool = pool;
+    return pool;
+  }
+
+  function findCandidate(id) {
+    const pool = state.recruitPool || {};
+    for (const k of Object.keys(pool)) {
+      const c = pool[k].find(x => x.id === id);
+      if (c) return c;
+    }
+    return null;
+  }
+
+  /** 评估候选人：比校内评估更粗糙（scout 最多 2，永远不确认） */
+  function assessCandidate(id) {
+    const c = findCandidate(id);
+    if (!c) return false;
+    if ((c.scout || 0) >= 2) { setMsg('对这位候选人的了解已经到头了，入学后再评估。', 'bad'); uiRender(); return false; }
+    if (state.week - (typeof c.assessWeek === 'number' ? c.assessWeek : -999) < SCOUT.assessCooldown) { setMsg('刚看过，过几周再来。', 'bad'); uiRender(); return false; }
+    if (state.attention < SCOUT.assessAttention) { setMsg(`需要 ${SCOUT.assessAttention} 点注意力。`, 'bad'); uiRender(); return false; }
+    if (state.money < SCOUT.assessMoney) { setMsg(`需要 ¥${SCOUT.assessMoney}。`, 'bad'); uiRender(); return false; }
+    state.attention -= SCOUT.assessAttention;
+    state.money -= SCOUT.assessMoney;
+    c.assessWeek = state.week;
+    c.scout = Math.min(2, (c.scout || 0) + 1);
+    pushLog(`[[b:候选人评估]] ${c.name}：了解更清楚了（${c.scout}/2，入学后才能确认）。`);
+    save(); uiRender();
+    return true;
+  }
+
+  /** 按勾选入学 */
+  function recruitSelected(ids) {
+    const want = Array.isArray(ids) ? ids : [];
+    if (!want.length) { setMsg('还没有勾选任何候选人。', 'bad'); uiRender(); return false; }
+    const picked = want.map(findCandidate).filter(Boolean);
+    if (!picked.length) { setMsg('候选人不见了。', 'bad'); uiRender(); return false; }
+    const perTier = {};
+    picked.forEach(c => { perTier[c.candidateTier] = (perTier[c.candidateTier] || 0) + 1; });
+    for (const k of Object.keys(perTier)) {
+      if (perTier[k] > scoutQuota(Number(k))) { setMsg(`${SOURCE_TIERS[k] ? SOURCE_TIERS[k].name : ''}级超出名额。`, 'bad'); uiRender(); return false; }
+    }
+    const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+    if (picked.length > space) { setMsg(`教室空位不够：还差 ${picked.length - space} 个。`, 'bad'); uiRender(); return false; }
+    let money = 0, rep = 0;
+    picked.forEach(c => { const t = SOURCE_TIERS[c.candidateTier]; money += t.recruitCost; rep += t.recruitRep; });
+    if (state.money < money) { setMsg(`经费不足：需要 ¥${money}。`, 'bad'); uiRender(); return false; }
+    if (state.reputation < rep) { setMsg(`关系点不足：需要 ${rep}。`, 'bad'); uiRender(); return false; }
+    state.money -= money;
+    state.reputation -= rep;
+    const added = [];
+    picked.forEach(c => {
+      const gid = smallestGroupId();
+      if (!gid) return;
+      c.groupId = gid;
+      c.joinWeek = state.week;
+      state.students.push(c);
+      added.push(`${c.name}（${c.sourceName}）`);
+    });
+    if (added.length) {
+      const star = picked[0];
+      const mod = MODULES[Math.floor(Math.random() * MODULES.length)];
+      if (star.ceil[mod] !== 'S') star.ceil[mod] = 'A';
+      star.apt[mod] = Math.max(star.apt[mod], 1.25);
+    }
+    state.recruitPending = false;
+    state.recruitPool = {};
+    pushLog(`[[b:招生]]：${added.join('、') || '没有招到学生'}，共 ${added.length} 人。`);
+    save(); uiRender();
+    return added.length > 0;
+  }
+
   function recruitStudents(plan) {
     // plan: [县, 市, 省, 全国] 的人数
     const added = [];
@@ -3897,25 +4593,26 @@
   }
 
   function autoRecruitStudents() {
-    // 优先填更高级生源（质量更好），再往下补
-    const plan = SOURCE_TIERS.map(() => 0);
-    let space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
+    const pool = buildRecruitPool();
+    const space = state.groups.reduce((n, g) => n + groupSpace(g.id), 0);
     if (space <= 0) {
       state.recruitPending = false;
       pushLog('[[b:招生]]：教室坐满，今年没能招到学生。');
       save();
       return { ok: false, msg: '教室坐满' };
     }
-    for (let i = SOURCE_TIERS.length - 1; i >= 0 && space > 0; i--) {
+    const picks = [];
+    for (let i = SOURCE_TIERS.length - 1; i >= 0 && picks.length < space; i--) {
       if (!scoutUnlocked(i)) continue;
-      const q = Math.min(scoutQuota(i), space);
-      plan[i] = q;
-      space -= q;
+      const list = (pool[i] || []).slice().sort((a, b) => candidateScore(b) - candidateScore(a));
+      const q = Math.min(scoutQuota(i), space - picks.length);
+      list.slice(0, q).forEach(c => { if (picks.length < space) picks.push(c.id); });
     }
-    return recruitStudents(plan);
+    return recruitSelected(picks);
   }
 
   function skipRecruitSeason() {
+    state.recruitPool = {};
     state.recruitPending = false;
     pushLog('招生季：今年没有招生。');
     save();
@@ -4033,6 +4730,7 @@
       else rng.reseed(rng.newSeed());
     }
     state = newState(opts && opts.neutral);
+    updateStanding();
     setMsg('', '');
     save();
     uiRender();
@@ -4445,6 +5143,27 @@
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
+      if (!obj.mockRank || typeof obj.mockRank !== 'object') obj.mockRank = {};
+      if (obj.standing === undefined) obj.standing = null;
+      if (!Array.isArray(obj.standingHistory)) obj.standingHistory = [];
+      if (typeof obj.inviteDone !== 'number') obj.inviteDone = 0;
+      if (obj.lastInvite === undefined) obj.lastInvite = null;
+      if (!obj.tierHistory || typeof obj.tierHistory !== 'object') obj.tierHistory = {};
+      if (!obj.recruitPool || typeof obj.recruitPool !== 'object') obj.recruitPool = {};
+      if (!obj.milestones || typeof obj.milestones !== 'object') obj.milestones = {};
+      if (!Array.isArray(obj.milestoneQueue)) obj.milestoneQueue = [];
+      if (!obj.trainedThisWeek || typeof obj.trainedThisWeek !== 'object') obj.trainedThisWeek = {};
+      if (obj.pendingIdea === undefined) obj.pendingIdea = null;
+      if (!obj.ideaCount || typeof obj.ideaCount !== 'object') obj.ideaCount = {};
+      if (!obj.epiphany || typeof obj.epiphany !== 'object') obj.epiphany = {};
+      (obj.students || []).forEach(s => {
+        if (typeof s.scout !== 'number') s.scout = 0;
+        if (!s.measure || typeof s.measure !== 'object') s.measure = {};
+        if (typeof s.timeObs !== 'number') s.timeObs = 0;
+        if (typeof s.assessWeek !== 'number') s.assessWeek = -999;
+      });
+      if (obj.lastIdea === undefined) obj.lastIdea = null;
+      (obj.groups || []).forEach(g => { if (typeof g.ideaCooldown !== 'number') g.ideaCooldown = -999; });
       uiState = normalizeUI(obj.ui);
       delete obj.ui;
       if (key === SAVE_BAK_KEY) loadedFromBackup = true;
@@ -4480,7 +5199,7 @@
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
-    scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
+    ATTENTION, SCOUT, IDEA, INVITATIONS, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
@@ -4501,7 +5220,7 @@
     coachDispositionMul, coachManageCostMul, coachManageMaintMul, coachAddStress, coachAddDisposition, allocateCoachSkill,
     respecCoach, weeklyCost, rnd, rollAround, rollStress, rollCampActual,
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
-    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, bondRetireMul, bondAcademicMul,
+    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, pushLog, setMsg, examHeatKey, examPrice,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,

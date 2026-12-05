@@ -642,11 +642,11 @@ if (stale >= 3) {
 
 静态稿文件（浏览器直接打开）：
 
-- [`design/ui-main.html`](design/ui-main.html) — 主界面：顶栏注意力、组级课表、同课表 debuff、双指数学生列表、推进坞
-- [`design/ui-schedule.html`](design/ui-schedule.html) — 课表编辑弹窗 + 学生详情（知识/熟练/记忆/风格熟练/亲和图鉴）
-- [`design/ui-exam.html`](design/ui-exam.html) — 省复赛卷面（每题模块+风格+难度）、阶段报告、第 2 次考纲改革预告
+- [`design/mocks/ui-main.html`](design/mocks/ui-main.html) — 主界面：顶栏注意力、组级课表、同课表 debuff、双指数学生列表、推进坞
+- [`design/mocks/ui-schedule.html`](design/mocks/ui-schedule.html) — 课表编辑弹窗 + 学生详情（知识/熟练/记忆/风格熟练/亲和图鉴）
+- [`design/mocks/ui-exam.html`](design/mocks/ui-exam.html) — 省复赛卷面（每题模块+风格+难度）、阶段报告、第 2 次考纲改革预告
 
-截图：`design/ui-main.png`、`design/ui-schedule.png`、`design/ui-exam.png`。
+（原型截图已删除，仅保留 HTML。）
 
 关键界面约定：
 1. 顶栏常驻 **注意力 ⚡ x/10**；

@@ -1,0 +1,140 @@
+// 知识观测：日常只能粗估 / 考试推高证据 / 光环与破除 / 存档迁移
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
+
+function makeEnv() {
+  const els = new Map();
+  const el = () => ({ innerHTML: '', textContent: '', style: {} });
+  const document = { getElementById(id) { if (!els.has(id)) els.set(id, el()); return els.get(id); }, addEventListener() {} };
+  const store = new Map();
+  const sandbox = {
+    document,
+    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    confirm: () => true, console
+  };
+  sandbox.window = sandbox; sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: 'game.js' });
+  return { sandbox, store };
+}
+
+const fail = [];
+const check = (ok, msg) => { if (!ok) fail.push(msg); };
+const env = makeEnv();
+const G = env.sandbox.window.PhysCoach;
+const raw = G.reset.bind(G);
+G.reset = (opts) => raw(Object.assign({ neutral: true }, opts || {}));
+const C = G.constants;
+const MODS = C.MODULES;
+
+/* ---------- 日常：只能到粗估 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const s = st.students[0];
+  s.xp['力学'] = 620;      // 真实 B
+  s.dil = 1;
+  s.measure = {};
+  st.week = 1;
+  for (let i = 0; i < 12; i++) { st.week += 1; G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.dailyGain, false); }
+  const m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'rough', `日常 12 周后应为粗估，实际 ${m.state}`);
+  check(m.tier === 'B', `日常估出的档位应接近真值 B，实际 ${m.tier}`);
+}
+
+/* ---------- 考试：一次粗估、两次大概 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const s = st.students[0];
+  s.measure = {};
+  s.dil = 1;
+  st.week = 1;
+  G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.examGain, true);
+  let m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'rough', `一次考试后应为粗估，实际 ${m.state}`);
+  st.week += 2;
+  G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.examGain, true);
+  m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'approx', `两次考试后应为大概，实际 ${m.state}`);
+}
+
+/* ---------- 光环：一次高光后，坏成绩不降档 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const s = st.students[0];
+  s.measure = {};
+  s.dil = 1;
+  st.week = 1;
+  G.observeMeasure(s.id, '力学', 0.90, C.MEASURE.examGain, true);   // 高光
+  const peakTier = G.measureDisplay(s.id, '力学').tier;
+  st.week += 2; G.observeMeasure(s.id, '力学', 0.50, C.MEASURE.examGain, true);
+  const t1 = G.measureDisplay(s.id, '力学').tier;
+  st.week += 2; G.observeMeasure(s.id, '力学', 0.50, C.MEASURE.examGain, true);
+  const t2 = G.measureDisplay(s.id, '力学').tier;
+  check(t2 === t1, `光环期内应稳住档位（${t1} → ${t2}）`);
+  st.week += 2; G.observeMeasure(s.id, '力学', 0.50, C.MEASURE.examGain, true);
+  const broken = G.measureDisplay(s.id, '力学').tier;
+  check(broken !== t2 || broken !== peakTier, `连续 3 次下滑后应触发破除（${peakTier} → ${t1} → ${t2} → ${broken}）`);
+}
+
+/* ---------- 勤奋：越勤奋，坏消息越难拉低 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const a = st.students[0], b = st.students[1];
+  [a, b].forEach(x => { x.measure = {}; x.dil = x === a ? 1.5 : 0.75; });
+  st.week = 1;
+  [a, b].forEach(x => G.observeMeasure(x.id, '力学', 0.90, 1.0, true));
+  st.week += 2;
+  [a, b].forEach(x => G.observeMeasure(x.id, '力学', 0.50, 1.0, true));
+  const ea = G.measureDisplay(a.id, '力学'), eb = G.measureDisplay(b.id, '力学');
+  check(ea.shown >= eb.shown, `勤奋高者应更被高看：${ea.shown.toFixed(2)} vs ${eb.shown.toFixed(2)}`);
+}
+
+/* ---------- 存档迁移 ---------- */
+{
+  const st = G.getState();
+  delete st.students[0].measure;
+  const API = env.sandbox.window.GameEngine.api;
+  API.save();
+  const back = API.load();
+  check(back && back.students[0].measure && typeof back.students[0].measure === 'object', '读档后应补 measure');
+}
+
+
+/* ---------- 招生：入学即「考过一次」 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const s = st.students[0];
+  check(s.measure && Object.keys(s.measure).length === MODS.length, '新生应有全部模块的初始观测');
+  const m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'rough', `入学后应为粗估，实际 ${m.state}`);
+  check(m.serious >= 1, '新生应已有一次 serious 观测');
+}
+
+/* ---------- 邀请赛计入观测 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  st.week = 4;
+  st.students.forEach(x => { x.joinWeek = -40; x.sick = false; x.stress = 0; x.xp = Object.fromEntries(MODS.map(m => [m, 1200])); x.measure = {}; });
+  st.stamina = C.MAX_STAMINA;
+  st.money = 50000;
+  st.attention = C.ATTENTION.cap;
+  const before = MODS.reduce((n, m) => n + (G.measureDisplay(st.students[0].id, m).serious || 0), 0);
+  G.runInvitational('gold');
+  const after = MODS.reduce((n, m) => n + (G.measureDisplay(st.students[0].id, m).serious || 0), 0);
+  check(after > before, `邀请赛应计入观测（${before} → ${after}）`);
+}
+
+if (fail.length) {
+  console.error('FAIL 知识观测：\n - ' + fail.join('\n - '));
+  process.exit(1);
+}
+console.log('PASS 知识观测：日常粗估 / 考试升级 / 光环与破除 / 勤奋调制 / 迁移 全部通过');
