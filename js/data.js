@@ -109,15 +109,15 @@ const ACHIEVEMENTS = [
     check: s => (s.schoolRating || 0) >= 3 },
   { id: 'rating_sheng', name: '省示范', desc: '评级达到省示范', cat: '评估', tier: 'gold',
     check: s => (s.schoolRating || 0) >= 4 },
-  { id: 'three_excellent', name: '三连优', desc: '连续 3 年评估优秀', cat: '评估', tier: 'gold',
+  { id: 'three_excellent', name: '三连省一', desc: '连续 3 个学年都拿到省一', cat: '评估', tier: 'gold',
     check: s => {
       const ys = (s.yearly || []).slice(-3);
-      return ys.length === 3 && ys.every(y => y.edu && y.edu.result === 'excellent');
+      return ys.length === 3 && ys.every(y => y.awards && (y.awards['省一'] || 0) >= 1);
     } },
   { id: 'fame200', name: '传奇教练', desc: '名声达到 200', cat: '评估', tier: 'gold',
     check: s => (s.fame || 0) >= 200 },
-  { id: 'comeback', name: '起死回生', desc: '评级跌到普通以下后重回市重点', cat: '评估', tier: 'silver',
-    check: s => !!s.ratingLow && (s.schoolRating || 0) >= 3 }
+  { id: 'comeback', name: '起死回生', desc: '经费曾跌破 ¥1,000，后来重新攒到 ¥20,000', cat: '评估', tier: 'silver',
+    check: s => !!s.wasBroke && (s.money || 0) >= 20000 }
 ];
 
 // 日志趣味小事件（纯文本，不改状态）

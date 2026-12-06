@@ -47,5 +47,25 @@ check(!!p.unlocked.money100w, '百万富翁没解锁');
 check(p.points === base + 2 + 8 + 3, '分数合计不对：' + p.points);
 check(G.getState().fame === 200, '成就检查不应改状态');
 
+
+/* 两个曾经的不可达成就：三连省一 / 起死回生 */
+{
+  G.reset({ neutral: true });
+  const s3 = G.getState();
+  s3.yearly = [
+    { season: 1, awards: { '省一': 1 } },
+    { season: 2, awards: { '省一': 2 } },
+    { season: 3, awards: { '省一': 1 } }
+  ];
+  G.checkAchievements();
+  check(!!G.achievements().unlocked.three_excellent, '连续 3 年省一没有解锁三连省一');
+
+  const s4 = G.getState();
+  s4.wasBroke = true;
+  s4.money = 20000;
+  G.checkAchievements();
+  check(!!G.achievements().unlocked.comeback, '经费翻身没有解锁起死回生');
+}
+
 if (fail.length) { console.log('FAIL:'); fail.forEach(f => console.log(' - ' + f)); process.exit(1); }
 console.log('PASS: 成就（解锁 / 去重 / 跨存档 / 成就点）');

@@ -1803,9 +1803,11 @@
       schoolRating: 2,
       upgradeCd: 0,
       ratingLow: false,
+      wasBroke: false,
       yearEval: { provFirst: 0, deficits: 0 },
       stats: { provFirst: 0, team: 0, natGold: 0, camp: 0 },
       ratingLow: false,
+      wasBroke: false,
       routeNudgeWeek: 4,
       flavorSeed: 0,
       lastFlavorWeek: -99,
@@ -4338,6 +4340,7 @@
     const shortfall = net < 0 ? -net : 0;
     if (shortfall > 0) state.yearEval.deficits = (state.yearEval.deficits || 0) + 1;
     state.money = Math.max(0, net);
+    if (state.money < 1000) state.wasBroke = true;
     if (shortfall > 0) {
       pushLog(`[[warn:经费不足]]：本周财政补贴 [[good:+¥${income}]]、支出 [[bad:-¥${cost}]]，缺口 [[b:¥${shortfall}]]，经费归零。`);
     } else {
@@ -5346,6 +5349,7 @@
       }
       if (typeof obj.upgradeCd !== 'number') obj.upgradeCd = 0;
       if (typeof obj.ratingLow !== 'boolean') obj.ratingLow = false;
+      if (typeof obj.wasBroke !== 'boolean') obj.wasBroke = false;
       if (!obj.stats || typeof obj.stats !== 'object') obj.stats = { provFirst: 0, team: 0, natGold: 0, camp: 0 };
       (obj.students || []).forEach(s => { if (s.route && !ROUTES.some(r => r.id === s.route)) delete s.route; });
       if (typeof obj.eduLow !== 'boolean') obj.eduLow = false;
