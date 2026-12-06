@@ -104,11 +104,11 @@ const ACHIEVEMENTS = [
     check: s => (s.coachList || []).filter(c => c.level === 3).length >= 3 },
   // 评估与名声
   { id: 'rating_qu', name: '区重点', desc: '评级达到区重点', cat: '评估', tier: 'bronze',
-    check: s => (s.eduTrust || 0) >= 40 },
+    check: s => (s.schoolRating || 0) >= 2 },
   { id: 'rating_shi', name: '市重点', desc: '评级达到市重点', cat: '评估', tier: 'silver',
-    check: s => (s.eduTrust || 0) >= 60 },
+    check: s => (s.schoolRating || 0) >= 3 },
   { id: 'rating_sheng', name: '省示范', desc: '评级达到省示范', cat: '评估', tier: 'gold',
-    check: s => (s.eduTrust || 0) >= 80 },
+    check: s => (s.schoolRating || 0) >= 4 },
   { id: 'three_excellent', name: '三连优', desc: '连续 3 年评估优秀', cat: '评估', tier: 'gold',
     check: s => {
       const ys = (s.yearly || []).slice(-3);
@@ -116,8 +116,8 @@ const ACHIEVEMENTS = [
     } },
   { id: 'fame200', name: '传奇教练', desc: '名声达到 200', cat: '评估', tier: 'gold',
     check: s => (s.fame || 0) >= 200 },
-  { id: 'comeback', name: '起死回生', desc: '信任跌到 20 以下后重回 60', cat: '评估', tier: 'silver',
-    check: s => !!s.eduLow && (s.eduTrust || 0) >= 60 }
+  { id: 'comeback', name: '起死回生', desc: '评级跌到普通以下后重回市重点', cat: '评估', tier: 'silver',
+    check: s => !!s.ratingLow && (s.schoolRating || 0) >= 3 }
 ];
 
 // 日志趣味小事件（纯文本，不改状态）
@@ -138,7 +138,7 @@ const FLAVOR_EVENTS = [
     text: () => { const cand = state.students.filter(x => (x.bond || 50) >= 70); const x = cand[state.week % cand.length] || {}; return `${x.name || '一名学生'} 在周记里写：“想成为教练这样的人。”`; } },
   { id: 'store', text: () => '校门口小卖部的辣条涨价五毛，学生们怨声载道。' },
   { id: 'visit', text: () => '隔壁学校来交流，在训练馆门口看了很久才走。' },
-  { id: 'lowTrust', cond: s => (s.eduTrust || 0) < 40,
+  { id: 'lowTrust', cond: s => (s.schoolRating || 0) <= 1,
     text: () => '教育局的车在校门口停了一会儿，又开走了。' },
   { id: 'exam', cond: s => !!s.lastExam,
     text: () => '有学生在成绩单背面写满了演算，舍不得扔。' }
@@ -163,6 +163,7 @@ const EDU = {
     { provFirst: 4, condition: 13 }
   ],
   trust: { excellent: 15, pass: 5, warn: -10, fail: -25 },
+  upgradeStrength: [0, 20, 40, 60, 80],   // 申请升级所需的学校实力
   reward: { excellent: 8000, pass: 6000, repExcellent: 8, repPass: 3 },
   grants: [0, 0, 3000, 6000, 10000],
   ratings: [
@@ -181,10 +182,13 @@ const GLOBAL_LEARN_MUL = 3.0;   // v8：训练/复习分流后提高知识收益
 const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
 const WEEKLY_COST_PER_STUDENT = 100;   // 每周每个学生的固定成本
-// 新校生均补贴：前 2 学年每周 min(cap, perStudent × 学生数)，计入学费
-const NEWBIE_SUBSIDY = { perStudent: 40, cap: 300, weeks: 48 };
-const BASE_INCOME = 60;
-const INCOME_PER_POINT = 14;   // 初始 XP 上调后，单价下调以维持开局资金压力
+
+// 财政补贴（取代学费）：前 48 周高一点，之后进入稳态
+const SUBSIDY = {
+  // 生均财政补贴 = min(cap, (base + 学校实力 × perStrength) × 学生数)
+  early: { base: 40, perStrength: 1.2, cap: 700, weeks: 48 },
+  late:  { base: 70, perStrength: 2.6, cap: 1300 }
+};
 
 const STRESS_MAX = 100;   // 超过这个值，周末病倒
 const STRESS_HIGH = 70;   // 高于这个值，学习收益打八折
@@ -757,7 +761,7 @@ const SCHOOL_LEVEL_LABEL = { county: '区级', city: '市级', province: '省级
 
 // 拨款池：每月发放，按实力份额分配
 const FUNDING = {
-  pools: { county: 60000, city: 160000, province: 400000 },
+  pools: { county: 75000, city: 200000, province: 500000 },
   basic: 0.25,      // 基础份额（均分）
   exp: 0.8,         // 实力压缩指数
   floor: 0.95,      // 平滑下限

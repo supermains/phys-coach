@@ -476,7 +476,7 @@
         <div>
           <div class="stat-label">经费</div>
           <div class="stat-value tabnum">¥${state.money.toLocaleString('zh-CN')}</div>
-          <div class="stat-sub">学费 +¥${weeklyIncome(state)}${sub ? `（含补贴 ¥${sub}）` : ''} · 支出 ¥${weeklyCost()} · 关系点 ${state.reputation}</div>
+          <div class="stat-sub">财政补贴 +¥${weeklyIncome(state)} · 支出 ¥${weeklyCost()} · 关系点 ${state.reputation}</div>
         </div>
       </div>
       <div class="card stat">
@@ -1251,9 +1251,9 @@
     return `<div class="eval-overlay">
       <div class="eval-panel">
         <div class="eval-kicker">教育局 · 年度办学评估 <button class="btn-ghost eval-help" type="button" data-help-section="eval">说明</button></div>
-        <div class="eval-title">第 ${e.season} 学年 · ${EVAL_LABEL[e.result]}</div>
+        <div class="eval-title">第 ${e.season} 学年 · ${e.mode === 'upgrade' ? '办学评估' : EVAL_LABEL[e.result]}</div>
         <div class="eval-checks">${rows}</div>
-        <div class="eval-trust">信任 ${e.trustBefore} → <b>${e.trustAfter}</b> · 评级 ${e.rating}</div>
+        <div class="eval-trust">评级 <b>${e.rating}</b>${e.mode === 'upgrade' ? ` · 实力 ${e.strength}/${e.strengthNeed}` : ''}</div>
         <div class="eval-gain">${e.reward ? `奖金 ¥${e.reward.toLocaleString('zh-CN')} · ` : ''}${e.grant ? `评级拨款 ¥${e.grant.toLocaleString('zh-CN')}` : ''}${!e.reward && !e.grant ? '本次没有拨款' : ''}</div>
         <div class="eval-quote">“${EVAL_QUOTE[e.result]}”</div>
         <button class="btn-primary eval-continue" data-eval-close="1" type="button">知道了</button>
@@ -1274,6 +1274,28 @@
     </div>`;
   }
 
+
+  function renderUpgradeCard() {
+    const req = upgradeRequirements ? upgradeRequirements() : null;
+    if (!req) return '';
+    if (req.max) {
+      return `<div class="card upgrade-card"><div class="card-head"><span class="card-title">办学评估</span><span class="card-note">已是最高评级</span></div>
+        <div class="upg-row">当前评级：<b>${eduRating().name}</b></div></div>`;
+    }
+    const left = Math.max(0, Math.round(req.strengthNeed - playerStrengthOf()));
+    const cd = Math.max(0, (state.upgradeCd || 0) - state.week);
+    const t = req.target || {};
+    const can = left <= 0 && cd <= 0 && !state.ended;
+    return `<div class="card upgrade-card">
+      <div class="card-head"><span class="card-title">办学评估</span><span class="card-note">${eduRating().name} → ${req.rating.name}</span></div>
+      <div class="upg-row">实力：<b>${Math.round(playerStrengthOf())}</b> / 需要 <b>${req.strengthNeed}</b>${left > 0 ? `（还差 ${left}）` : ' ✓'}</div>
+      <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 ${(state.yearEval && state.yearEval.deficits) || 0}</div>
+      ${cd > 0 ? `<div class="upg-row bad">冷却中：还需 ${cd} 周</div>` : ''}
+      <button class="btn-primary upg-btn" type="button" data-upgrade-apply="1" ${can ? '' : 'disabled'}>申请评估</button>
+      <div class="upg-note">通过后评级 +1，可进入更大的拨款池；失败半年后可再申请。</div>
+    </div>`;
+  }
+
   function renderAdmin() {
     const adminTab = ['source', 'staff', 'facility', 'partner'].includes(uiState.adminTab) ? uiState.adminTab : 'source';
     const tabs = [
@@ -1282,6 +1304,7 @@
       ['facility', '设施'],
       ['partner', '合作']
     ].map(([id, label]) => `<button class="subtab ${adminTab === id ? 'on' : ''}" data-admin-tab="${id}" type="button">${label}</button>`).join('');
+    const upgradeCard = renderUpgradeCard();
     let body = '';
     if (adminTab === 'source') {
       body = `<div class="grid single"><div class="col">${renderSourceCard()}</div></div>`;
@@ -1299,8 +1322,9 @@
     }
     return `
       <div class="stats">${renderStats()}</div>
-      <div class="subtabs">${tabs}</div>
       <div class="msg ${uiMsg.tone}" aria-live="polite">${uiMsg.text}</div>
+      ${upgradeCard}
+      <div class="subtabs">${tabs}</div>
       ${body}`;
   }
 
@@ -1491,8 +1515,8 @@
       const inRetireWeek = !!(state.retire && state.retire.list.length);
       lines.push(`目标：<b>${esc(stu.name)}</b>（劝退后立即离队，不可撤销）`);
       lines.push(inRetireWeek
-        ? '退役周：全队压力 <b>+5</b>，<b>不扣学费</b>（代价减半）'
-        : '代价：全队压力 <b>+10</b>，学费 <b>−20%</b> 两周');
+        ? '退役周：全队压力 <b>+5</b>，<b>不扣财政补贴</b>（代价减半）'
+        : '代价：全队压力 <b>+10</b>，财政补贴 <b>−20%</b> 两周');
       lines.push('消耗：体力 1 · 免费');
       return `<div class="preview">${lines.join('<br>')}</div>`;
     }
@@ -2240,7 +2264,7 @@
       : `下次模拟考：${nwInfo.label} ${nwInfo.halfName}（还有 ${nextMock - state.week} 回合）`;
     const mLine = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
     const mockHint = `${mockWhen} · 达标 ${mLine} · 优秀 ${mLine + 60} · 当前预估 <b class="${estimate >= mLine ? 'est-ok' : 'est-bad'}">${estimate}</b>`;
-    const subLeft = Math.max(0, NEWBIE_SUBSIDY.weeks - state.week + 1);
+    const subLeft = Math.max(0, (typeof SUBSIDY !== 'undefined' ? SUBSIDY.early.weeks : 48) - state.week + 1);
     const subLine = subLeft > 0 ? `<br>教育局补贴期：剩 ${subLeft} 回合 · 本周 +¥${newbieSubsidy(state)}` : '';
     return `
       <div class="card week-card" id="weekCard">
@@ -3224,7 +3248,7 @@
     const eduBadge = document.getElementById('eduBadge');
     if (eduBadge) {
       const r = eduRating();
-      eduBadge.textContent = `教育局 · ${r.name} · 信任 ${state.eduTrust}`;
+      eduBadge.textContent = `教育局 · ${r.name} · 实力 ${Math.round(state.playerStrength || 0)}`;
       if (eduBadge.dataset) eduBadge.dataset.rating = String(r.id);
     }
     const seedBadge = document.getElementById('seedBadge');
@@ -3311,7 +3335,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-result-close],[data-result-open],[data-sfx-toggle]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply]')
       : null;
 
     if (el) {

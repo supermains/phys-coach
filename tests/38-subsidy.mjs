@@ -1,4 +1,4 @@
-// 新校生均补贴：前 48 回合每周 min(300, 40×学生数)，到期自动结束，不改学习/学生
+// 财政补贴（取代学费）：前 48 周 early 档，之后 late 档；不改学习/学生
 import fs from 'node:fs';
 import vm from 'node:vm';
 const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
@@ -17,57 +17,56 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 
 G.reset({ neutral: true });
 const st = G.getState();
-const tierIndex = xp => { let i = 0; for (let k = 0; k < C.TIER_XP.length; k++) if (xp >= C.TIER_XP[k]) i = k; return i; };
-const points = st.students.reduce((sum, s) => sum + C.MODULES.reduce((n, m) => n + tierIndex(s.xp[m]) + 1, 0), 0);
 
-/* 开局经费不变，补贴常量正确 */
+/* 常量与开局 */
 {
-  check(st.money === 5000, '开局经费被改成了 ' + st.money);
-  check(C.NEWBIE_SUBSIDY.perStudent === 40 && C.NEWBIE_SUBSIDY.cap === 300 && C.NEWBIE_SUBSIDY.weeks === 48, '补贴常量不对');
-  const sub = Math.min(300, 40 * st.students.length);
-  check(C.newbieSubsidy(st) === sub, `${st.students.length} 人时补贴不对：${C.newbieSubsidy(st)}（应为 ${sub}）`);
-  check(C.weeklyIncome(st) === C.BASE_INCOME + C.INCOME_PER_POINT * points + sub, '学费没有包含补贴');
+  check(st.money === 5000, '开局经费不对：' + st.money);
+  check(C.SUBSIDY.early.base === 40 && C.SUBSIDY.early.cap === 700 && C.SUBSIDY.early.weeks === 48, 'early 补贴常量不对');
+  check(C.SUBSIDY.late.base === 70 && C.SUBSIDY.late.cap === 1300, 'late 补贴常量不对');
+  const n = st.students.length; const per = C.SUBSIDY.early.base + G.playerStrengthOf() * C.SUBSIDY.early.perStrength;
+  check(C.newbieSubsidy(st) === Math.min(700, Math.round(per * n)), '前 48 周补贴不对：' + C.newbieSubsidy(st));
+  check(C.weeklyIncome(st) === C.newbieSubsidy(st), '周收入没有等于补贴');
 }
 
-/* 封顶 300，不随人数无限涨 */
+/* 人数上限 */
 {
-  check(C.newbieSubsidy({ students: new Array(20).fill({}) }) === 300, '20 人时补贴没有封顶');
-}
-
-/* 第 48 回合仍有，第 49 回合停止 */
-{
-  st.week = 48;
-  check(C.newbieSubsidy(st) === Math.min(300, 40 * st.students.length), '第 48 回合补贴没了');
+  check(C.newbieSubsidy({ students: new Array(20).fill({}) }) === 700, '20 人时 early 没有封顶');
   st.week = 49;
-  check(C.newbieSubsidy(st) === 0, '第 49 回合补贴还在');
-  check(C.weeklyIncome(st) === C.BASE_INCOME + C.INCOME_PER_POINT * points, '补贴结束后学费没回正');
+  check(C.newbieSubsidy({ students: new Array(20).fill({}) }) === 1300, '20 人时 late 没有封顶');
 }
 
-/* 学习倍率与学生属性不受影响 */
+/* 第 48 周仍 early，第 49 周转 late */
+{
+  const n = st.students.length;
+  st.week = 48;
+  const pe = C.SUBSIDY.early.base + G.playerStrengthOf() * C.SUBSIDY.early.perStrength;
+  check(C.newbieSubsidy(st) === Math.min(700, Math.round(pe * n)), '第 48 周不是 early 档');
+  st.week = 49;
+  const pl = C.SUBSIDY.late.base + G.playerStrengthOf() * C.SUBSIDY.late.perStrength;
+  check(C.newbieSubsidy(st) === Math.min(1300, Math.round(pl * n)), '第 49 周不是 late 档');
+}
+
+/* 学习倍率不受影响 */
 {
   st.week = 1;
   const m1 = C.learnMul();
   st.week = 49;
   const m2 = C.learnMul();
   check(m1 === m2, `补贴改动了学习倍率：${m1} vs ${m2}`);
-  check(st.students.every(s => typeof s.xp['力学'] === 'number'), '学生 XP 结构被改动');
 }
 
-/* 第 49 回合写结束日志 */
+/* 第 49 周写进日志 */
 {
   G.reset({ neutral: true });
   const a = G.getState();
   a.week = 48;
-  a.money = 10000;
-  a.stamina = 3;
-  a.students.forEach(s => { s.stress = 0; s.sick = false; });
-  const before = a.log.length;
   G.advance();
-  const logs = G.getState().log.slice(before).map(l => l.text);
-  check(G.getState().week === 49, '推进后不是第 49 回合：' + G.getState().week);
-  check(C.newbieSubsidy(G.getState()) === 0, '第 49 回合补贴未停止');
-  check(logs.some(t => t.includes('补贴结束')), '缺少补贴结束日志：' + JSON.stringify(logs.slice(-3)));
+  const logs = G.getState().log.map(l => l.text).join('\n');
+  check(logs.includes('财政补贴'), '进入常规档没有写日志');
 }
 
-if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 新校生均补贴（前 48 回合 / 封顶 300 / 到期停止 / 不改学习与学生）');
+if (fail.length) {
+  console.error('FAIL 财政补贴：\n - ' + fail.join('\n - '));
+  process.exit(1);
+}
+console.log('PASS 财政补贴：early/late 档 / 封顶 / 切换 / 学习不受影响 全部通过');

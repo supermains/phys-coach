@@ -71,7 +71,7 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
   check(API.weeklyIncome(st()) + st().money < API.weeklyCost(), '测试前提失败：预计余额不为负');
   r = API.advanceAuto(1);
   check(r.weeks === 0 && r.pause.key === 'money', '预计赤字没有阻断：' + JSON.stringify(r));
-  check(/学费/.test(r.pause.text) && /支出/.test(r.pause.text) && /¥/.test(r.pause.text), '经费暂停没有说明学费/支出/金额：' + r.pause.text);
+  check(/财政补贴/.test(r.pause.text) && /支出/.test(r.pause.text) && /¥/.test(r.pause.text), '经费暂停没有说明补贴/支出/金额：' + r.pause.text);
 
   reset();
   st().clock.pauseSettings = noPause();

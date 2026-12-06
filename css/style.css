@@ -1743,3 +1743,11 @@ body.auto-running .acts .act { pointer-events: none; }
   .ace-row em{font-style:normal;color:#8a7f70}
   .ace-row strong{text-align:right}
   @media (max-width:900px){.sch-row{grid-template-columns:12px 90px 1fr 60px 30px}.sch-motto,.sch-ace{display:none}}
+
+  /* ===== 办学评估卡 ===== */
+  .upgrade-card{margin-bottom:12px}
+  .upg-row{font-size:12px;color:#5a5248;margin:3px 0}
+  .upg-row b{color:#2b2a27}
+  .upg-row.bad{color:#c0392b}
+  .upg-btn{width:auto;min-width:120px;margin:10px 0 6px;padding:7px 18px}
+  .upg-note{font-size:10px;color:#8a7f70}

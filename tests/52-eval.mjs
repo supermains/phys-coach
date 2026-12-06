@@ -1,11 +1,11 @@
-// 教育局年度评估：三项判定 / 信任增减 / 评级门槛 / 失败结局
+// 办学评估：主动申请升级 / 实力门槛 / 检查项 / 冷却 / 评级与同区间切换 / 迁移
 import fs from 'node:fs';
 import vm from 'node:vm';
 const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
 const els = new Map();
 const document = {
   getElementById(id) { if (!els.has(id)) els.set(id, { innerHTML: '', textContent: '', style: {} }); return els.get(id); },
-  addEventListener() {}, querySelector() { return null; }
+  addEventListener() {}, querySelector() { return null; }, body: { appendChild() {} }
 };
 const store = new Map();
 const sb = { document, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) }, confirm: () => true, console };
@@ -17,74 +17,76 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
 /* 初始评级 */
 {
   const st = fresh();
-  check(st.eduTrust === 50, '初始信任不是 50：' + st.eduTrust);
-  check(G.rating().name === '区重点', '初始评级不是区重点：' + G.rating().name);
+  check(st.schoolRating === 2, '初始评级不是区重点(2)：' + st.schoolRating);
+  check(G.rating().name === '区重点', '评级名称不对：' + G.rating().name);
 }
 
-/* 第 1 学年竞赛豁免：不要求省一，仍评估办学条件/财务 */
+/* 需求：区重点 → 市重点需要实力 60 */
 {
   const st = fresh();
+  const req = G.upgradeRequirements();
+  check(req.next === 3 && req.rating.name === '市重点', '下一级不是市重点：' + JSON.stringify(req.rating));
+  check(req.strengthNeed === 60, '实力门槛不是 60：' + req.strengthNeed);
+}
+
+/* 实力不足不能申请 */
+{
+  const st = fresh();
+  st.playerStrength = 30;
+  check(G.evaluate() === false, '实力不足时不应通过');
+  check(st.schoolRating === 2, '实力不足却升了评级');
+}
+
+/* 检查项不满足 → 失败 + 冷却 12 周 */
+{
+  const st = fresh();
+  st.playerStrength = 70;
   st.yearEval = { provFirst: 0, deficits: 0 };
-  const ev = G.evaluate(1);
-  check(ev.checks[0].exempt === true, '第 1 学年竞赛项没有豁免');
-  check(ev.result === 'pass', '第 1 学年豁免省一后应为合格：' + ev.result);
-  check(ev.trustAfter === 55, '合格信任应为 55：' + ev.trustAfter);
-  check(st.yearEval.provFirst === 0 && st.yearEval.deficits === 0, '评估后年度计数没清零');
+  const before = st.upgradeCd;
+  check(G.evaluate() === false, '检查项不足时不应通过');
+  check(st.schoolRating === 2, '失败却升了评级');
+  check(st.upgradeCd === st.week + 12, '失败冷却不是 12 周：' + st.upgradeCd + ' vs ' + (st.week + 12));
+  // 冷却期内不能再次申请
+  check(G.evaluate() === false, '冷却期内不应能再次申请');
 }
 
-/* 第 2 学年起恢复省一要求；1 项达标 → 警示，信任 -10 */
+/* 满足条件 → 通过，评级 +1 且同区间切到市级 */
 {
   const st = fresh();
-  st.yearEval = { provFirst: 0, deficits: 0 };
-  const ev = G.evaluate(2);
-  check(ev.result === 'warn', '第 2 学年 1 项达标应为警示：' + ev.result);
-  check(ev.trustAfter === 40, '警示信任应为 40：' + ev.trustAfter);
-  check(ev.checks[0].exempt !== true, '第 2 学年不应再豁免省一');
-}
-
-/* 3 项达标 → 优秀，发奖金与评级拨款 */
-{
-  const st = fresh();
-  st.yearEval = { provFirst: 4, deficits: 0 };
+  st.playerStrength = 80;
+  st.yearEval = { provFirst: 3, deficits: 0 };
   st.facilities.bank = 3; st.facilities.room = 3; st.facilities.dorm = 3;
   st.coachList = [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }];
-  st.schoolClass = 2;
-  const money = st.money;
-  const ev = G.evaluate(3);
-  check(ev.result === 'excellent', '3 项达标应为优秀：' + ev.result);
-  check(ev.trustAfter === 65, '优秀信任应为 65：' + ev.trustAfter);
-  check(ev.rating === '市重点', '65 信任应升到市重点：' + ev.rating);
-  check(st.money - money === 8000 + 6000, '奖金+拨款金额不对：' + (st.money - money));
+  st.schoolClass = 3;
+  check(st.schools.level === 'county', '开局不是区级');
+  check(G.evaluate() === true, '条件满足时评估应通过');
+  check(st.schoolRating === 3, '通过后评级应为市重点(3)：' + st.schoolRating);
+  check(st.schools.level === 'city', '升市重点后同区间应切换到市级：' + st.schools.level);
+  check(st.schools.list.length >= 6, '升格后学校列表异常');
 }
 
-/* 评级门槛：省重点 / 全国 */
+/* 最高评级 */
 {
   const st = fresh();
-  st.scout = [8, 4, 4, 0]; st.money = 1e9; st.reputation = 9999; st.fame = 999;
-  st.eduTrust = 50;
-  G.scout(2);
-  check(st.scout[2] === 4, '区重点不该能买省级：' + st.scout[2]);
-  st.eduTrust = 60;
-  G.scout(2);
-  check(st.scout[2] === 5, '市重点应能买省级：' + st.scout[2]);
-  st.eduTrust = 79;
-  G.scout(3);
-  check(st.scout[3] === 0, '市重点不该能买全国：' + st.scout[3]);
-  st.eduTrust = 80;
-  G.scout(3);
-  check(st.scout[3] === 1, '省示范应能买全国：' + st.scout[3]);
+  st.schoolRating = 4;
+  const req = G.upgradeRequirements();
+  check(req.max === true, '最高评级应返回 max');
+  check(G.evaluate() === false, '最高评级仍能申请');
 }
 
-/* 信任归零 → 直接结局 */
+/* 迁移：旧档 eduTrust → schoolRating */
 {
   const st = fresh();
-  st.eduTrust = 5;
-  st.yearEval = { provFirst: 0, deficits: 3 };
-  const ev = G.evaluate(3);
-  check(ev.result === 'fail', '全不达标应为不合格：' + ev.result);
-  check(st.eduTrust === 0, '不合格后信任应为 0：' + st.eduTrust);
-  check(!!st.ended, '信任归零应触发结局');
+  delete st.schoolRating;
+  st.eduTrust = 65;
+  const API = sb.window.GameEngine.api;
+  API.save();
+  const back = API.load();
+  check(back && back.schoolRating === 3, '旧档 eduTrust 没有迁移成 schoolRating：' + (back && back.schoolRating));
 }
 
-if (fail.length) { console.log('FAIL:'); fail.forEach(f => console.log(' - ' + f)); process.exit(1); }
-console.log('PASS: 教育局评估（三项判定 / 信任 / 评级门槛 / 结局）');
+if (fail.length) {
+  console.error('FAIL 办学评估：\n - ' + fail.join('\n - '));
+  process.exit(1);
+}
+console.log('PASS 办学评估：实力门槛 / 检查项 / 冷却 / 升格切区 / 最高评级 / 迁移 全部通过');

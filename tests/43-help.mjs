@@ -45,7 +45,7 @@ G.closeHelp();
 check(sb.window.HELP_SECTIONS.length === 9, '章节数量不是 9：' + sb.window.HELP_SECTIONS.length);
 G.openHelp('eval');
 html = els.get('app').innerHTML;
-check(html.includes('教育局评估与学校评级') && html.includes('信任') && html.includes('省示范'), '教育局评估帮助章节不完整');
+check(html.includes('办学评估与学校评级') && html.includes('主动申请') && html.includes('省示范'), '办学评估帮助章节不完整');
 check(html.includes('办学条件') && html.includes('撤并'), '教育局评估帮助缺少办学条件/撤并说明');
 G.closeHelp();
 
