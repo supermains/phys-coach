@@ -1301,11 +1301,13 @@
     const can = left <= 0 && cd <= 0 && !state.ended;
     return `<div class="card upgrade-card">
       <div class="card-head"><span class="card-title">办学评估</span><span class="card-note">${eduRating().name} → ${req.rating.name}</span></div>
-      <div class="upg-row">实力：<b>${Math.round(playerStrengthOf())}</b> / 需要 <b>${req.strengthNeed}</b>${left > 0 ? `（还差 ${left}）` : ' ✓'}</div>
-      <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 ${(state.yearEval && state.yearEval.deficits) || 0}</div>
-      ${cd > 0 ? `<div class="upg-row bad">冷却中：还需 ${cd} 周</div>` : ''}
-      <button class="btn-primary upg-btn" type="button" data-upgrade-apply="1" ${can ? '' : 'disabled'}>申请评估</button>
-      <div class="upg-note">通过后评级 +1，可进入更大的拨款池；失败半年后可再申请。</div>
+      <div class="upg-body">
+        <div class="upg-row">实力：<b>${Math.round(playerStrengthOf())}</b> / 需要 <b>${req.strengthNeed}</b>${left > 0 ? `（还差 ${left}）` : ' ✓'}</div>
+        <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 ${(state.yearEval && state.yearEval.deficits) || 0}</div>
+        ${cd > 0 ? `<div class="upg-row bad">冷却中：还需 ${cd} 周</div>` : ''}
+        <button class="btn-primary upg-btn" type="button" data-upgrade-apply="1" ${can ? '' : 'disabled'}>申请评估</button>
+        <div class="upg-note">通过后评级 +1，可进入更大的拨款池；失败半年后可再申请。</div>
+      </div>
     </div>`;
   }
 

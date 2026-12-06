@@ -1749,7 +1749,8 @@ body.auto-running .acts .act { pointer-events: none; }
   @media (max-width:900px){.sch-row{grid-template-columns:12px 90px 1fr 60px 30px}.sch-motto,.sch-ace{display:none}}
 
   /* ===== 办学评估卡 ===== */
-  .upgrade-card{margin:0 0 14px;padding:12px 16px}
+  .upgrade-card{margin:0 0 14px;padding:0}
+  .upg-body{padding:12px 16px 14px}
   .upg-row{font-size:12px;color:#5a5248;margin:4px 0}
   .upg-row b{color:#2b2a27}
   .upg-row.bad{color:#c0392b}
