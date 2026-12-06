@@ -26,6 +26,14 @@
 ## 1. 怎么跑
 
 ```bash
+# 快速迭代（推荐）
+node tests/run-all.mjs 52 eval     # 只跑匹配的测试
+node tools/sim-quick.mjs           # 3 seeds × 10 年，约 30 秒
+node tools/sim.mjs --seeds 10      # 完整平衡检查（3~4 分钟）
+```
+
+
+```bash
 # 玩：双击 index.html（Chrome / Edge 最稳；Safari 的 file:// 可能禁 localStorage，页面会提示）
 
 # 规则测试（不需要浏览器；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
