@@ -729,6 +729,41 @@ const MEASURE = {
   peakBand: 0.25, breakGap: 0.2, peakDecay: 0.02
 };
 
+
+// ===== 学校生态（v1：A + A2 + B）=====
+const SCHOOL_NAMES = {
+  county: [
+    { name: '县一中', motto: '低进高出' }, { name: '县二中', motto: '稳扎稳打' },
+    { name: '实验中学', motto: '自由生长' }, { name: '城关中学', motto: '唯分数论' },
+    { name: '县三中', motto: '一个都不能少' }, { name: '育才中学', motto: '勤能补拙' },
+    { name: '光明中学', motto: '先把人做好' }
+  ],
+  city: [
+    { name: '市一中', motto: '追求卓越' }, { name: '市二中', motto: '厚德载物' },
+    { name: '师大附中', motto: '自由生长' }, { name: '外国语学校', motto: '放眼世界' },
+    { name: '实验高中', motto: '唯分数论' }, { name: '市八中', motto: '稳中求进' },
+    { name: '求真中学', motto: '求真务实' }, { name: '文华中学', motto: '先成人后成才' }
+  ],
+  province: [
+    { name: '省实验', motto: '全省标杆' }, { name: '省外国语', motto: '多元发展' },
+    { name: '师大附中', motto: '学术至上' }, { name: '省一中', motto: '唯分数论' },
+    { name: '省二中', motto: '厚积薄发' }, { name: '育英中学', motto: '严格出成绩' },
+    { name: '明德中学', motto: '明德惟馨' }, { name: '求是中学', motto: '实事求是' }
+  ]
+};
+const SCHOOL_STYLES = ['crush', 'steady', 'genius', 'balanced', 'crush', 'balanced', 'steady', 'genius'];
+const SCHOOL_COLORS = ['#c0392b', '#2f6fed', '#0f9d76', '#d97706', '#7c4dff', '#0e7490', '#b91c1c', '#6d4b8f'];
+const SCHOOL_LEVEL_LABEL = { county: '区级', city: '市级', province: '省级' };
+
+// 拨款池：每月发放，按实力份额分配
+const FUNDING = {
+  pools: { county: 60000, city: 160000, province: 400000 },
+  basic: 0.25,      // 基础份额（均分）
+  exp: 0.8,         // 实力压缩指数
+  floor: 0.95,      // 平滑下限
+  cap: 1.5          // 增长封顶
+};
+
 const SCOUT = {
   obsConfirm: 3,          // 达到确认所需观测
   assessAttention: 3,     // 评估消耗注意力

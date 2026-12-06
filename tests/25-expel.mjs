@@ -45,18 +45,24 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 
   const m0 = st.money;
   G.getState().stamina = 0;
+  let fm = G.getState().lastFundingMonth;
   G.advance();
   const m1 = G.getState().money;
+  const g1 = G.getState().lastFundingMonth !== fm ? G.getState().funding.last : 0;
   check(G.getState().incomeCut && G.getState().incomeCut.weeks === 1, '第 1 次结算后惩罚周数没有递减：' + JSON.stringify(G.getState().incomeCut));
+  fm = G.getState().lastFundingMonth;
   G.advance();
   const m2 = G.getState().money;
+  const g2 = G.getState().lastFundingMonth !== fm ? G.getState().funding.last : 0;
   check(G.getState().incomeCut === null, '第 2 次结算后惩罚没有结束：' + JSON.stringify(G.getState().incomeCut));
+  fm = G.getState().lastFundingMonth;
   G.advance();
   const m3 = G.getState().money;
+  const g3 = G.getState().lastFundingMonth !== fm ? G.getState().funding.last : 0;
 
   const cutIncome = Math.round(fullIncome * 0.8);
   check(cutIncome < fullIncome, '惩罚后学费没有变少');
-  const d1 = m1 - m0, d2 = m2 - m1, d3 = m3 - m2;
+  const d1 = m1 - m0 - g1, d2 = m2 - m1 - g2, d3 = m3 - m2 - g3;
   check(d1 === d2, `两次惩罚周学费不相同：${d1} vs ${d2}`);
   check(d3 - d1 === fullIncome - cutIncome, `第 3 周没有恢复全额学费：增量差 ${d3 - d1}，应为 ${fullIncome - cutIncome}`);
 }

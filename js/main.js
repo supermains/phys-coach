@@ -30,6 +30,7 @@
     loaded = load();
   }
   state = loaded || newState();
+  if (window.GameEngine && GameEngine.api.ensureSchools) GameEngine.api.ensureSchools();
   // 挑战链接只强制开局一次：去掉 fresh 参数，之后刷新正常读档
   if (freshStarted) {
     try {
@@ -149,6 +150,13 @@
     recruitSelected: ids => recruitSelected(ids),
     assessCandidate: id => assessCandidate(id),
     findCandidate: id => findCandidate(id),
+    ensureSchools: () => ensureSchools(),
+    updateSchoolsYearly: () => updateSchoolsYearly(),
+    payMonthlyFunding: () => payMonthlyFunding(),
+    contestAces: () => contestAces(),
+    computePlayerStrength: () => computePlayerStrength(),
+    playerStrengthOf: () => playerStrengthOf(),
+    schoolLevelOf: () => schoolLevelOf(),
     measureDisplay: (sid, mod) => { const s = state.students.find(x => x.id === sid) || findCandidate(sid); return s ? measureDisplay(s, mod) : null; },
     observeMeasure: (sid, mod, rate, weight, serious) => { const s = state.students.find(x => x.id === sid); if (!s) return false; observeMeasure(s, mod, rate, weight, serious); return true; },
     ceilingSetOf: (sid, mod) => { const s = state.students.find(x => x.id === sid); return s ? ceilingSetOf(s, mod) : []; },
@@ -158,7 +166,7 @@
     constants: {
       MAX_GROUPS, ASSIST_COSTS, ASSIST_SALARIES, GROUP_CAP_BASE, GROUP_CAP_STEP, GROUP_CAP_MAX, CLASSROOM_COST_PER_HEAD,
       MODULES, TIERS, TIER_XP, ACTS, MAX_STAMINA, WEEKLY_COST_PER_STUDENT, TALENTS, SEASON_WEEKS,
-      BASE_INCOME, INCOME_PER_POINT, STRESS_MAX, STRESS_HIGH, FACILITIES, MAINTENANCE, COACH_HIRE_COST, COACH_SALARY, SOURCE_TIERS, sourceTier, startXPForTier, COACH_TRAIN, COACH_FIRE, coachSalary, coachBonus, coachLevelFor, bankBonus, REP_MOCK_STEP, REP_AWARD, REP_GRADE_MULT, REP_FACILITY, REP_LV3_UPKEEP, REP_UPKEEP_EVERY, REP_TO_MONEY, MONEY_TO_REP, OFFSET_MAX_RATIO, METHOD, MAX_PLAN_ACTIONS, GENIUS_MINOR_CHANCE, GENIUS_MAJOR_CHANCE, learnMul, selectionQuantile, MOCK_LINES, MOCK_BONUS, MOCK_BONUS_EXCELLENT, MOCK_INTERVAL, MOCK_GRACE, MOCK_RANK, roomCut, facilityMaintenance, fameTitle, FAME_AWARD, FAME_TITLES, FAME_DIMINISH, mockDiffByCount,
+      BASE_INCOME, INCOME_PER_POINT, STRESS_MAX, STRESS_HIGH, FACILITIES, MAINTENANCE, COACH_HIRE_COST, COACH_SALARY, SOURCE_TIERS, sourceTier, startXPForTier, FUNDING, SCHOOL_LEVEL_LABEL, COACH_TRAIN, COACH_FIRE, coachSalary, coachBonus, coachLevelFor, bankBonus, REP_MOCK_STEP, REP_AWARD, REP_GRADE_MULT, REP_FACILITY, REP_LV3_UPKEEP, REP_UPKEEP_EVERY, REP_TO_MONEY, MONEY_TO_REP, OFFSET_MAX_RATIO, METHOD, MAX_PLAN_ACTIONS, GENIUS_MINOR_CHANCE, GENIUS_MAJOR_CHANCE, learnMul, selectionQuantile, MOCK_LINES, MOCK_BONUS, MOCK_BONUS_EXCELLENT, MOCK_INTERVAL, MOCK_GRACE, MOCK_RANK, roomCut, facilityMaintenance, fameTitle, FAME_AWARD, FAME_TITLES, FAME_DIMINISH, mockDiffByCount,
       CLOCK, ATTENTION, STALE, AUTO_ADVANCE, SCHEDULE_ACTS, SCHEDULE_DEFAULT,
       CAMP_TYPES, CAMP_EXP_GAIN, CAMP_EXP_PROF, EXTRA_MODULES, EXPERIMENT, REFORM, LAB_FACILITY, MODULE_WEIGHTS,
       INVITATIONS, REP_GROWTH, IDEA, EPIPHANY_BONUS, AFFINITY_EXAM_BONUS, SCOUT, ATTENTION, MEASURE, REP_AWARD, REP_GRADE_MULT, STYLE_DEFS, STYLE_AFFINITY, STYLE_WEIGHTS, DRILL_MODES, BASE_PROF_GAIN, BASE_STYLE_GAIN, DRILL_XP_GAIN, EXAM_PROF_PER_Q, EXAM_STYLE_PER_Q, TIER_RATE, STYLE_SWING, MEMORY_DECAY, MEMORY_LEVEL_AT, KNOWLEDGE_DECAY, PROF_INIT_BASE, PROF_INIT_PER_TIER, STYLE_INIT, AFFINITY_EXAM_MIN, EXAM_K_WEIGHT, EXAM_P_WEIGHT, GLOBAL_LEARN_MUL,

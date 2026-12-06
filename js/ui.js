@@ -16,7 +16,7 @@
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
-    invitationInfo, runInvitational, resolveIdea, assessStudent, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay,
+    invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     groupSchedule, setGroupSchedule, staleMulOf, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
@@ -309,6 +309,40 @@
 
 
   /* ===== 全省名次（个体）：最强学生 + 走势 ===== */
+
+  /* ===== 省内形势（学校生态 A + B） ===== */
+  function renderSchools() {
+    const sw = state.schools || (ensureSchools && ensureSchools());
+    if (!sw) return '';
+    const me = { id: '__me', name: '你（本校）', strength: state.playerStrength || 48, color: '#2b2a27', me: true, ace: null };
+    const rows = [me].concat(sw.list)
+      .sort((a, b) => b.strength - a.strength)
+      .slice(0, 6)
+      .map(x => {
+        const isRival = x.id === sw.rivalId;
+        const ace = x.ace ? `<span class="sch-ace">「${x.ace.name} · ${x.ace.grade}」</span>` : '';
+        return `<div class="sch-row${x.me ? ' me' : ''}">
+          <span class="sch-dot" style="background:${x.color}"></span>
+          <span class="sch-name">${esc(x.name)}${isRival ? ' <b class="sch-rival">◆</b>' : ''}</span>
+          <span class="sch-motto">${x.me ? '' : esc(x.motto || '')}</span>
+          ${ace}
+          <span class="sch-bar"><i style="width:${Math.round(x.strength)}%"></i></span>
+          <span class="sch-str">${Math.round(x.strength)}</span>
+        </div>`;
+      }).join('');
+    const fund = state.funding && state.funding.last
+      ? `本月拨款 <b>+¥${state.funding.last}</b>（${(state.funding.parts || []).map(p => p.name).join(' + ')}）`
+      : '本月拨款 <b>—</b>';
+    return `<div class="card sch-card">
+      <div class="card-head">
+        <span class="card-title">省内形势 · ${SCHOOL_LEVEL_LABEL[sw.level] || '区级'}</span>
+        <span class="card-note">${fund}</span>
+      </div>
+      <div class="sch-list">${rows}</div>
+      <div class="sch-foot">◆ 实力最接近的对手 · 拨款按实力份额分配</div>
+    </div>`;
+  }
+
   function renderStanding() {
     const st = state.standing;
     if (!st) return '';
@@ -2304,6 +2338,7 @@
               ${rankTxt ? `<div class="rel-line">${rankTxt}</div>` : ''}
               <div class="rel-quote">${comment}</div>
             </div>
+            ${(e.aces && e.aces.length) ? `<div class="ace-board">${e.aces.slice().sort((a, b) => a.rank - b.rank).slice(0, 6).map(a => `<div class="ace-row${a.rank <= 3 ? ' top' : ''}"><b>#${a.rank}</b><span>${esc(a.name)}</span><em>${esc(a.school)}</em><strong>${a.score}</strong></div>`).join('')}</div>` : ''}
             <div class="contest-summary">${summary}</div>
             <div class="contest-list">${rows2}</div>`}
       </div>`;
@@ -3122,6 +3157,7 @@
       ${renderGroupBar()}
       <div class="stats">${renderStats()}</div>
       ${renderStanding()}
+      ${renderSchools()}
       <div class="grid">
         <div class="col">
           ${renderScheduleCard()}

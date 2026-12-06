@@ -839,6 +839,153 @@
     return r;
   }
 
+  /* ====================== 学校生态（A + A2 + B） ====================== */
+
+  function playerStrengthOf() {
+    return typeof state.playerStrength === 'number' ? state.playerStrength : 48;
+  }
+
+  function schoolLevelOf() {
+    if (!state) return 'county';
+    const r = eduRating();
+    return r.id >= 4 ? 'province' : r.id >= 3 ? 'city' : 'county';
+  }
+
+  let aceNamePool = null;
+  function makeAce(power) {
+    aceNamePool = aceNamePool || makeNamePool();
+    const grades = ['初三', '高一', '高二'];
+    return {
+      name: aceNamePool(),
+      power: Math.max(45, Math.min(99, Math.round(power))),
+      grade: grades[Math.floor(Math.random() * grades.length)]
+    };
+  }
+
+  function pickRivalFor(sw, me) {
+    if (!sw || !sw.list) return null;
+    let best = null, bestD = 999;
+    sw.list.forEach(x => {
+      const d = Math.abs(x.strength - me);
+      if (d < bestD) { bestD = d; best = x; }
+    });
+    return best && bestD <= 6 ? best.id : null;
+  }
+  function pickRival(sw) { return pickRivalFor(sw, playerStrengthOf()); }
+
+  function buildSchools(level, me) {
+    const names = SCHOOL_NAMES[level] || SCHOOL_NAMES.county;
+    const base = level === 'province' ? 62 : level === 'city' ? 44 : 30;
+    const spread = level === 'province' ? 20 : 16;
+    const list = names.map((n, i) => {
+      const strength = Math.round(base + rnd(0, spread));
+      return {
+        id: 'sc' + i, name: n.name, motto: n.motto,
+        color: SCHOOL_COLORS[i % SCHOOL_COLORS.length],
+        style: SCHOOL_STYLES[i % SCHOOL_STYLES.length],
+        strength,
+        ace: makeAce(strength * 0.8 + rnd(0, 16)),
+        hidden: i >= 4
+      };
+    });
+    const sw = { level, list, rivalId: null, history: [] };
+    sw.rivalId = pickRivalFor(sw, typeof me === 'number' ? me : playerStrengthOf());
+    return sw;
+  }
+
+  function ensureSchools() {
+    if (!state) return null;
+    const level = schoolLevelOf();
+    if (!state.schools || state.schools.level !== level) {
+      state.schools = buildSchools(level);
+    }
+    return state.schools;
+  }
+
+  /** 过去一学年的成绩 → 实力 */
+  function computePlayerStrength() {
+    const sn = Math.max(1, seasonOf(state.week) - 1);
+    const keys = Object.keys(state.contests || {}).filter(k => k.startsWith(sn + ':'));
+    let provFirst = 0, medals = 0;
+    keys.forEach(k => {
+      const r = state.contests[k];
+      if (!r || !r.awards) return;
+      provFirst += (r.awards['一等'] || []).length;
+      ['金牌', '银牌', '铜牌'].forEach(a => { medals += (r.awards[a] || []).length; });
+    });
+    const rank = (state.standing && state.standing.rank) || 3000;
+    const avg = (state.standing && state.standing.score) || 0;
+    return Math.max(1, Math.min(100, provFirst * 8 + medals * 3 + (3000 - rank) / 30 + avg / 4));
+  }
+
+  /** 每年结算：玩家实力、其他学校实力、ace 升级/毕业、对手 */
+  function updateSchoolsYearly() {
+    ensureSchools();
+    const sw = state.schools;
+    const prev = playerStrengthOf();
+    const fresh = computePlayerStrength();
+    state.playerStrength = Math.round((prev * 0.6 + fresh * 0.4) * 10) / 10;
+    sw.list.forEach(x => {
+      const grow = x.style === 'crush' ? 6 : x.style === 'genius' ? 3 : 2;
+      const chase = (playerStrengthOf() - x.strength) * 0.3;
+      x.strength = Math.max(5, Math.min(100, Math.round(x.strength + grow + rnd(-3, 5) + chase)));
+      const order = ['初三', '高一', '高二', '高三'];
+      let gi = order.indexOf(x.ace.grade) + 1;
+      if (gi >= order.length) {
+        const old = x.ace.name;
+        x.ace = makeAce(x.strength * 0.8 + rnd(0, 10));
+        pushLog(`[[b:${x.name}]] ${old} 毕业了，${x.ace.name} 接班。`);
+      } else {
+        x.ace.grade = order[gi];
+        x.ace.power = Math.min(99, x.ace.power + Math.round(rnd(0, 4)));
+      }
+    });
+    sw.rivalId = pickRival(sw);
+    sw.history = sw.history || [];
+    sw.history.push({ week: state.week, player: state.playerStrength, list: sw.list.map(x => ({ id: x.id, name: x.name, strength: x.strength })) });
+    if (sw.history.length > 12) sw.history.shift();
+    const rival = sw.list.find(x => x.id === sw.rivalId);
+    pushLog(`[[b:省内形势]]：你的实力 <b>${Math.round(state.playerStrength)}</b>${rival ? `，今年最接近的是 [[b:${rival.name}]]（${rival.strength}）。` : '，今年没有实力接近的对手。'}`);
+    save();
+  }
+
+  /** 赛场顶尖席位：用 ace 替换虚拟精英 */
+  function contestAces() {
+    ensureSchools();
+    return state.schools.list.slice()
+      .sort((a, b) => b.ace.power - a.ace.power)
+      .slice(0, 5)
+      .map(x => ({ name: x.ace.name, school: x.name, power: x.ace.power, score: Math.max(0, Math.min(EXAM_MAX, Math.round(200 + (x.ace.power - 60) * 1.5 + rnd(-8, 8)))) }));
+  }
+
+  /** 每月拨款：多级池叠加，按实力份额分配 */
+  function payMonthlyFunding() {
+    ensureSchools();
+    const ratingId = eduRating().id;
+    const pools = [{ name: '县局', pool: FUNDING.pools.county }];
+    if (ratingId >= 3) pools.push({ name: '市局', pool: FUNDING.pools.city });
+    if (ratingId >= 4) pools.push({ name: '省厅', pool: FUNDING.pools.province });
+    const me = playerStrengthOf();
+    const list = state.schools.list;
+    const sumAll = list.reduce((n, x) => n + Math.pow(x.strength, FUNDING.exp), Math.pow(me, FUNDING.exp));
+    let total = 0;
+    const parts = pools.map(p => {
+      const share = FUNDING.basic / (list.length + 1) + (1 - FUNDING.basic) * Math.pow(me, FUNDING.exp) / Math.max(0.01, sumAll);
+      const grant = Math.round(p.pool / 12 * share);
+      total += grant;
+      return { name: p.name, grant, share: Math.round(share * 1000) / 10 };
+    });
+    const last = (state.funding && state.funding.last) || 0;
+    if (last > 0) {
+      total = Math.max(Math.round(last * FUNDING.floor), total);
+      total = Math.min(Math.round(last * FUNDING.cap), total);
+    }
+    state.money += total;
+    state.funding = { last: total, parts };
+    pushLog(`[[b:教育局拨款]]：本月到账 <b>¥${total}</b>（${parts.map(p => `${p.name} ¥${p.grant}`).join(' + ')}）。`);
+    return total;
+  }
+
   function schoolCondition() {
     const facilities = facLevel('bank') + facLevel('room') + facLevel('dorm');
     const coaches = (state.coachList || []).length;
@@ -1643,6 +1790,10 @@
       standingHistory: [],
       inviteDone: 0,
       recruitPool: {},
+      schools: null,
+      playerStrength: 48,
+      funding: { last: 0, parts: [] },
+      lastFundingMonth: 0,
       milestones: {},
       milestoneQueue: [],
       lastInvite: null,
@@ -2322,7 +2473,14 @@
     } else {
       const field = CONTEST_FIELDS[id];
       const fieldMean = field ? field.mean + 0 : 0;
-      const fieldScores = field ? virtualScores(field.n, fieldMean, field.sd).concat(field.elite ? virtualScores(field.elite.n, field.elite.mean, field.elite.sd) : []) : [];
+      const baseScores = field ? virtualScores(field.n, fieldMean, field.sd) : [];
+      let eliteScores = field && field.elite ? virtualScores(field.elite.n, field.elite.mean, field.elite.sd) : [];
+      const aces = eliteScores.length ? contestAces() : [];
+      if (eliteScores.length && aces.length) {
+        eliteScores = eliteScores.slice().sort((a, b) => b - a);
+        aces.forEach((a, i) => { if (i < eliteScores.length) eliteScores[i] = a.score; });
+      }
+      const fieldScores = baseScores.concat(eliteScores);
       const all = field ? fieldScores.concat(results.map(r => r.total)) : [];
       all.sort((a, b) => b - a);
       const total = all.length;
@@ -2350,6 +2508,9 @@
       });
       rec.awards = buckets;
       rec.fieldSize = total;
+      if (aces.length) {
+        rec.aces = aces.map(a => ({ ...a, rank: 1 + all.filter(v => v > a.score).length, totalN: total }));
+      }
       const desc = (field && field.medal ? field.medal.map(([n]) => `${n} ${(buckets[n] || []).length} 人`).join('，') : (field && field.cuts ? field.cuts.map(([n]) => `${n} ${(buckets[n] || []).length} 人`).join('，') : ''));
 
       const advPct = field ? field.advance : 0;   // 晋级人数固定，不再随机浮动
@@ -2416,6 +2577,7 @@
       passedIds: rec.passedIds || [], qualifiedIds: rec.qualifiedIds || [],
       teamIds: rec.teamIds || [], awards: rec.awards || {},
       fieldSize: rec.fieldSize || 0, reward, empty: false,
+      aces: rec.aces || [],
       paper: paper || null
     };
     state.contestHistory = state.contestHistory || [];
@@ -3711,6 +3873,11 @@
     // 每周结算是「现有经费 + 本周学费 − 本周支出」；这里用结算后预计余额判断，
     // 避免“现金暂时低于本周支出、但学费到账后其实够”时莫名暂停。
     const money = Math.round(state.money || 0);
+    // 每月初（奇数周，第 1 周除外）发一次教育局拨款
+    if (state.week > 1 && state.week % 2 === 1) {
+      state.lastFundingMonth = Math.ceil(state.week / 2);
+      payMonthlyFunding();
+    }
     const income = weeklyIncome(state);
     const cost = weeklyCost();
     const projected = money + income - cost;
@@ -4125,6 +4292,11 @@
       if (v > 0.05) state.heat[k] = Math.round(v * 100) / 100; else delete state.heat[k];
     });
 
+    // 每月初（奇数周，第 1 周除外）发一次教育局拨款
+    if (state.week > 1 && state.week % 2 === 1) {
+      state.lastFundingMonth = Math.ceil(state.week / 2);
+      payMonthlyFunding();
+    }
     const income = weeklyIncome(state);
     if (state.incomeCut && state.incomeCut.weeks > 0) {
       state.incomeCut.weeks -= 1;
@@ -4309,6 +4481,7 @@
       const sn = seasonOf(state.week - 1);
       runEvaluation(sn);
       recordYearReport(sn);
+      updateSchoolsYearly();
       if (!state.ended) {
         state.recruitPending = true;
         buildRecruitPool();
@@ -4731,6 +4904,7 @@
     }
     state = newState(opts && opts.neutral);
     updateStanding();
+    ensureSchools();
     setMsg('', '');
     save();
     uiRender();
@@ -5166,6 +5340,13 @@
       (obj.groups || []).forEach(g => { if (typeof g.ideaCooldown !== 'number') g.ideaCooldown = -999; });
       uiState = normalizeUI(obj.ui);
       delete obj.ui;
+      if (typeof obj.playerStrength !== 'number') obj.playerStrength = 48;
+      if (!obj.funding || typeof obj.funding !== 'object') obj.funding = { last: 0, parts: [] };
+      if (typeof obj.lastFundingMonth !== 'number') obj.lastFundingMonth = 0;
+      if (!obj.schools || !Array.isArray(obj.schools.list)) {
+        const lv = (obj.eduTrust || 0) >= 80 ? 'province' : (obj.eduTrust || 0) >= 60 ? 'city' : 'county';
+        obj.schools = buildSchools(lv, obj.playerStrength);
+      }
       if (key === SAVE_BAK_KEY) loadedFromBackup = true;
       return attachUI(withStaminaAlias(obj));
     } catch (e) {
@@ -5199,7 +5380,7 @@
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
-    ATTENTION, SCOUT, IDEA, INVITATIONS, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
+    ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
@@ -5220,7 +5401,7 @@
     coachDispositionMul, coachManageCostMul, coachManageMaintMul, coachAddStress, coachAddDisposition, allocateCoachSkill,
     respecCoach, weeklyCost, rnd, rollAround, rollStress, rollCampActual,
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
-    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
+    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, pushLog, setMsg, examHeatKey, examPrice,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
