@@ -882,36 +882,47 @@
     if (cost.stamina) {
       state.groups.forEach(g => { if (g.stamina > 0) g.stamina = Math.max(0, g.stamina - cost.stamina); });
     }
-    const fx = choice.effects || {};
     const sw = state.schools;
     const school = sw && sw.list.find(x => x.id === ev.schoolId);
     const friendNow = school ? (school.friend || 0) : 30;
     const relMul = 0.6 + Math.min(100, friendNow) / 125;   // 关系越好，收益越高（0.6~1.4）
-    if (fx.money) state.money += fx.money;
-    if (fx.reputation) state.reputation = Math.max(0, (state.reputation || 0) + Math.round(fx.reputation * relMul));
-    if (fx.fame) state.fame = Math.max(0, (state.fame || 0) + Math.round(fx.fame * relMul));
-    if (fx.stressTeam) state.students.forEach(s => { s.stress = Math.max(0, Math.min(STRESS_CAP, (s.stress || 0) + fx.stressTeam)); });
-    if (fx.strength) state.playerStrength = Math.max(1, Math.min(100, playerStrengthOf() + Math.round(fx.strength * relMul * 10) / 10));
-    if (fx.coachXp) gainCoachXp(fx.coachXp, '学校事件');
-    if (school) {
-      // 关系增益递减：越亲近越难再拉近
-      const fg = (fx.friend || 0) > 0 ? Math.max(1, Math.round(fx.friend * (1 - friendNow / 130) * 10) / 10) : (fx.friend || 0);
-      school.friend = Math.max(0, Math.min(100, Math.round((friendNow + fg) * 10) / 10));
-      if (fx.otherStrength) school.strength = Math.min(100, Math.round((school.strength + fx.otherStrength) * 10) / 10);
-      if (fx.match) {
-        const win = playerStrengthOf() >= school.strength;
-        if (win) {
-          state.reputation += 8; state.fame = (state.fame || 0) + 4;
-          setMsg(`友谊赛赢了 ${school.name}。`, 'ok');
-          pushLog(`[[b:校际友谊赛]]：赢了 ${school.name}（我方 ${Math.round(playerStrengthOf())} vs ${school.strength}）。关系点 +8、名声 +4。`);
-        } else {
-          state.students.forEach(s => { s.stress = Math.max(0, (s.stress || 0) - 2); });
-          setMsg(`友谊赛输给了 ${school.name}，大家压力 -2。`, '');
-          pushLog(`[[b:校际友谊赛]]：输给 ${school.name}（我方 ${Math.round(playerStrengthOf())} vs ${school.strength}）。压力 -2。`);
-        }
+    const applyFx = (fx) => {
+      if (!fx) return;
+      if (fx.money) state.money += fx.money;
+      if (fx.reputation) state.reputation = Math.max(0, (state.reputation || 0) + Math.round(fx.reputation * relMul));
+      if (fx.fame) state.fame = Math.max(0, (state.fame || 0) + Math.round(fx.fame * relMul));
+      if (fx.stressTeam) state.students.forEach(st => { st.stress = Math.max(0, Math.min(STRESS_CAP, (st.stress || 0) + fx.stressTeam)); });
+      if (fx.strength) state.playerStrength = Math.max(1, Math.min(100, playerStrengthOf() + Math.round(fx.strength * relMul * 10) / 10));
+      if (fx.coachXp) gainCoachXp(fx.coachXp, '学校事件');
+      if (school) {
+        // 关系增益递减：越亲近越难再拉近
+        const fg = (fx.friend || 0) > 0 ? Math.max(1, Math.round(fx.friend * (1 - friendNow / 130) * 10) / 10) : (fx.friend || 0);
+        school.friend = Math.max(0, Math.min(100, Math.round((school.friend + fg) * 10) / 10));
+        if (fx.otherStrength) school.strength = Math.min(100, Math.round((school.strength + fx.otherStrength) * 10) / 10);
       }
+    };
+    let outcome = '';
+    if (choice.duel) {
+      const win = playerStrengthOf() >= (school ? school.strength : 0);
+      applyFx(win ? choice.duel.win : choice.duel.lose);
+      outcome = win ? '赢了' : '输了';
+    } else if (choice.chance) {
+      const ok = Math.random() < choice.chance.p;
+      applyFx(ok ? choice.chance.ok : choice.chance.fail);
+      outcome = ok ? '成功' : '失败';
+    } else if (choice.effects && choice.effects.match) {
+      const win = playerStrengthOf() >= (school ? school.strength : 0);
+      if (win) { state.reputation += 8; state.fame = (state.fame || 0) + 4; }
+      else { state.students.forEach(st => { st.stress = Math.max(0, (st.stress || 0) - 2); }); }
+      applyFx({ friend: choice.effects.friend });
+      outcome = win ? '赢了' : '输了';
+    } else {
+      applyFx(choice.effects);
     }
-    if (!fx.match) pushLog(`[[b:学校事件]]：${def.title}（${ev.schoolName}）→ ${choice.label}。`);
+    const extra = outcome ? `（${outcome}）` : '';
+    const bad = outcome === '输了' || outcome === '失败';
+    setMsg(`${def.title}：${choice.label}${extra}`, bad ? 'bad' : '');
+    pushLog(`[[b:学校事件]]：${def.title}（${ev.schoolName}）→ ${choice.label}${extra}。`);
     state.schoolEvent = null;
     state.lastSchoolEventWeek = state.week;
     state.schoolEventCount = (state.schoolEventCount || 0) + 1;
@@ -965,6 +976,7 @@
         color: SCHOOL_COLORS[i % SCHOOL_COLORS.length],
         style: SCHOOL_STYLES[i % SCHOOL_STYLES.length],
         strength,
+        friend: 25 + Math.floor(rnd(0, 20)),
         ace: makeAce(strength * 0.8 + rnd(0, 16)),
         hidden: i >= 4
       };

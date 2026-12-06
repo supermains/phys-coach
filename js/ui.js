@@ -2935,6 +2935,7 @@
           <div class="event-people">${esc(ev.schoolName)}</div>
         </div>
         <div class="event-text">${esc(text)}</div>
+        ${def.kind === 'zero' ? `<div class="event-line">双方实力：你 <b>${Math.round(state.playerStrength || 0)}</b> · ${esc(ev.schoolName)} <b>${Math.round((((state.schools || {}).list || []).find(x => x.id === ev.schoolId) || {}).strength || 0)}</b></div>` : ''}
         <div class="event-choices">${choices}</div>
       </div>
     </div>`;

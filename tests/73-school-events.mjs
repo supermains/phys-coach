@@ -82,6 +82,29 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
   check(typeof back.lastSchoolEventWeek === 'number', '读档后应补 lastSchoolEventWeek');
 }
 
+
+/* 零和事件：按双方实力判定胜负 */
+{
+  const st = fresh();
+  const sc = st.schools.list[1];
+  st.schools.rivalId = sc.id;
+  sc.strength = 40;
+  st.playerStrength = 90;
+  st.schoolEvent = { id: 'quota', schoolId: sc.id, schoolName: sc.name, week: 26 };
+  const fame0 = st.fame || 0;
+  check(G.resolveSchoolEvent('fight') === true, '零和事件应能选择');
+  check((st.fame || 0) > fame0, '赢了名额后名声没有提升');
+  // 输的一方
+  const st2 = fresh();
+  const sc2 = st2.schools.list[1];
+  sc2.strength = 95;
+  st2.playerStrength = 40;
+  st2.schoolEvent = { id: 'quota', schoolId: sc2.id, schoolName: sc2.name, week: 27 };
+  const friend0 = sc2.friend || 0;
+  check(G.resolveSchoolEvent('fight') === true, '零和事件（输）应能选择');
+  check((sc2.friend || 0) < friend0, '输了之后关系没有下降');
+}
+
 if (fail.length) {
   console.error('FAIL 学校事件：\n - ' + fail.join('\n - '));
   process.exit(1);
