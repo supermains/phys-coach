@@ -314,22 +314,27 @@
   function renderSchools() {
     const sw = state.schools || (ensureSchools && ensureSchools());
     if (!sw) return '';
-    const me = { id: '__me', name: '你（本校）', strength: state.playerStrength || 48, color: '#2b2a27', me: true, ace: null };
-    const rows = [me].concat(sw.list)
-      .sort((a, b) => b.strength - a.strength)
-      .slice(0, 6)
-      .map(x => {
-        const isRival = x.id === sw.rivalId;
-        const ace = x.ace ? `<span class="sch-ace">「${x.ace.name} · ${x.ace.grade}」</span>` : '';
-        return `<div class="sch-row${x.me ? ' me' : ''}">
-          <span class="sch-dot" style="background:${x.color}"></span>
-          <span class="sch-name">${esc(x.name)}${isRival ? ' <b class="sch-rival">◆</b>' : ''}</span>
-          <span class="sch-motto">${x.me ? '' : esc(x.motto || '')}</span>
-          ${ace}
-          <span class="sch-bar"><i style="width:${Math.round(x.strength)}%"></i></span>
-          <span class="sch-str">${Math.round(x.strength)}</span>
-        </div>`;
-      }).join('');
+    const rows = [{ id: '__me', name: '你（本校）', strength: state.playerStrength || 48, color: '#2b2a27', me: true, ace: null }]
+      .concat(sw.list)
+      .sort((a, b) => b.strength - a.strength);
+    const max = Math.max.apply(null, rows.map(x => x.strength).concat([1]));
+    const rankOf = id => rows.findIndex(x => x.id === id) + 1;
+    let show = rows.slice(0, 6);
+    if (!show.some(x => x.me)) show = show.slice(0, 5).concat(rows.find(x => x.me));
+    const body = show.map(x => {
+      const rk = rankOf(x.id);
+      const isRival = x.id === sw.rivalId;
+      const pct = Math.max(4, Math.round(x.strength / max * 100));
+      return `<div class="sch-row${x.me ? ' me' : ''}">
+        <span class="sch-rank">${rk}</span>
+        <span class="sch-dot" style="background:${x.color}"></span>
+        <span class="sch-name">${esc(x.name)}${isRival ? ' <b class="sch-rival">◆</b>' : ''}</span>
+        <span class="sch-motto">${x.me ? '—' : esc(x.motto || '')}</span>
+        <span class="sch-ace">${x.ace ? `「${esc(x.ace.name)} · ${esc(x.ace.grade)}」` : '—'}</span>
+        <span class="sch-bar"><i style="width:${pct}%"></i></span>
+        <span class="sch-str">${Math.round(x.strength)}</span>
+      </div>`;
+    }).join('');
     const fund = state.funding && state.funding.last
       ? `本月拨款 <b>+¥${state.funding.last}</b>（${(state.funding.parts || []).map(p => p.name).join(' + ')}）`
       : '本月拨款 <b>—</b>';
@@ -338,8 +343,11 @@
         <span class="card-title">省内形势 · ${SCHOOL_LEVEL_LABEL[sw.level] || '区级'}</span>
         <span class="card-note">${fund}</span>
       </div>
-      <div class="sch-list">${rows}</div>
-      <div class="sch-foot">◆ 实力最接近的对手 · 拨款按实力份额分配</div>
+      <div class="sch-table">
+        <div class="sch-head"><span>#</span><span></span><span>学校</span><span>校训</span><span>招牌学生</span><span>实力</span><span></span></div>
+        ${body}
+      </div>
+      <div class="sch-foot">共 ${rows.length} 所同区间学校 · 你排第 <b>${rankOf('__me')}</b> · ◆ 实力最接近的对手</div>
     </div>`;
   }
 

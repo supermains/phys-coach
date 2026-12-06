@@ -1724,19 +1724,23 @@ body.auto-running .acts .act { pointer-events: none; }
 
 
   /* ===== 省内形势 ===== */
-  .sch-card .card-head{align-items:baseline}
-  .sch-list{display:flex;flex-direction:column;gap:6px;padding:4px 0}
-  .sch-row{display:grid;grid-template-columns:12px 120px 90px 1fr 90px 34px;align-items:center;gap:8px;font-size:12px}
+  .sch-card{padding-bottom:4px}
+  .sch-table{display:flex;flex-direction:column;gap:2px;padding:4px 0 6px}
+  .sch-head,.sch-row{display:grid;grid-template-columns:26px 12px 132px 92px minmax(90px,1fr) 150px 42px;align-items:center;gap:8px;font-size:12px;padding:3px 6px}
+  .sch-head{font-size:10px;color:#8a7f70;border-bottom:2px solid #d8cbb4}
   .sch-row.me{background:#fbf3e3;outline:2px solid #e0cba6}
+  .sch-rank{color:#8a7f70;text-align:right;font-variant-numeric:tabular-nums}
+  .sch-row.me .sch-rank{color:#8e2b20;font-weight:700}
   .sch-dot{width:10px;height:10px;border:2px solid rgba(0,0,0,.25);border-radius:50%}
   .sch-name{color:#2b2a27;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sch-rival{color:#c0392b}
   .sch-motto{color:#8a7f70;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sch-ace{color:#5a5248;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .sch-bar{height:8px;background:#e6dcc8;border:1px solid #c9b99f}
+  .sch-bar{height:9px;background:#e6dcc8;border:1px solid #c9b99f}
   .sch-bar i{display:block;height:100%;background:#7a5a38}
+  .sch-row.me .sch-bar i{background:#8e2b20}
   .sch-str{text-align:right;color:#5a5248;font-variant-numeric:tabular-nums}
-  .sch-foot{font-size:10px;color:#8a7f70;margin-top:6px}
+  .sch-foot{font-size:10px;color:#8a7f70;margin:2px 6px 8px}
   .ace-board{border:2px solid #2b2a27;background:#fbf6ea;margin:8px 0;padding:6px 10px}
   .ace-row{display:grid;grid-template-columns:40px 1fr 120px 44px;gap:8px;font-size:12px;padding:2px 0;color:#5a5248}
   .ace-row.top{color:#8e2b20;font-weight:700}
@@ -1745,12 +1749,12 @@ body.auto-running .acts .act { pointer-events: none; }
   @media (max-width:900px){.sch-row{grid-template-columns:12px 90px 1fr 60px 30px}.sch-motto,.sch-ace{display:none}}
 
   /* ===== 办学评估卡 ===== */
-  .upgrade-card{margin-bottom:12px}
-  .upg-row{font-size:12px;color:#5a5248;margin:3px 0}
+  .upgrade-card{margin:0 0 14px;padding:12px 16px}
+  .upg-row{font-size:12px;color:#5a5248;margin:4px 0}
   .upg-row b{color:#2b2a27}
   .upg-row.bad{color:#c0392b}
-  .upg-btn{width:auto;min-width:120px;margin:10px 0 6px;padding:7px 18px}
-  .upg-note{font-size:10px;color:#8a7f70}
+  .upg-btn{width:auto;min-width:120px;margin:12px 0 8px;padding:8px 20px}
+  .upg-note{font-size:10px;color:#8a7f70;margin-top:2px}
 
   .rc-note.hot{color:#c0392b;border:1px solid #c0392b;padding:0 3px}
   .rc-btn.lock{background:#fff3d6;border-color:#c0392b;color:#8e2b20}
