@@ -3711,6 +3711,26 @@
         render();
         return;
       }
+      if (el.dataset.upgradeApply) {
+        applyForUpgrade();
+        return;
+      }
+      if (el.dataset.schoolEventChoice) {
+        resolveSchoolEvent(el.dataset.schoolEventChoice);
+        return;
+      }
+      if (el.dataset.drillSingleAuto !== undefined) {
+        uiState.drillSingleAuto = el.dataset.drillSingleAuto === '1';
+        save();
+        render();
+        return;
+      }
+      if (el.dataset.drillAutoModule !== undefined) {
+        uiState.drillStyleAutoModule = el.dataset.drillAutoModule === '1';
+        save();
+        render();
+        return;
+      }
       if (el.dataset.reclock) {
         lockCandidate(el.dataset.reclock);
         return;
