@@ -33,13 +33,14 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
 {
   const st = fresh();
   const school = st.schools.list[1];
+  school.friend = 40;
   st.schoolEvent = { id: 'joint_research', schoolId: school.id, schoolName: school.name, week: 20 };
   const friend0 = school.friend || 0;
   const str0 = st.playerStrength;
   const sta0 = st.groups[0].stamina;
   check(G.resolveSchoolEvent('go') === true, '友好事件应能选择');
-  check((school.friend || 0) === friend0 + 8, '友好没有 +8：' + school.friend);
-  check(Math.abs(st.playerStrength - (str0 + 0.4)) < 1e-9, '实力没有 +0.4：' + st.playerStrength);
+  check((school.friend || 0) > friend0, '关系没有提升：' + school.friend);
+  check(st.playerStrength > str0, '实力没有提升：' + st.playerStrength);
   check(st.groups[0].stamina === Math.max(0, sta0 - 1), '体力没有扣减');
   check(st.schoolEvent === null, '事件没有清空');
 }
@@ -51,9 +52,9 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
   st.schools.rivalId = rival.id;
   st.playerStrength = 90;
   rival.strength = 40;
-  st.schoolEvent = { id: 'rival_match', schoolId: rival.id, schoolName: rival.name, week: 22 };
+  st.schoolEvent = { id: 'friendly_contest', schoolId: rival.id, schoolName: rival.name, week: 22 };
   const rep0 = st.reputation || 0;
-  check(G.resolveSchoolEvent('play') === true, '对手比赛应能选择');
+  check(G.resolveSchoolEvent('play') === true, '校际比赛应能选择');
   check((st.reputation || 0) === rep0 + 8, '赢下对手后关系点没有 +8：' + st.reputation);
 }
 

@@ -851,14 +851,13 @@
     if (Math.random() >= SCHOOL_EVENT_CHANCE) return null;
     const sw = ensureSchools();
     if (!sw || !sw.list.length) return null;
-    const rival = sw.list.find(x => x.id === sw.rivalId);
-    const useRival = !!rival && Math.random() < 0.5;
-    const pool = SCHOOL_EVENTS.filter(e => e.side === (useRival ? 'rival' : 'friend'));
+    const pool = SCHOOL_EVENTS.slice();
     if (!pool.length) return null;
     const totalW = pool.reduce((n, e) => n + (e.weight || 1), 0);
     let roll = Math.random() * totalW, def = pool[0];
     for (const e of pool) { roll -= (e.weight || 1); if (roll <= 0) { def = e; break; } }
-    const school = useRival ? rival : sw.list.filter(x => x.id !== sw.rivalId).sort((a, b) => (b.friend || 0) - (a.friend || 0))[0];
+    const candidates = sw.list.filter(x => !x.hidden || x.id === sw.rivalId);
+    const school = candidates[Math.floor(Math.random() * candidates.length)] || sw.list[0];
     state.schoolEvent = { id: def.id, schoolId: school.id, schoolName: school.name, week: state.week };
     return state.schoolEvent;
   }
@@ -884,18 +883,22 @@
       state.groups.forEach(g => { if (g.stamina > 0) g.stamina = Math.max(0, g.stamina - cost.stamina); });
     }
     const fx = choice.effects || {};
-    if (fx.money) state.money += fx.money;
-    if (fx.reputation) state.reputation = Math.max(0, (state.reputation || 0) + fx.reputation);
-    if (fx.fame) state.fame = Math.max(0, (state.fame || 0) + fx.fame);
-    if (fx.stressTeam) state.students.forEach(s => { s.stress = Math.max(0, Math.min(STRESS_CAP, (s.stress || 0) + fx.stressTeam)); });
-    if (fx.strength) state.playerStrength = Math.max(1, Math.min(100, playerStrengthOf() + fx.strength));
-    if (fx.coachXp) gainCoachXp(fx.coachXp, '学校事件');
     const sw = state.schools;
     const school = sw && sw.list.find(x => x.id === ev.schoolId);
+    const friendNow = school ? (school.friend || 0) : 30;
+    const relMul = 0.6 + Math.min(100, friendNow) / 125;   // 关系越好，收益越高（0.6~1.4）
+    if (fx.money) state.money += fx.money;
+    if (fx.reputation) state.reputation = Math.max(0, (state.reputation || 0) + Math.round(fx.reputation * relMul));
+    if (fx.fame) state.fame = Math.max(0, (state.fame || 0) + Math.round(fx.fame * relMul));
+    if (fx.stressTeam) state.students.forEach(s => { s.stress = Math.max(0, Math.min(STRESS_CAP, (s.stress || 0) + fx.stressTeam)); });
+    if (fx.strength) state.playerStrength = Math.max(1, Math.min(100, playerStrengthOf() + Math.round(fx.strength * relMul * 10) / 10));
+    if (fx.coachXp) gainCoachXp(fx.coachXp, '学校事件');
     if (school) {
-      school.friend = Math.max(0, Math.min(100, (school.friend || 0) + (fx.friend || 0)));
-      if (fx.rivalStrength) school.strength = Math.min(100, Math.round((school.strength + fx.rivalStrength) * 10) / 10);
-      if (fx.rivalMatch) {
+      // 关系增益递减：越亲近越难再拉近
+      const fg = (fx.friend || 0) > 0 ? Math.max(1, Math.round(fx.friend * (1 - friendNow / 130) * 10) / 10) : (fx.friend || 0);
+      school.friend = Math.max(0, Math.min(100, Math.round((friendNow + fg) * 10) / 10));
+      if (fx.otherStrength) school.strength = Math.min(100, Math.round((school.strength + fx.otherStrength) * 10) / 10);
+      if (fx.match) {
         const win = playerStrengthOf() >= school.strength;
         if (win) {
           state.reputation += 8; state.fame = (state.fame || 0) + 4;
@@ -908,7 +911,7 @@
         }
       }
     }
-    if (!fx.rivalMatch) pushLog(`[[b:学校事件]]：${def.title}（${ev.schoolName}）→ ${choice.label}。`);
+    if (!fx.match) pushLog(`[[b:学校事件]]：${def.title}（${ev.schoolName}）→ ${choice.label}。`);
     state.schoolEvent = null;
     state.lastSchoolEventWeek = state.week;
     state.schoolEventCount = (state.schoolEventCount || 0) + 1;

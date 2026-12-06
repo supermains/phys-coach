@@ -2905,7 +2905,11 @@
 
 
 
-  /* ===== 学校事件（友好 / 对手） ===== */
+  /* ===== 学校事件 ===== */
+  function relLabelOf(sch) {
+    const f = sch ? (sch.friend || 0) : 30;
+    return f >= 70 ? '亲密' : f >= 50 ? '友好' : f >= 30 ? '一般' : '冷淡';
+  }
   function renderSchoolEventModal() {
     const info = schoolEventInfo ? schoolEventInfo() : null;
     if (!info) return '';
@@ -2925,7 +2929,7 @@
       <div class="event-panel" role="dialog" aria-modal="true" aria-label="学校事件">
         <div class="event-head">
           <div>
-            <div class="event-kicker">学校事件 · 第 ${state.week} 回合 · ${def.side === 'rival' ? '对手' : '友好学校'}</div>
+            <div class="event-kicker">学校事件 · 第 ${state.week} 回合 · 与该校关系：${relLabelOf(state.schools.list.find(x => x.id === ev.schoolId))}</div>
             <div class="event-title">${esc(def.title)}</div>
           </div>
           <div class="event-people">${esc(ev.schoolName)}</div>
