@@ -123,6 +123,26 @@ G.reset();
   check(s6.students.length === n0 + 1, '锁定后候选人没有入学');
 }
 
+
+/* UI：未锁定的被抢候选人，「选」按钮应禁用 */
+{
+  G.reset();
+  const s7 = G.getState();
+  s7.recruitPending = true;
+  s7.money = 50000;
+  s7.reputation = 999;
+  s7.recruitPool = {};
+  s7.ui.tab = 'admin';
+  const pool5 = G.buildRecruitPool();
+  const c5 = Object.values(pool5).flat().find(x => x.contested);
+  env.sandbox.GameUI.render();
+  const html = env.sandbox.document.getElementById('app').innerHTML;
+  check(html.includes('被 ') && html.includes('接触过'), '候选卡没有“被抢”标记');
+  check(html.includes(`锁定 ¥3,000`), '缺少锁定按钮');
+  // 选中前：该候选人没有可点的“选”按钮（禁用形态）
+  check(!html.includes(`data-recpick="${c5.id}"`), '未锁定候选人仍露出可点的选按钮');
+}
+
 if (fail.length) {
   console.error('FAIL 招生候选池：\n - ' + fail.join('\n - '));
   process.exit(1);

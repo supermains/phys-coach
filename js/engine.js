@@ -4956,7 +4956,8 @@
     const picks = [];
     for (let i = SOURCE_TIERS.length - 1; i >= 0 && picks.length < space; i--) {
       if (!scoutUnlocked(i)) continue;
-      const list = (pool[i] || []).slice().sort((a, b) => candidateScore(b) - candidateScore(a));
+      // 自动招满不碰“未锁定的被抢候选人”，避免悄悄被签走
+      const list = (pool[i] || []).filter(c => !(c.contested && !c.contested.locked)).slice().sort((a, b) => candidateScore(b) - candidateScore(a));
       const q = Math.min(scoutQuota(i), space - picks.length);
       list.slice(0, q).forEach(c => { if (picks.length < space) picks.push(c.id); });
     }

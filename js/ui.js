@@ -647,7 +647,9 @@
             <button class="rc-btn" type="button" data-recassess="${c.id}" ${canAssess ? '' : 'disabled'} title="花 ${SCOUT.assessAttention} 注意力 + ¥${SCOUT.assessMoney}，最多看到 2/2">评估</button>
             ${c.contested && !c.contested.locked ? `<button class="rc-btn lock" type="button" data-reclock="${c.id}" ${state.money >= 3000 ? '' : 'disabled'} title="给奖学金锁定：否则确认时会被对方签走">锁定 ¥3,000</button>` : ''}
             ${c.contested && c.contested.locked ? '<span class="rc-locked">已锁定 ✓</span>' : ''}
-            <button class="rc-btn pick${on ? ' on' : ''}" type="button" data-recpick="${c.id}">${on ? '已选' : '选'}</button>
+            ${(c.contested && !c.contested.locked)
+              ? `<button class="rc-btn pick" type="button" disabled title="先锁定，否则确认时会被对方签走">选</button>`
+              : `<button class="rc-btn pick${on ? ' on' : ''}" type="button" data-recpick="${c.id}">${on ? '已选' : '选'}</button>`}
           </div>
         </div>`;
       }).join('');
