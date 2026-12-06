@@ -837,6 +837,86 @@
     return EDU.ratings[id];
   }
 
+
+  /* ====================== 学校事件（友好 / 对手） ====================== */
+
+  function schoolEventById(id) { return (SCHOOL_EVENTS || []).find(e => e.id === id) || null; }
+
+  function maybeTriggerSchoolEvent() {
+    if (!state || state.ended) return null;
+    if (state.schoolEvent) return null;
+    if (state.recruitPending || (state.events && state.events.pending)) return null;
+    if (state.week < 8) return null;
+    if (state.week - (state.lastSchoolEventWeek || -99) < SCHOOL_EVENT_MIN_GAP) return null;
+    if (Math.random() >= SCHOOL_EVENT_CHANCE) return null;
+    const sw = ensureSchools();
+    if (!sw || !sw.list.length) return null;
+    const rival = sw.list.find(x => x.id === sw.rivalId);
+    const useRival = !!rival && Math.random() < 0.5;
+    const pool = SCHOOL_EVENTS.filter(e => e.side === (useRival ? 'rival' : 'friend'));
+    if (!pool.length) return null;
+    const totalW = pool.reduce((n, e) => n + (e.weight || 1), 0);
+    let roll = Math.random() * totalW, def = pool[0];
+    for (const e of pool) { roll -= (e.weight || 1); if (roll <= 0) { def = e; break; } }
+    const school = useRival ? rival : sw.list.filter(x => x.id !== sw.rivalId).sort((a, b) => (b.friend || 0) - (a.friend || 0))[0];
+    state.schoolEvent = { id: def.id, schoolId: school.id, schoolName: school.name, week: state.week };
+    return state.schoolEvent;
+  }
+
+  function schoolEventInfo() {
+    const ev = state.schoolEvent;
+    if (!ev) return null;
+    const def = schoolEventById(ev.id);
+    if (!def) return null;
+    return { def, ev, text: String(def.text || '').replace('{school}', ev.schoolName) };
+  }
+
+  function resolveSchoolEvent(choiceId) {
+    const info = schoolEventInfo();
+    if (!info) return false;
+    const { def, ev } = info;
+    const choice = (def.choices || []).find(c => c.id === choiceId);
+    if (!choice) return false;
+    const cost = choice.cost || {};
+    if (cost.money && state.money < cost.money) { setMsg('经费不足。', 'bad'); uiRender(); return false; }
+    if (cost.money) state.money -= cost.money;
+    if (cost.stamina) {
+      state.groups.forEach(g => { if (g.stamina > 0) g.stamina = Math.max(0, g.stamina - cost.stamina); });
+    }
+    const fx = choice.effects || {};
+    if (fx.money) state.money += fx.money;
+    if (fx.reputation) state.reputation = Math.max(0, (state.reputation || 0) + fx.reputation);
+    if (fx.fame) state.fame = Math.max(0, (state.fame || 0) + fx.fame);
+    if (fx.stressTeam) state.students.forEach(s => { s.stress = Math.max(0, Math.min(STRESS_CAP, (s.stress || 0) + fx.stressTeam)); });
+    if (fx.strength) state.playerStrength = Math.max(1, Math.min(100, playerStrengthOf() + fx.strength));
+    if (fx.coachXp) gainCoachXp(fx.coachXp, '学校事件');
+    const sw = state.schools;
+    const school = sw && sw.list.find(x => x.id === ev.schoolId);
+    if (school) {
+      school.friend = Math.max(0, Math.min(100, (school.friend || 0) + (fx.friend || 0)));
+      if (fx.rivalStrength) school.strength = Math.min(100, school.strength + fx.rivalStrength);
+      if (fx.rivalMatch) {
+        const win = playerStrengthOf() >= school.strength;
+        if (win) {
+          state.reputation += 8; state.fame = (state.fame || 0) + 4;
+          setMsg(`友谊赛赢了 ${school.name}。`, 'ok');
+          pushLog(`[[b:校际友谊赛]]：赢了 ${school.name}（我方 ${Math.round(playerStrengthOf())} vs ${school.strength}）。关系点 +8、名声 +4。`);
+        } else {
+          state.students.forEach(s => { s.stress = Math.max(0, (s.stress || 0) - 2); });
+          setMsg(`友谊赛输给了 ${school.name}，大家压力 -2。`, '');
+          pushLog(`[[b:校际友谊赛]]：输给 ${school.name}（我方 ${Math.round(playerStrengthOf())} vs ${school.strength}）。压力 -2。`);
+        }
+      }
+    }
+    if (!fx.rivalMatch) pushLog(`[[b:学校事件]]：${def.title}（${ev.schoolName}）→ ${choice.label}。`);
+    state.schoolEvent = null;
+    state.lastSchoolEventWeek = state.week;
+    state.schoolEventCount = (state.schoolEventCount || 0) + 1;
+    save();
+    uiRender();
+    return true;
+  }
+
   /* ====================== 学校生态（A + A2 + B） ====================== */
 
   function playerStrengthOf() {
@@ -1820,6 +1900,9 @@
       inviteDone: 0,
       recruitPool: {},
       schools: null,
+      schoolEvent: null,
+      lastSchoolEventWeek: -99,
+      schoolEventCount: 0,
       playerStrength: 48,
       funding: { last: 0, parts: [] },
       lastFundingMonth: 0,
@@ -4261,6 +4344,7 @@
   function autoPauseReason(prevWeek) {
     if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
     if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
+    if (state.schoolEvent) return { key: 'schoolEvent', text: '有学校事件待处理。' };
     if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
     if (state.pendingIdea) return { key: 'idea', text: '有学生的创意待讨论。' };
     if (prevWeek && contestDoneThisWeek(prevWeek)) return { key: 'contest', text: '本周比赛刚刚结束，查看成绩后再推进。' };
@@ -4560,6 +4644,7 @@
     }
     maybeFlavorEvent();
     maybeTriggerEvent();
+    maybeTriggerSchoolEvent();
     setMsg(shortfall > 0 ? `经费不足：本周缺口 ¥${shortfall}，经费已归零。` : '', shortfall > 0 ? 'bad' : '');
     weeklyScout();
     checkMilestones();
@@ -5350,6 +5435,9 @@
       if (typeof obj.upgradeCd !== 'number') obj.upgradeCd = 0;
       if (typeof obj.ratingLow !== 'boolean') obj.ratingLow = false;
       if (typeof obj.wasBroke !== 'boolean') obj.wasBroke = false;
+      if (obj.schoolEvent === undefined) obj.schoolEvent = null;
+      if (typeof obj.lastSchoolEventWeek !== 'number') obj.lastSchoolEventWeek = -99;
+      if (typeof obj.schoolEventCount !== 'number') obj.schoolEventCount = 0;
       if (!obj.stats || typeof obj.stats !== 'object') obj.stats = { provFirst: 0, team: 0, natGold: 0, camp: 0 };
       (obj.students || []).forEach(s => { if (s.route && !ROUTES.some(r => r.id === s.route)) delete s.route; });
       if (typeof obj.eduLow !== 'boolean') obj.eduLow = false;
@@ -5431,7 +5519,7 @@
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
     upgradeScout, rndAptIn, startXPForTier, makeCurve, curveFactor, makeCeil,
-    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, applyForUpgrade, upgradeRequirements, schoolCondition, conditionTarget, achProfile, achTitle, checkAchievements, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf, effectiveRoute, routeContestMul,
+    ceilFactor, newStudent, seasonRange, recordYearReport, artById, queueArtOnce, eduRating, scoutLockReason, applyForUpgrade, upgradeRequirements, schoolCondition, maybeTriggerSchoolEvent, resolveSchoolEvent, schoolEventInfo, schoolEventById, conditionTarget, achProfile, achTitle, checkAchievements, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf, effectiveRoute, routeContestMul,
     closeArt, eventById, eventTargets, eventStaminaGroups, eventSkillLevel, eventChoiceLock,
     eventApplyEffects, resolveEvent, maybeTriggerEvent, eventText, hasTalent, talentById,
     addTalent, removeTalent, talentStudyMul, talentStressMul, talentScoreMul, negativeTalents,

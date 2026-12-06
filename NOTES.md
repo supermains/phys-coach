@@ -103,6 +103,8 @@ node tests/browser/run-all.mjs        # 一次跑 exam / stress / camp / all-mod
 - **里程碑（v8.13）**：`checkMilestones()` 每周检查学生首次到 A/S、熟练满 100、首次省一/省队/金牌，用左下角 toast 弹出（标题 + 一句独白），`state.milestones` 去重，`milestoneQueue` 消费。
 - **呈现层尝试：办公室首页（已回退）**：做过全屏 CSS 办公室（桌面热点 + 门牌导航），观感不佳（空旷、物件像浮动卡片），已用 `backup/step11-pre-office-hub/` 回退到四格导航版本。教训：纯 CSS 造「场所」的性价比低，呈现层应优先做信息层级与手感，而不是造场景。
 
+**学校事件（v9.2）**：友好/对手学校会定期发来事件（联合教研、联合命题、友谊赛、示范课、来访、对手教研、媒体采访、校际友谊赛）。触发间隔 10 周、45% 概率，弹窗二选一；效果涉及友好度、实力、关系点/名声、压力、体力/经费；对手友谊赛按双方实力判胜负。测试 `73-school-events.mjs`。
+
 **财政补贴与按需评估（v9.1）**：
 - 删除「学费」公式，改为 **财政补贴**：`min(cap, (base + 实力×perStrength)×人数)`，early 档（前 48 周）base 40/perStrength 1.2/cap 700，late 档 base 70/perStrength 2.6/cap 1300；劝退仍走 `incomeCut`。
 - 拨款池金额调整为 县 ¥75,000 / 市 ¥200,000 / 省 ¥500,000。

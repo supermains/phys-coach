@@ -2904,6 +2904,38 @@
   }
 
 
+
+  /* ===== 学校事件（友好 / 对手） ===== */
+  function renderSchoolEventModal() {
+    const info = schoolEventInfo ? schoolEventInfo() : null;
+    if (!info) return '';
+    const { def, ev, text } = info;
+    const costText = c => {
+      const cost = c.cost || {};
+      const parts = [];
+      if (cost.money) parts.push(`¥${cost.money.toLocaleString('zh-CN')}`);
+      if (cost.stamina) parts.push(`体力 -${cost.stamina}`);
+      return parts.length ? ` · 代价：${parts.join(' + ')}` : '';
+    };
+    const choices = (def.choices || []).map(c => `<button class="event-choice" type="button" data-school-event-choice="${c.id}">
+      <span class="event-choice-label">${c.label}</span>
+      <span class="event-choice-desc">${c.desc}${costText(c)}</span>
+    </button>`).join('');
+    return `<div class="event-overlay">
+      <div class="event-panel" role="dialog" aria-modal="true" aria-label="学校事件">
+        <div class="event-head">
+          <div>
+            <div class="event-kicker">学校事件 · 第 ${state.week} 回合 · ${def.side === 'rival' ? '对手' : '友好学校'}</div>
+            <div class="event-title">${esc(def.title)}</div>
+          </div>
+          <div class="event-people">${esc(ev.schoolName)}</div>
+        </div>
+        <div class="event-text">${esc(text)}</div>
+        <div class="event-choices">${choices}</div>
+      </div>
+    </div>`;
+  }
+
   function renderArtModal() {
     const queue = state.artQueue || [];
     if (!queue.length) return '';
@@ -3227,6 +3259,7 @@
       ${renderSeedModal()}
       ${renderClockSettings()}
       ${renderEventModal()}
+      ${renderSchoolEventModal()}
       ${renderProfileModal()}
       ${renderHelp()}
     `;
@@ -3335,7 +3368,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
