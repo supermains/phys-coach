@@ -639,11 +639,14 @@
             <b>${esc(c.name)}</b>
             <span class="rc-src">${t.name}</span>
             ${scout >= 2 ? '<span class="rc-note">已看清</span>' : ''}
+            ${c.contested ? `<span class="rc-note hot">◆ 被 ${esc(c.contested.schoolName)} 接触过</span>` : ''}
           </div>
           <div class="rc-tiers">${tiers}</div>
           <div class="rc-talents">${renderTalents(c)}</div>
           <div class="rc-actions">
             <button class="rc-btn" type="button" data-recassess="${c.id}" ${canAssess ? '' : 'disabled'} title="花 ${SCOUT.assessAttention} 注意力 + ¥${SCOUT.assessMoney}，最多看到 2/2">评估</button>
+            ${c.contested && !c.contested.locked ? `<button class="rc-btn lock" type="button" data-reclock="${c.id}" ${state.money >= 3000 ? '' : 'disabled'} title="给奖学金锁定：否则确认时会被对方签走">锁定 ¥3,000</button>` : ''}
+            ${c.contested && c.contested.locked ? '<span class="rc-locked">已锁定 ✓</span>' : ''}
             <button class="rc-btn pick${on ? ' on' : ''}" type="button" data-recpick="${c.id}">${on ? '已选' : '选'}</button>
           </div>
         </div>`;
@@ -3373,7 +3376,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
@@ -3694,6 +3697,10 @@
         uiState.recruitPicks = uiState.recruitPicks || {};
         uiState.recruitPicks[id] = !uiState.recruitPicks[id];
         render();
+        return;
+      }
+      if (el.dataset.reclock) {
+        lockCandidate(el.dataset.reclock);
         return;
       }
       if (el.dataset.recassess) {

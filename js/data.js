@@ -198,12 +198,6 @@ const SCHOOL_EVENTS = [
       { id: 'fight', label: '争取', desc: '按双方实力判定：赢则名声 +6、关系点 +3；输则名声 -2、关系 -4', duel: { win: { fame: 6, reputation: 3 }, lose: { fame: -2, friend: -4 } } },
       { id: 'yield', label: '谦让', desc: '无代价；关系 +6，对方拿到名额（实力 +0.5）', effects: { friend: 6, otherStrength: 0.5 } }
     ] },
-  { id: 'prodigy', kind: 'zero', title: '优质生源', weight: 7,
-    text: '一名初三的尖子同时被两校看中，{school} 已经先接触过了。',
-    choices: [
-      { id: 'grab', label: '给奖学金 ¥3,000 抢', desc: '60% 抢到（名声 +5、关系点 +2、关系 -5）；40% 白花并得罪对方（关系 -6）', cost: { money: 3000 }, chance: { p: 0.6, ok: { fame: 5, reputation: 2, friend: -5 }, fail: { friend: -6 } } },
-      { id: 'yield', label: '让给对方', desc: '无代价；关系 +8，对方实力 +0.5', effects: { friend: 8, otherStrength: 0.5 } }
-    ] },
   { id: 'host_bid', kind: 'zero', title: '教研承办权', weight: 6,
     text: '区里要选一所学校承办下学期的教研活动，{school} 也在申办。',
     choices: [
@@ -596,6 +590,7 @@ const INVITATIONS = [
 const REP_GROWTH = { perLevel: 4, cap: 8 };
 
 const RECRUIT_EXTRA = 4;   // 招生候选池 = 名额 + 4
+const RECRUIT_CONTEST = { cost: 3000, rivalStrength: 0.5, friendLoss: 5, friendGain: 6 };  // 抢生源
 
 const MOCK_GRACE = 4;        // 入学前 4 个回合（7、8 月）不参加模拟考
 

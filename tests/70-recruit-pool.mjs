@@ -63,7 +63,7 @@ st.recruitPending = true;
 st.recruitPool = {};
 G.buildRecruitPool();
 const pool2 = G.buildRecruitPool();
-const ids = (pool2[0] || []).slice(0, 2).map(x => x.id);
+const ids = (pool2[0] || []).filter(x => !x.contested).slice(0, 2).map(x => x.id);
 const before = st.students.length;
 check(G.recruitSelected(ids) === true, '勾选入学应成功');
 check(st.students.length === before + 2, `应入学 2 人，实际 ${st.students.length - before}`);
@@ -85,8 +85,46 @@ G.reset();
   check(G.recruitSelected(tooMany) === false, '超过名额不应入学');
 }
 
+
+/* 抢生源：未锁定会在确认时被对方签走；锁定后正常入学 */
+{
+  G.reset();
+  const s5 = G.getState();
+  s5.recruitPending = true;
+  s5.money = 50000;
+  s5.reputation = 999;
+  s5.recruitPool = {};
+  const pool3 = G.buildRecruitPool();
+  const contested = Object.values(pool3).flat().find(x => x.contested);
+  check(!!contested, '候选池里应有一名被抢的候选人');
+  const rival = s5.schools.list.find(x => x.id === contested.contested.schoolId);
+  const str0 = rival.strength;
+  // 不锁定直接确认：被抢走
+  const beforeLen = s5.students.length;
+  check(G.recruitSelected([contested.id]) === false, '候选人都被抢走时应返回失败');
+  check(s5.students.length === beforeLen, '被抢的候选人不应入学');
+  check(rival.strength > str0, '对方签下候选人后实力应上升');
+
+  // 锁定后可以正常入学
+  G.reset();
+  const s6 = G.getState();
+  s6.recruitPending = true;
+  s6.money = 50000;
+  s6.reputation = 999;
+  s6.recruitPool = {};
+  const pool4 = G.buildRecruitPool();
+  const c4 = Object.values(pool4).flat().find(x => x.contested);
+  const money0 = s6.money;
+  check(G.lockCandidate(c4.id) === true, '锁定应成功');
+  check(s6.money === money0 - 3000, '锁定应扣 ¥3,000');
+  check(c4.contested.locked === true, '锁定标记未生效');
+  const n0 = s6.students.length;
+  check(G.recruitSelected([c4.id]) === true, '锁定后应能入学');
+  check(s6.students.length === n0 + 1, '锁定后候选人没有入学');
+}
+
 if (fail.length) {
   console.error('FAIL 招生候选池：\n - ' + fail.join('\n - '));
   process.exit(1);
 }
-console.log('PASS 招生候选池：池/初步评估/勾选/名额上限/评估上限 全部通过');
+console.log('PASS 招生候选池：池/评估/勾选/名额上限/评估上限/抢生源 全部通过');

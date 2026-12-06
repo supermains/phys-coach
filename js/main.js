@@ -153,6 +153,7 @@
     buildRecruitPool: () => buildRecruitPool(),
     recruitSelected: ids => recruitSelected(ids),
     assessCandidate: id => assessCandidate(id),
+    lockCandidate: id => lockCandidate(id),
     findCandidate: id => findCandidate(id),
     ensureSchools: () => ensureSchools(),
     updateSchoolsYearly: () => updateSchoolsYearly(),

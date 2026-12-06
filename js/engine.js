@@ -4789,6 +4789,16 @@
       }
       pool[i] = list;
     });
+    // 抢生源：候选池里一人被同区间学校接触过
+    try {
+      const sw = state.schools && state.schools.list ? state.schools : null;
+      const rival = sw ? (sw.list.find(x => x.id === sw.rivalId) || sw.list[0]) : null;
+      const all = Object.keys(pool).reduce((acc, k) => acc.concat(pool[k]), []);
+      if (rival && all.length) {
+        const best = all.slice().sort((a, b) => candidateScore(b) - candidateScore(a))[0];
+        if (best) best.contested = { schoolId: rival.id, schoolName: rival.name, locked: false };
+      }
+    } catch (e) { /* 学校生态未就绪时跳过 */ }
     state.recruitPool = pool;
     return pool;
   }
@@ -4819,12 +4829,44 @@
     return true;
   }
 
+  /** 锁定被抢的候选人 */
+  function lockCandidate(id) {
+    const c = findCandidate(id);
+    if (!c || !c.contested || c.contested.locked) return false;
+    if (state.money < RECRUIT_CONTEST.cost) { setMsg(`锁定需要 ¥${RECRUIT_CONTEST.cost}。`, 'bad'); uiRender(); return false; }
+    state.money -= RECRUIT_CONTEST.cost;
+    c.contested.locked = true;
+    const sw = state.schools;
+    const school = sw && sw.list.find(x => x.id === c.contested.schoolId);
+    if (school) school.friend = Math.max(0, (school.friend || 0) - RECRUIT_CONTEST.friendLoss);
+    pushLog(`[[b:抢生源]]：给 ${c.name} 的奖学金谈妥了（¥${RECRUIT_CONTEST.cost}），${c.contested.schoolName} 那边不再接触。`);
+    save(); uiRender();
+    return true;
+  }
+
   /** 按勾选入学 */
   function recruitSelected(ids) {
     const want = Array.isArray(ids) ? ids : [];
     if (!want.length) { setMsg('还没有勾选任何候选人。', 'bad'); uiRender(); return false; }
-    const picked = want.map(findCandidate).filter(Boolean);
-    if (!picked.length) { setMsg('候选人不见了。', 'bad'); uiRender(); return false; }
+    const found = want.map(findCandidate).filter(Boolean);
+    if (!found.length) { setMsg('候选人不见了。', 'bad'); uiRender(); return false; }
+    // 未锁定的被抢候选人：被抢走，不入队；对方实力 +0.5，关系 +6
+    const lost = [];
+    const picked = found.filter(c => {
+      if (c.contested && !c.contested.locked) {
+        lost.push(c);
+        const sw = state.schools;
+        const school = sw && sw.list.find(x => x.id === c.contested.schoolId);
+        if (school) {
+          school.strength = Math.min(100, Math.round((school.strength + RECRUIT_CONTEST.rivalStrength) * 10) / 10);
+          school.friend = Math.min(100, Math.round(((school.friend || 0) + RECRUIT_CONTEST.friendGain) * 10) / 10);
+        }
+        pushLog(`[[b:抢生源]]：${c.name} 被 ${c.contested.schoolName} 抢先签下（实力 +${RECRUIT_CONTEST.rivalStrength}，关系 +${RECRUIT_CONTEST.friendGain}）。`);
+        return false;
+      }
+      return true;
+    });
+    if (!picked.length) { setMsg('候选人都被抢走了——下次记得先锁定。', 'bad'); save(); uiRender(); return false; }
     const perTier = {};
     picked.forEach(c => { perTier[c.candidateTier] = (perTier[c.candidateTier] || 0) + 1; });
     for (const k of Object.keys(perTier)) {
@@ -5547,7 +5589,7 @@
     coachDispositionMul, coachManageCostMul, coachManageMaintMul, coachAddStress, coachAddDisposition, allocateCoachSkill,
     respecCoach, weeklyCost, rnd, rollAround, rollStress, rollCampActual,
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
-    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
+    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, pushLog, setMsg, examHeatKey, examPrice,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,

@@ -1751,3 +1751,7 @@ body.auto-running .acts .act { pointer-events: none; }
   .upg-row.bad{color:#c0392b}
   .upg-btn{width:auto;min-width:120px;margin:10px 0 6px;padding:7px 18px}
   .upg-note{font-size:10px;color:#8a7f70}
+
+  .rc-note.hot{color:#c0392b;border:1px solid #c0392b;padding:0 3px}
+  .rc-btn.lock{background:#fff3d6;border-color:#c0392b;color:#8e2b20}
+  .rc-locked{font-size:10px;color:#2f7a4f}
