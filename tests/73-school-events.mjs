@@ -38,8 +38,8 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
   const str0 = st.playerStrength;
   const sta0 = st.groups[0].stamina;
   check(G.resolveSchoolEvent('go') === true, '友好事件应能选择');
-  check((school.friend || 0) === friend0 + 10, '友好没有 +10：' + school.friend);
-  check(Math.abs(st.playerStrength - (str0 + 0.5)) < 1e-9, '实力没有 +0.5：' + st.playerStrength);
+  check((school.friend || 0) === friend0 + 8, '友好没有 +8：' + school.friend);
+  check(Math.abs(st.playerStrength - (str0 + 0.4)) < 1e-9, '实力没有 +0.4：' + st.playerStrength);
   check(st.groups[0].stamina === Math.max(0, sta0 - 1), '体力没有扣减');
   check(st.schoolEvent === null, '事件没有清空');
 }

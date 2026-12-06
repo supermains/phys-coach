@@ -152,50 +152,50 @@ const SCHOOL_EVENTS = [
   { id: 'joint_research', side: 'friend', title: '联合教研会', weight: 10,
     text: '{school} 邀请你们参加联合教研。会上大家会分享各自的训练方法。',
     choices: [
-      { id: 'go', label: '派教练参加', desc: '友好 +10，实力 +0.5，教练经验 +5', cost: { stamina: 1 }, effects: { friend: 10, strength: 0.5, coachXp: 5 } },
-      { id: 'skip', label: '婉拒', desc: '友好 -5', effects: { friend: -5 } }
+      { id: 'go', label: '派教练参加（全队耗体力）', desc: '友好 +8、实力 +0.4、教练经验 +5；对方也会学到东西（实力 +0.5）', cost: { stamina: 1 }, effects: { friend: 8, strength: 0.4, coachXp: 5, rivalStrength: 0.5 } },
+      { id: 'skip', label: '婉拒', desc: '无代价，友好 -2', effects: { friend: -2 } }
     ] },
   { id: 'joint_paper', side: 'friend', title: '联合命题', weight: 8,
     text: '{school} 提议两校合出一套模拟卷，说“凑一凑更像真题”。',
     choices: [
-      { id: 'pay', label: '出资 ¥2,000 合出', desc: '友好 +8，实力 +1', cost: { money: 2000 }, effects: { friend: 8, strength: 1 } },
-      { id: 'no', label: '婉拒', desc: '友好 -3', effects: { friend: -3 } }
+      { id: 'pay', label: '出资 ¥2,500 合出', desc: '友好 +6、实力 +0.6；对方也拿到了卷子（实力 +0.5）', cost: { money: 2500 }, effects: { friend: 6, strength: 0.6, rivalStrength: 0.5 } },
+      { id: 'no', label: '婉拒', desc: '无代价，友好 -2', effects: { friend: -2 } }
     ] },
   { id: 'friendly_match', side: 'friend', title: '友谊赛', weight: 9,
     text: '{school} 想约一场友谊赛，说输赢都请吃饭。',
     choices: [
-      { id: 'play', label: '应约', desc: '全队压力 -5，关系点 +4，友好 +8', cost: { stamina: 1 }, effects: { stressTeam: -5, reputation: 4, friend: 8 } },
-      { id: 'skip', label: '不参加', desc: '友好 -4', effects: { friend: -4 } }
+      { id: 'play', label: '应约（全队耗体力）', desc: '全队压力 -4、关系点 +3、友好 +6', cost: { stamina: 1 }, effects: { stressTeam: -4, reputation: 3, friend: 6 } },
+      { id: 'skip', label: '不参加', desc: '无代价，友好 -2', effects: { friend: -2 } }
     ] },
   { id: 'demo_class', side: 'friend', title: '示范课', weight: 7,
     text: '{school} 请你去讲一堂公开课，说“给年轻老师看看”。',
     choices: [
-      { id: 'go', label: '去讲', desc: '名声 +6，关系点 +3，友好 +6', cost: { stamina: 1 }, effects: { fame: 6, reputation: 3, friend: 6 } },
-      { id: 'skip', label: '推掉', desc: '友好 -3', effects: { friend: -3 } }
+      { id: 'go', label: '去讲（全队耗体力）', desc: '名声 +5、友好 +5；接待来往，全队压力 +3', cost: { stamina: 1 }, effects: { fame: 5, friend: 5, stressTeam: 3 } },
+      { id: 'skip', label: '推掉', desc: '无代价，友好 -2', effects: { friend: -2 } }
     ] },
   { id: 'student_visit', side: 'friend', title: '来访交流', weight: 7,
     text: '{school} 的师生来校参观，想听听你们的训练安排。',
     choices: [
-      { id: 'host', label: '接待 ¥800', desc: '全队压力 -3，关系点 +2，友好 +5', cost: { money: 800 }, effects: { stressTeam: -3, reputation: 2, friend: 5 } },
-      { id: 'skip', label: '婉拒', desc: '友好 -2', effects: { friend: -2 } }
+      { id: 'host', label: '接待 ¥800', desc: '关系点 +2、友好 +4；接待安排，全队压力 +2', cost: { money: 800 }, effects: { reputation: 2, friend: 4, stressTeam: 2 } },
+      { id: 'skip', label: '婉拒', desc: '无代价，友好 -2', effects: { friend: -2 } }
     ] },
   { id: 'rival_joint', side: 'rival', title: '对手的教研邀请', weight: 9,
     text: '{school} 也发来了联合教研邀请，措辞很客气。',
     choices: [
-      { id: 'go', label: '参加', desc: '友好 +6，实力 +0.5；对方的实力也会涨一点', cost: { stamina: 1 }, effects: { friend: 6, strength: 0.5, rivalStrength: 1 } },
-      { id: 'skip', label: '不去', desc: '友好 -2', effects: { friend: -2 } }
+      { id: 'go', label: '参加（全队耗体力）', desc: '友好 +6、实力 +0.4；对方学到更多（实力 +1）', cost: { stamina: 1 }, effects: { friend: 6, strength: 0.4, rivalStrength: 1 } },
+      { id: 'skip', label: '不去', desc: '无代价，友好 -2', effects: { friend: -2 } }
     ] },
   { id: 'rival_media', side: 'rival', title: '媒体采访', weight: 8,
     text: '记者问你怎么看 {school} 今年的成绩。',
     choices: [
-      { id: 'polite', label: '得体地回答', desc: '关系点 +6，名声 +4，友好 +3', effects: { reputation: 6, fame: 4, friend: 3 } },
-      { id: 'sharp', label: '话里带点锋芒', desc: '关系点 +3，名声 +2，友好 -6', effects: { reputation: 3, fame: 2, friend: -6 } }
+      { id: 'polite', label: '得体地回答', desc: '关系点 +5、名声 +3、友好 +2', effects: { reputation: 5, fame: 3, friend: 2 } },
+      { id: 'sharp', label: '话里带点锋芒', desc: '关系点 +3、名声 +2、友好 -6', effects: { reputation: 3, fame: 2, friend: -6 } }
     ] },
   { id: 'rival_match', side: 'rival', title: '校际友谊赛', weight: 9,
     text: '{school} 约你们打一场校际友谊赛，说“互相学习”。',
     choices: [
-      { id: 'play', label: '应战', desc: '按实力判定胜负；赢了关系点 +8、名声 +4，输了压力 -2', cost: { stamina: 1 }, effects: { rivalMatch: true, friend: 4 } },
-      { id: 'skip', label: '避战', desc: '关系点 -2，友好 -3', effects: { reputation: -2, friend: -3 } }
+      { id: 'play', label: '应战（全队耗体力）', desc: '按双方实力判胜负；赢：关系点 +8、名声 +4；输：压力 -2', cost: { stamina: 1 }, effects: { rivalMatch: true, friend: 4 } },
+      { id: 'skip', label: '避战', desc: '无代价，友好 -2', effects: { friend: -2 } }
     ] }
 ];
 

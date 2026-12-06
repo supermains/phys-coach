@@ -894,7 +894,7 @@
     const school = sw && sw.list.find(x => x.id === ev.schoolId);
     if (school) {
       school.friend = Math.max(0, Math.min(100, (school.friend || 0) + (fx.friend || 0)));
-      if (fx.rivalStrength) school.strength = Math.min(100, school.strength + fx.rivalStrength);
+      if (fx.rivalStrength) school.strength = Math.min(100, Math.round((school.strength + fx.rivalStrength) * 10) / 10);
       if (fx.rivalMatch) {
         const win = playerStrengthOf() >= school.strength;
         if (win) {

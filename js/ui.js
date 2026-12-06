@@ -2914,7 +2914,7 @@
       const cost = c.cost || {};
       const parts = [];
       if (cost.money) parts.push(`¥${cost.money.toLocaleString('zh-CN')}`);
-      if (cost.stamina) parts.push(`体力 -${cost.stamina}`);
+      if (cost.stamina) parts.push(`全队体力 -${cost.stamina}`);
       return parts.length ? ` · 代价：${parts.join(' + ')}` : '';
     };
     const choices = (def.choices || []).map(c => `<button class="event-choice" type="button" data-school-event-choice="${c.id}">
