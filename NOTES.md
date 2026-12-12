@@ -23,6 +23,14 @@
 | `backup/` | 回滚快照（当前：`step11-pre-office-hub/`） |
 | `.tools/` | 打包用的 ffmpeg/node 缓存（约 70 MB，已 gitignore，可删） |
 
+## 0.5 部署现状（腾讯云 COS + CDN）
+
+- 线上：**http://phy-coach.supermains.site/**（HTTP，未启用 HTTPS）
+- 桶：`phy-coach-1310673772`（ap-guangzhou），CDN 加速
+- 发布：`bash deploy/publish.sh --test`（git push + coscli 上传 + 可选刷 CDN）
+- coscli：`~/.local/bin/coscli` v1.0.9（cnb.cool 镜像安装）
+- 注意：CDN 刷新地址用 `http://`（站点为 HTTP）；存档按域名+协议隔离
+
 ## 0.5 部署（腾讯云 COS + CDN）
 
 ```bash

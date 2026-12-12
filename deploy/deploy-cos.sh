@@ -47,9 +47,9 @@ fi
 if [ -n "$SITE_DOMAIN" ]; then
   if command -v tccli >/dev/null 2>&1; then
     echo "== 刷新 CDN 缓存：$SITE_DOMAIN"
-    tccli cdn PurgeUrlsCache --Urls "[\"https://$SITE_DOMAIN/index.html\"]" >/dev/null
-    tccli cdn PurgePathCache --Paths "[\"https://$SITE_DOMAIN/js/\",\"https://$SITE_DOMAIN/css/\"]" --FlushType flush >/dev/null
-    echo "   CDN 刷新已提交（生效通常 1~5 分钟）"
+    tccli cdn PurgeUrlsCache --Urls "[\"http://$SITE_DOMAIN/index.html\"]" >/dev/null
+    tccli cdn PurgePathCache --Paths "[\"http://$SITE_DOMAIN/js/\",\"http://$SITE_DOMAIN/css/\"]" --FlushType flush >/dev/null
+    echo "   CDN 刷新已提交（站点为 HTTP，刷新用 http:// 地址；生效通常 1~5 分钟）"
   else
     echo "! 未装 tccli，跳过 CDN 刷新。请到 CDN 控制台手动刷新 /index.html、/js/、/css/"
   fi

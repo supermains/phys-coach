@@ -1,5 +1,16 @@
 # 部署到腾讯云 COS + CDN
 
+## 当前部署
+
+| 项 | 值 |
+|---|---|
+| 线上地址 | **http://phy-coach.supermains.site/** |
+| COS 桶 | `phy-coach-1310673772`（ap-guangzhou） |
+| 协议 | **HTTP**（暂未启用 HTTPS；启用后刷新地址也要换成 https） |
+| 发布命令 | `bash deploy/publish.sh --test` |
+
+> 现状：HTTP 可访问、资源全部 200 且与本地一致。启用 HTTPS 前注意 localStorage 存档会因协议变化而丢失。
+
 项目是纯静态站，只需要上传 `index.html`、`js/`、`css/`、`assets/` 四个部分。
 `tests/`、`tools/`、`design/`、`backup/`、`.git/` 都不需要上传。
 
@@ -17,8 +28,9 @@
 Cache-Control: no-cache
 ```
 
-5. CDN 控制台 → **刷新预热** → 刷新 URL：`https://game.你的域名.com/index.html`
-   再刷新目录：`https://game.你的域名.com/js/`、`https://game.你的域名.com/css/`
+5. CDN 控制台 → **刷新预热** → 刷新 URL：`http://game.你的域名.com/index.html`
+   再刷新目录：`http://game.你的域名.com/js/`、`http://game.你的域名.com/css/`
+   （若已启用 HTTPS，则用 `https://` 地址刷新）
 
 ---
 
