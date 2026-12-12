@@ -484,7 +484,7 @@ const FACILITIES = {
   }
 };
 
-const CONTEST_REWARD = { 一等: 3600, 二等: 1000, 金牌: 10000, 银牌: 4000, 铜牌: 1800, 集训队: 20000 };
+const CONTEST_REWARD = { 一等: 3600, 二等: 1700, 金牌: 10000, 银牌: 4800, 铜牌: 2200, 集训队: 20000 };
 
 const CONTEST_FIELDS = {
   // 省/全国赛场：sd 是实际标准差（virtualScores 按此标定，不再乘 0.577）
