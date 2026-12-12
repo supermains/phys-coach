@@ -56,6 +56,27 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
   check(app.includes('按观测估计'), '预计得分应注明按观测估计');
 }
 
+
+/* 4. 自习/上课收益预估也只用观测档位：真实 XP 变化不影响预估 */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  const s = st.students[0];
+  const before = G.constants.estimateStudyGain(G.constants.ACTS.class, s, '力学');
+  s.xp['力学'] = 3000;   // 真实水平暴涨（观测档位不变）
+  const after = G.constants.estimateStudyGain(G.constants.ACTS.class, s, '力学');
+  check(before === after, `真实 XP 不应影响上课收益预估（${before} → ${after}）`);
+}
+
+/* 5. 学习预览不得显示真实 XP 数值/档位跨越 */
+{
+  G.reset({ neutral: true });
+  click({ act: 'class' });
+  const app = els.get('app').innerHTML;
+  check(!/\b\d{3,}\s*→/.test(app), '学习预览不应显示真实 XP 的档位跨越');
+  check(app.includes('按观测估计'), '学习预览应注明按观测估计');
+}
+
 if (fail.length) {
   console.error('FAIL 信息泄露：');
   fail.forEach(f => console.error(' - ' + f));

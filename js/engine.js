@@ -2166,18 +2166,28 @@
     const mods = allMod ? MODULES : [mod];
     const talentMulCache = talentStudyMulAvg(stu);
     const nominal = a.campDiff ? TIERS.indexOf(uiState.campDiff) : 0;
+    // 预览只能用「教练观测到的档位」，不能读真实 XP 档位
+    const dispTier = (m) => {
+      const t = measureDisplay(stu, m).tier;
+      return t === '?' ? 'D' : t;
+    };
+    const dispXp = (m) => TIER_XP[Math.max(0, TIERS.indexOf(dispTier(m)))];
+    // 用「估计档位对应的 XP」做替代，避免 curve/上限等其它因子读真实 XP 泄露
+    const surrogate = Object.assign({}, stu, { xp: Object.assign({}, stu.xp) });
+    MODULES.forEach(m => { surrogate.xp[m] = dispXp(m); });
     let total = 0;
     mods.forEach(m => {
-      let base = studyBase(a, stu, m);
+      const tl = dispTier(m);
+      let base = studyBase(a, stu, m, tl);
       if (a.campDiff) {
-        const gap = nominal - tierIndex(stu.xp[m]);
+        const gap = nominal - TIERS.indexOf(tl);
         base *= (CAMP_GAP_MULT[String(gap)] || 0.15);
         base *= contractorCampMul(uiState.campDiff);
         if (allMod) base *= CAMP_ALL_SHARE;
       } else if (allMod) {
         base *= SELF_ALL_SHARE;
       }
-      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(stu, m) * curveFactor(stu, state.week) * (1 + coachBonus(stu)) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(stu.xp[m]))) * learnMul() * academicMul(stu));
+      total += Math.round(base * studentMul(stu, m) * talentMulCache * ceilFactor(surrogate, m) * curveFactor(surrogate, state.week) * (1 + coachBonus(stu)) * (a.campDiff ? 1 : contractorDailyMul(tl)) * learnMul() * academicMul(stu));
     });
     if (stu.stress >= STRESS_HIGH) total = Math.round(total * 0.8);
     return total;
@@ -3335,9 +3345,10 @@
     return a.money || 0;
   }
 
-  function studyBase(a, stu, mod) {
-    if (a.levelGain) return a.levelGain[tierLabel(stu.xp[mod])];
-    if (a.levelFactor) return Math.round(a.gain * a.levelFactor[tierLabel(stu.xp[mod])]);
+  function studyBase(a, stu, mod, tierOverride) {
+    const tl = tierOverride || tierLabel(stu.xp[mod]);
+    if (a.levelGain) return a.levelGain[tl];
+    if (a.levelFactor) return Math.round(a.gain * a.levelFactor[tl]);
     return a.gain;
   }
 

@@ -1502,6 +1502,15 @@
     return `${lo}–${hi}`;
   }
 
+  function spanTxt(lo, hi) {
+    return lo === hi ? `+${lo}` : `+${lo} ~ +${hi}`;
+  }
+
+  function dispTierIdx(s, m) {
+    const t = measureDisplay(s, m).tier;
+    const i = ['D', 'C', 'B', 'A', 'S'].indexOf(t);
+    return i < 0 ? 0 : i;
+  }
   function renderPreview() {
     const a = ACTS[uiState.act];
     if (uiState.mod === CAMP_ALL_MODULE && a.id !== 'camp' && a.id !== 'self') uiState.mod = '力学';
@@ -1626,7 +1635,7 @@
         if (experimentUnlocked()) {
           const takers = state.students.filter(t => !t.sick);
           if (takers.length) {
-            const tiers = takers.map(t => tierIndex(clampXP(t.xp[EXPERIMENT.module] || 0)));
+            const tiers = takers.map(t => dispTierIdx(t, EXPERIMENT.module));
             const lo = CAMP_EXP_GAIN[Math.min(...tiers)];
             const hi = CAMP_EXP_GAIN[Math.max(...tiers)];
             lines.push(`预计：每人实验知识 <b>+${lo} ~ +${hi}</b> · 熟练 <b>+4 ~ +8</b>（按当前实验知识档位；难度匹配后浮动）`);
@@ -1636,11 +1645,13 @@
         if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
       } else if (all) {
         const per = state.students.filter(t => !t.sick).map(t => estimateStudyGain(a, t, mod));
+        const lo = Math.min(...per), hi = Math.max(...per);
+        const span = lo === hi ? `+${lo}` : `${lo}–${hi}`;
         if (a.levelGain) {
           const tag = mod === CAMP_ALL_MODULE ? '五科合计' : '';
-          lines.push(`预期：每人 <b>${Math.min(...per)}–${Math.max(...per)}</b> XP（${tag}受等级、天赋与勤奋影响）`);
+          lines.push(`预期：每人 <b>${span}</b> XP（${tag}按观测估计，实际有波动）`);
         } else if (a.levelFactor) {
-          lines.push(`预期：每人 <b>${Math.min(...per)}–${Math.max(...per)}</b> XP（受等级与天赋影响）`);
+          lines.push(`预期：每人 <b>${span}</b> XP（按观测估计，实际有波动）`);
         } else {
           lines.push(`预期：每人 <b>+${a.gain}</b> XP 左右（波动 ${rangeText(a)}）`);
         }
@@ -1656,8 +1667,7 @@
         if (mod === CAMP_ALL_MODULE) {
           lines.push(`预期：五科合计 <b>+${gain}</b> XP 左右（每科约 ${Math.round(gain / MODULES.length)}）`);
         } else {
-          const xp = clampXP(stu.xp[mod]);
-          lines.push(`预期：<b>+${gain}</b> XP 左右 · ${TIERS[tierIndex(xp)]} ${xp} → ${TIERS[tierIndex(clampXP(xp + gain))]}`);
+          lines.push(`预期：<b>+${gain}</b> XP 左右（按观测估计，实际有波动）`);
         }
         if (a.campDiff) {
           lines.push(`难度与水平越接近越有效；标称与实际差得越远，收益越低`);
@@ -1727,7 +1737,7 @@
       if (!takers.length) {
         lines.push('<span class="warn">本组学生都在病假/请假中，这周无法上习题课</span>');
       } else if (modeId === 'mixed') {
-        const avgTier = s => Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length);
+        const avgTier = s => Math.round(MODULES.reduce((n, m) => n + dispTierIdx(s, m), 0) / MODULES.length);
         const perMod = takers.map(s => Math.max(1, Math.round(BASE_PROF_GAIN[avgTier(s)] * mode.eff * (1 + coachBonus(s)) * (1 + bankBonus()))));
         const perSty = takers.map(s => Math.max(1, Math.round(BASE_STYLE_GAIN[avgTier(s)] * mode.eff)));
         lines.push('覆盖：<b>随机 2~4 科 + 2~3 种风格</b>（结算时抽定；不指定模块/风格）');
@@ -1739,28 +1749,28 @@
         const gainStyle = modeId !== 'single' || autoSingle;
         if (gainProf) {
           const per = takers.map(s => mods.reduce((n, m) => {
-            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus());
+            const base = BASE_PROF_GAIN[dispTierIdx(s, m)] * gainMode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus());
             return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(profOf(s, m))));
           }, 0));
-          lines.push(`预计模块熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${mods.map(m => esc(m)).join('、')}${mods.length > 1 ? '，合计' : ''}；接近 100 时收益变小）`);
+          lines.push(`预计模块熟练：每人 <b>${spanTxt(Math.min(...per), Math.max(...per))}</b>（${mods.map(m => esc(m)).join('、')}${mods.length > 1 ? '，合计' : ''}；接近 100 时收益变小）`);
         }
         const xpMods = (modeId === 'style' && !autoStyleMode) ? MODULES : mods;
         const xpShare = (modeId === 'style' && !autoStyleMode) ? 0.25 : 1 / Math.max(1, xpMods.length);
         const perXp = takers.map(s => xpMods.reduce((n, m) => {
-          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
+          const base = DRILL_XP_GAIN[dispTierIdx(s, m)] * gainMode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
           return n + Math.max(1, Math.round(base));
         }, 0));
-        lines.push(`预计知识：每人 <b>+${Math.min(...perXp)} ~ +${Math.max(...perXp)}</b> XP（按模块等级与模式效率）`);
+        lines.push(`预计知识：每人 <b>${spanTxt(Math.min(...perXp), Math.max(...perXp))}</b> XP（按观测估计，实际有波动）`);
         if (gainStyle) {
-          const styleTier = s => (autoSingle || autoStyleMode) ? tierIndex(s.xp[pairMod] || 0)
-            : modeId === 'style' ? Math.round(MODULES.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / MODULES.length)
-            : modeId === 'mixed' ? Math.round(mods.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / mods.length)
-            : tierIndex(s.xp[mod] || 0);
+          const styleTier = s => (autoSingle || autoStyleMode) ? dispTierIdx(s, pairMod)
+            : modeId === 'style' ? Math.round(MODULES.reduce((n, m) => n + dispTierIdx(s, m), 0) / MODULES.length)
+            : modeId === 'mixed' ? Math.round(mods.reduce((n, m) => n + dispTierIdx(s, m), 0) / mods.length)
+            : dispTierIdx(s, mod);
           const per = takers.map(s => sts.reduce((n, id) => {
             const base = BASE_STYLE_GAIN[styleTier(s)] * gainMode.eff * (gainMode.affinity ? aff : 1) * (1 + bankBonus());
             return n + Math.max(0, Math.min(Math.round(base), 100 - Math.round(styleProfOf(s, id))));
           }, 0));
-          lines.push(`预计风格熟练：每人 <b>+${Math.min(...per)} ~ +${Math.max(...per)}</b>（${sts.map(id => esc(styleShortOf(id))).join('、')}${sts.length > 1 ? '，两种风格合计' : ''}）`);
+          lines.push(`预计风格熟练：每人 <b>${spanTxt(Math.min(...per), Math.max(...per))}</b>（${sts.map(id => esc(styleShortOf(id))).join('、')}${sts.length > 1 ? '，两种风格合计' : ''}）`);
         }
         lines.push(`压力：每人 <b>+${Math.max(1, mode.stress - 4)} ~ +${mode.stress + 4}</b>左右（勤奋越高涨得越少）`);
         if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);

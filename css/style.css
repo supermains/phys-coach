@@ -663,8 +663,8 @@
 .help-head{display:flex;justify-content:space-between;align-items:flex-start;padding:16px 20px;border-bottom:1px solid var(--line);flex:none}
 .help-title{font-size:15px;font-weight:700}
 .help-sub{font-size:11.5px;color:var(--muted);margin-top:3px}
-.help-x{border:0;background:transparent;font-size:24px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
-.help-x:hover{color:var(--ink)}
+.help-x{width:30px;height:30px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:8px;background:#fffdf2;font-size:18px;line-height:1;color:var(--ink);cursor:pointer;padding:0}
+.help-x:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
 .help-main{display:flex;flex:1;min-height:0}
 .help-nav{width:190px;flex:none;background:#f7f8fb;border-right:1px solid var(--line);padding:14px 8px;overflow:auto}
 .help-nav-group{margin-bottom:14px}
