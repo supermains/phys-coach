@@ -541,7 +541,7 @@
     const mc = modColorOf(mod);
     const chip = m.tier === '?' ? '<span class="chip chip-q">?</span>' : `<span class="chip t-${ti}" style="color:${mc};border-color:${mc}">${m.tier}</span>`;
     return `
-      <div class="mod t-${ti < 0 ? 'q' : ti}" title="${esc(mod)}：${m.tier === '?' ? '未测' : m.tier + '（' + label + '）'} · ${measureAgeText(m)} · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次）">
+      <div class="mod t-${ti < 0 ? 'q' : ti}" data-tip="${esc(mod)}：${m.tier === '?' ? '未测' : m.tier + '（' + label + '）'} · ${measureAgeText(m)} · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次）">
         <span class="mlabel" style="color:${modColorOf(mod)}">${mod}</span>
         ${chip}
         ${bar}
@@ -1109,7 +1109,7 @@
       const prog = (mm.state === 'approx' || mm.state === 'exact')
         ? `<span class="pf-prog"><i style="width:${pct}%;opacity:${mm.state === 'approx' ? 0.5 : 1}"></i></span>`
         : '<span class="pf-prog pf-prog-q"></span>';
-      return `<div class="pf-mod" title="${esc(m)}：${mm.tier === '?' ? '未测' : mm.tier} · ${measureAgeText(mm)}">
+      return `<div class="pf-mod" data-tip="${esc(m)}：${mm.tier === '?' ? '未测' : mm.tier} · ${measureAgeText(mm)}">
         <span class="pf-mod-name" style="color:${modColorOf(m)}">${esc(m)}</span>
         <span class="pf-tier">${tier}</span>
         ${prog}
@@ -3230,6 +3230,7 @@
       ${renderAutoBanner()}
       ${state.recruitPending ? renderRecruitPanel() : ''}
       ${renderArchive()}
+      <div class="tip-layer" id="tipLayer" aria-hidden="true"></div>
       <button class="sfx-btn${sfxEnabled ? '' : ' off'}" type="button" data-sfx-toggle="1" title="音效开关">${sfxEnabled ? '♪' : '♪'}</button>
       ${STORAGE_OK ? '' : '<div class="notice">当前浏览器不允许写入本地存储，这一局刷新后会丢失进度。用 Chrome / Edge 打开，或改用本地 HTTP 服务访问即可正常存档。</div>'}
       ${renderCampus()}
@@ -3383,6 +3384,39 @@
     save();
     render();
   });
+
+  /* ===== 自绘 tooltip：hover [data-tip] 立即显示，避免原生 title 延迟/不显示 ===== */
+  (function bindTipLayer() {
+    if (typeof document === 'undefined' || !document.addEventListener) return;
+    let layer = null;
+    const getLayer = () => {
+      layer = document.getElementById('tipLayer') || layer;
+      return layer;
+    };
+    const hide = () => { const l = getLayer(); if (l) l.style.display = 'none'; };
+    document.addEventListener('mouseover', function (e) {
+      const t = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+      if (!t) return;
+      const l = getLayer();
+      if (!l) return;
+      l.textContent = t.getAttribute('data-tip') || '';
+      l.style.display = 'block';
+      const r = t.getBoundingClientRect();
+      const lw = Math.min(300, l.offsetWidth || 220);
+      const lh = l.offsetHeight || 40;
+      const left = Math.max(8, Math.min(window.innerWidth - lw - 12, r.left));
+      let top = r.bottom + 8;
+      if (top + lh > window.innerHeight - 8) top = r.top - lh - 8;
+      top = Math.max(8, Math.min(window.innerHeight - lh - 8, top));
+      l.style.left = left + 'px';
+      l.style.top = top + 'px';
+    });
+    document.addEventListener('mouseout', function (e) {
+      const t = e.target && e.target.closest ? e.target.closest('[data-tip]') : null;
+      if (t) hide();
+    });
+    document.addEventListener('scroll', hide, true);
+  })();
 
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;
