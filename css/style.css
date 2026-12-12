@@ -1681,7 +1681,9 @@ body.auto-running .acts .act { pointer-events: none; }
   .rc-head{display:flex;justify-content:space-between;font-size:12px;color:var(--ink-2);border-bottom:1px dashed #d8cbb4;padding-bottom:4px}
   .rc-head b{color:var(--ink)}
   .rc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:8px}
-  .rc-card{border:2px solid #d8cbb4;background:#fff;padding:8px 10px}
+  .rc-pot{font-size:10.5px;color:#8a91a0;margin-top:3px}
+.rc-why{font-size:10px;color:#b45309;margin-left:2px}
+.rc-card{border:2px solid #d8cbb4;background:#fff;padding:8px 10px}
   .rc-card.on{border-color:#2f7a4f;background:#f2f8f2}
   .rc-top{display:flex;align-items:baseline;gap:6px;font-size:13px}
   .rc-src{font-size:10px;color:#8a91a0;border:1px solid #d8cbb4;padding:0 3px}

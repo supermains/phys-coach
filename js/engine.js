@@ -4819,6 +4819,7 @@
     c.assessWeek = state.week;
     c.scout = Math.min(2, (c.scout || 0) + 1);
     pushLog(`[[b:候选人评估]] ${c.name}：了解更清楚了（${c.scout}/2，入学后才能确认）。`);
+    setMsg(c.scout >= 2 ? `${c.name} 的潜力已看清（悬停卡片可查看）。` : `评估完成：${c.name}（${c.scout}/2），再评估一次可看清上限。`, 'ok');
     save(); uiRender();
     return true;
   }

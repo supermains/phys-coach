@@ -646,17 +646,20 @@
         const on = !!picks[c.id];
         const scout = c.scout || 0;
         const canAssess = scout < 2 && state.attention >= SCOUT.assessAttention && state.money >= SCOUT.assessMoney;
+        const assessWhy = scout >= 2 ? '' : state.attention < SCOUT.assessAttention ? `注意力不足（需 ${SCOUT.assessAttention}）` : state.money < SCOUT.assessMoney ? `经费不足（需 ¥${SCOUT.assessMoney}）` : '';
+        const potTip = MODULES.map(m => `${m}：上限 ${ceilingSetOf(c, m).join(' / ')} · 能力 ${aptWordOf(c, m).join(' / ')}`).join('\n');
         return `<div class="rc-card${on ? ' on' : ''}">
           <div class="rc-top">
             <b>${esc(c.name)}</b>
             <span class="rc-src">${t.name}</span>
-            ${scout >= 2 ? '<span class="rc-note">已看清</span>' : ''}
+            ${scout >= 2 ? '<span class="rc-note" data-tip="潜力已确认：\n' + esc(potTip) + '">已看清</span>' : scout >= 1 ? `<span class="rc-note" data-tip="再评估一次可看清：\n${esc(potTip)}">已评估 1/2</span>` : ''}
             ${c.contested ? `<span class="rc-note hot">◆ 被 ${esc(c.contested.schoolName)} 接触过</span>` : ''}
           </div>
           <div class="rc-tiers">${tiers}</div>
           <div class="rc-talents">${renderTalents(c)}</div>
+          <div class="rc-pot" data-tip="潜力（每次评估收窄一次，看清前只是范围）：\n${esc(potTip)}">潜力：${scout >= 2 ? '已确认（悬停查看）' : scout >= 1 ? '部分确认（悬停查看）' : '未知（评估可收窄）'}</div>
           <div class="rc-actions">
-            <button class="rc-btn" type="button" data-recassess="${c.id}" ${canAssess ? '' : 'disabled'} title="花 ${SCOUT.assessAttention} 注意力 + ¥${SCOUT.assessMoney}，最多看到 2/2">评估</button>
+            <button class="rc-btn" type="button" data-recassess="${c.id}" ${canAssess ? '' : 'disabled'} title="花 ${SCOUT.assessAttention} 注意力 + ¥${SCOUT.assessMoney}，最多看到 2/2">评估</button>${assessWhy ? `<span class="rc-why">${assessWhy}</span>` : ''}
             ${c.contested && !c.contested.locked ? `<button class="rc-btn lock" type="button" data-reclock="${c.id}" ${state.money >= 3000 ? '' : 'disabled'} title="给奖学金锁定：否则确认时会被对方签走">锁定 ¥3,000</button>` : ''}
             ${c.contested && c.contested.locked ? '<span class="rc-locked">已锁定 ✓</span>' : ''}
             ${(c.contested && !c.contested.locked)
