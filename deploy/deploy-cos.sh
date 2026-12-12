@@ -55,24 +55,10 @@ if [ -n "$SITE_DOMAIN" ]; then
       echo "   CDN 刷新已提交（HTTP 站点用 http:// 地址；生效通常 1~5 分钟）"
     fi
   fi
-  if [ "$REFRESH_OK" = 0 ] && command -v python3 >/dev/null 2>&1; then
-    # 从 coscli 配置读取密钥（~/.cos.yaml：cos.base.secretid/secretkey），仅用于内存中签名
-    KEYS="$(python3 - <<'PYK'
-import os, re, sys
-p = os.path.expanduser("~/.cos.yaml")
-try:
-    t = open(p, encoding="utf-8").read()
-except Exception:
-    sys.exit(1)
-sid = re.search(r"secretid:\s*(\S+)", t)
-sk = re.search(r"secretkey:\s*(\S+)", t)
-if not sid or not sk:
-    sys.exit(1)
-print(sid.group(1) + "|" + sk.group(1))
-PYK
-)" || true
-    KEY_ID="${KEYS%%|*}"
-    KEY_SK="${KEYS#*|}"
+  if [ "$REFRESH_OK" = 0 ] && command -v python3 >/dev/null 2>&1 && command -v coscli >/dev/null 2>&1; then
+    # 从 coscli 读取明文密钥（coscli 配置可能加密，不能直接解析 ~/.cos.yaml）
+    KEY_ID="$(coscli config show 2>/dev/null | sed -nE 's/.*Secret ID:[[:space:]]*([^[:space:]]+).*/\1/p' | head -1)"
+    KEY_SK="$(coscli config show 2>/dev/null | sed -nE 's/.*Secret Key:[[:space:]]*([^[:space:]]+).*/\1/p' | head -1)"
     if [ -n "$KEY_ID" ] && [ -n "$KEY_SK" ]; then
       echo "== 刷新 CDN 缓存（内置 python 脚本）：$SITE_DOMAIN"
       if TENCENT_SECRET_ID="$KEY_ID" TENCENT_SECRET_KEY="$KEY_SK" \
