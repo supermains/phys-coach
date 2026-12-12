@@ -1562,7 +1562,8 @@
       const diff = DIFFS[uiState.diff] || DIFFS.prelim;
       const pool = isModule ? [mod] : MODULES;
       const takers = healthyStudents();
-      // 只用「教练的观测估计」预测，并按观测置信度给出区间——不读真实水平
+      // 只用「教练的观测估计」预测，精度不超过界面已展示的信息：
+      // 粗估/已过期时只按档位中枢估算（不暴露内部连续估计），大概/精确才用估计值
       const bandOf = (t) => {
         let worst = 0;   // 0 精确 / 1 大概 / 2 粗估 / 3 未测
         pool.forEach(m => {
@@ -1572,8 +1573,14 @@
         });
         return worst >= 3 ? 0.25 : worst === 2 ? 0.20 : worst === 1 ? 0.10 : 0.03;
       };
+      const rateOf = (t, m) => {
+        const d = measureDisplay(t, m);
+        const tl = d.tier === '?' ? 'D' : d.tier;
+        const mid = TIER_MEAN[tl] || 0.5;
+        return (d.state === 'approx' || d.state === 'exact') && d.shown != null ? d.shown : mid;
+      };
       const ests = takers.map(t => {
-        const rate = pool.reduce((n, m) => { const v = measureDisplay(t, m).shown; return n + (v == null ? 0.5 : v); }, 0) / pool.length;
+        const rate = pool.reduce((n, m) => n + rateOf(t, m), 0) / pool.length;
         const score = Math.round(rate * EXAM_MAX);
         const band = Math.max(12, Math.round(score * bandOf(t)));
         return {

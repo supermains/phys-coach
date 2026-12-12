@@ -77,6 +77,24 @@ const check = (ok, msg) => { if (!ok) fail.push(msg); };
   check(app.includes('按观测估计'), '学习预览应注明按观测估计');
 }
 
+
+/* 6. 考试预览精度不超过界面展示：同档位（粗估）学生预估区间必须一致 */
+{
+  G.reset({ neutral: true });
+  const st = G.getState();
+  st.week = 5;
+  const a = st.students[0], b = st.students[1];
+  a.measure['力学'] = { obs: [{ w: st.week, k: 1, daily: false }], est: 0.65, peak: 0.65, bad: 0 };
+  b.measure['力学'] = { obs: [{ w: st.week, k: 1, daily: false }], est: 0.72, peak: 0.72, bad: 0 };
+  const da = G.measureDisplay(a.id, '力学'), db = G.measureDisplay(b.id, '力学');
+  check(da.tier === db.tier && da.state === 'rough' && db.state === 'rough', '前置条件：两人应同为粗估同档');
+  click({ act: 'moduleExam' });
+  const app = els.get('app').innerHTML;
+  const seg = app.slice(app.indexOf('预计得分'), app.indexOf('预计得分') + 400);
+  const ranges = [...seg.matchAll(/<b>(\d+)~(\d+)<\/b>/g)].map(m => m[1] + '~' + m[2]);
+  check(ranges.length >= 2 && ranges[0] === ranges[1], '同档位学生的预估区间应一致（不泄露内部估计）：' + ranges.join(','));
+}
+
 if (fail.length) {
   console.error('FAIL 信息泄露：');
   fail.forEach(f => console.error(' - ' + f));
