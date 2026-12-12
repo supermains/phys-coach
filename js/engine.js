@@ -1409,10 +1409,12 @@
   /** 招生/入学时视为「考过一次」：每个模块都有一条初始观测 */
   function seedMeasure(stu) {
     stu.measure = stu.measure || {};
+    // 入学/招生的那周就是这条观测的日期（开局时 state 还没建好，退回第 1 周）
+    const wk = (state && typeof state.week === 'number') ? state.week : 1;
     MODULES.forEach(m => {
       const tier = TIERS[tierIndex(stu.xp[m] || 0)];
       const rate = TIER_MEAN[tier] || 0.5;
-      stu.measure[m] = { obs: [{ w: 1, k: MEASURE.examGain, daily: false }], est: rate, peak: rate, bad: 0 };
+      stu.measure[m] = { obs: [{ w: wk, k: MEASURE.examGain, daily: false }], est: rate, peak: rate, bad: 0 };
     });
   }
 

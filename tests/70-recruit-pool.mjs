@@ -143,6 +143,26 @@ G.reset();
   check(!html.includes(`data-recpick="${c5.id}"`), '未锁定候选人仍露出可点的选按钮');
 }
 
+
+/* 招生季招进来的学生：入学记录应记为「当前周」，而不是永远第 1 周 */
+{
+  G.reset();
+  const s8 = G.getState();
+  s8.week = 30;
+  s8.recruitPending = true;
+  s8.money = 50000;
+  s8.reputation = 999;
+  s8.recruitPool = {};
+  const p6 = G.buildRecruitPool();
+  const cand = Object.values(p6).flat().find(x => !x.contested);
+  G.recruitSelected([cand.id]);
+  const stu = G.getState().students.find(x => x.id === cand.id);
+  check(!!stu, '新生没有入学');
+  const m = G.measureDisplay(stu.id, '力学');
+  check(m.lastWeek === 30, `新生入学观测应记为第 30 周，实际 ${m.lastWeek}`);
+  check(m.state !== 'none', '新生刚入学不应显示已过期：' + m.state);
+}
+
 if (fail.length) {
   console.error('FAIL 招生候选池：\n - ' + fail.join('\n - '));
   process.exit(1);
