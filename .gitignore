@@ -4,3 +4,7 @@ node_modules/
 .tools/
 video/build/
 deploy/config.env
+
+# coscli 运行产物
+coscli.log
+coscli_output/

@@ -101,43 +101,39 @@ curl -I https://game.你的域名.com/assets/fonts/Cubic_11.woff2  # 200 font/wo
 
 ---
 
-## 自动部署（GitHub Actions）
-
-推送到 `main` 后自动执行：
-
-```
-测试（70 个） → 上传 COS（index.html + js + css + assets） → 刷新 CDN 缓存
-```
-
-工作流文件：[`.github/workflows/deploy-cos.yml`](../.github/workflows/deploy-cos.yml)
-
-### 一次性配置（只做一次）
-
-1. 打开仓库 **Settings → Secrets and variables → Actions → New repository secret**；
-2. 添加两个 secret：
-
-| Name | Value |
-|---|---|
-| `COS_SECRET_ID` | 腾讯云 SecretId |
-| `COS_SECRET_KEY` | 腾讯云 SecretKey |
-
-3. 建议用**子账号**密钥，只给最小权限：
-   - COS：该桶的 `PutObject`、`GetObject`、`HeadObject`、`ListMultipartUploads`、`GetBucket`
-   - CDN：`PurgeUrlsCache`、`PurgePathCache`
-
-### 之后
+## 本地一键发布（推荐）
 
 ```bash
-git push origin main
+bash deploy/publish.sh            # git push → 上传 COS → 刷新 CDN
+bash deploy/publish.sh --test     # 先跑 70 个测试，再推送发布
 ```
 
-Actions 会自动部署；也可以在仓库 **Actions → deploy-cos → Run workflow** 手动触发。
+脚本做了四件事：
 
-**没配 secret 时**：工作流不会失败，只打印警告并跳过部署。
+1. 检查工作区是否干净（有未提交改动会拒绝发布）；
+2. （可选）跑 `tests/run-all.mjs`；
+3. `git push origin main`；
+4. 上传 `index.html` + `js/` + `css/` + `assets/`，并刷新 CDN 的 `/index.html`、`/js/`、`/css/`。
 
-### 注意
+内置了本项目的默认值，可用环境变量覆盖：
 
-- 工作流里固定写死了桶名 / 地域 / 域名（在 yml 的 `env` 中），换资源时记得改；
-- CDN 刷新用的是 `http://` 地址（本站未启用 HTTPS）；
-- 如果 Actions 里 coscli 下载失败（GitHub 网络问题），可把 `Install coscli` 步骤换成 cnb.cool 镜像地址：
-  `https://cnb.cool/dailybo/coscli/-/releases/download/v1.0.9/coscli-linux-amd64`
+```bash
+COS_BUCKET=xxx COS_REGION=ap-guangzhou SITE_DOMAIN=xxx bash deploy/publish.sh
+```
+
+### 发布前检查
+
+```bash
+curl -sI http://phy-coach.supermains.site/ | head -3
+```
+
+---
+
+## 需要单独上传时
+
+```bash
+export COS_BUCKET=phy-coach-1310673772
+export COS_REGION=ap-guangzhou
+export SITE_DOMAIN=phy-coach.supermains.site
+bash deploy/deploy-cos.sh
+```
