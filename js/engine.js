@@ -3032,8 +3032,10 @@
     const dil = stu.dil || 1;
     const floor = (rec.peak || 0) - (MEASURE.peakBand - 0.10 * (dil - 0.75));
     const shown = Math.max(rec.est, floor, 0);
-    const tp = rateToTier(shown);
     const serious = (rec.obs || []).filter(o => !o.daily).length;
+    // 证据全部过期（>16 周没有任何观测）时，教练已经无法判断档位 —— 必须回到「未测」
+    if (stateOf === 'none') return { state: 'none', tier: '?', progress: 0, evidence, shown, serious };
+    const tp = rateToTier(shown);
     return { state: stateOf, tier: tp.tier, progress: tp.progress, evidence, shown, serious };
   }
 

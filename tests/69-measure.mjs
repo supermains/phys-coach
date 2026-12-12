@@ -133,8 +133,29 @@ G.reset();
   check(after > before, `邀请赛应计入观测（${before} → ${after}）`);
 }
 
+
+/* ---------- 证据过期后必须回到「未测」，而不是永久显示确定档位 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const s = st.students[0];
+  s.measure = {};
+  s.dil = 1;
+  st.week = 2;
+  G.observeMeasure(s.id, '力学', 0.64, 1.0, true);
+  let m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'approx' || m.state === 'rough', '考试后应有一定置信度，实际 ' + m.state);
+  check(m.tier !== '?', '考试后应能看到档位');
+  // 空转 20 周（不训练不考试），观测全部过期
+  st.week += 20;
+  m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'none', '20 周无观测后应为未测，实际 ' + m.state);
+  check(m.tier === '?', '证据过期后档位应回到 ?，实际 ' + m.tier);
+  check(m.progress === 0, '证据过期后不应显示进度');
+}
+
 if (fail.length) {
   console.error('FAIL 知识观测：\n - ' + fail.join('\n - '));
   process.exit(1);
 }
-console.log('PASS 知识观测：日常粗估 / 考试升级 / 光环与破除 / 勤奋调制 / 迁移 全部通过');
+console.log('PASS 知识观测：日常粗估 / 考试升级 / 光环与破除 / 勤奋调制 / 过期回退 / 迁移 全部通过');
