@@ -26,18 +26,26 @@ Cache-Control: no-cache
 
 ### 首次安装
 
+**国内网络**（GitHub 可能无法访问，用 cnb.cool 镜像）：
+
 ```bash
-# macOS（有 brew）
-brew install tencentyun/coscli/coscli
-# 或下载二进制：https://github.com/tencentyun/coscli/releases
+curl -fL -o ~/.local/bin/coscli \
+  "https://cnb.cool/dailybo/coscli/-/releases/download/v1.0.9/coscli-v1.0.9-darwin-arm64"
+chmod +x ~/.local/bin/coscli
+coscli --version   # v1.0.9
 ```
 
-配置：
+其他方式：`brew install tencentyun/coscli/coscli`，或从 GitHub Releases 下载。
+
+配置（密钥只存在本地 `~/.cos.yaml`）：
 
 ```bash
 coscli config init
 # 填 SecretId / SecretKey / bucket / region
 ```
+
+> 备用方案：`python3 -m pip install --user -i https://mirrors.cloud.tencent.com/pypi/simple coscmd`，
+> `deploy-cos.sh` 在没有 coscli 时会自动用 coscmd。
 
 ### 发版
 

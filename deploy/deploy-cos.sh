@@ -18,26 +18,31 @@ cd "$ROOT"
 : "${COS_REGION:?请先 export COS_REGION（例如 ap-guangzhou）}"
 SITE_DOMAIN="${SITE_DOMAIN:-}"
 
-if ! command -v coscli >/dev/null 2>&1; then
+# 只上传运行所需的文件（不传 .git / backup / tools / tests / design / deploy）
+if command -v coscli >/dev/null 2>&1; then
+  echo "== coscli：同步到 cos://$COS_BUCKET/"
+  coscli sync index.html "cos://$COS_BUCKET/index.html" --meta "Cache-Control:no-cache"
+  coscli sync js/      "cos://$COS_BUCKET/js/"      -r
+  coscli sync css/     "cos://$COS_BUCKET/css/"     -r
+  coscli sync assets/  "cos://$COS_BUCKET/assets/"  -r
+  coscli ls "cos://$COS_BUCKET/index.html" || true
+elif command -v coscmd >/dev/null 2>&1; then
+  echo "== coscmd（备用）：上传到 /"
+  coscmd upload index.html /index.html -H '{"Cache-Control":"no-cache"}' -y
+  coscmd upload -r -s js/     /js/     -y
+  coscmd upload -r -s css/    /css/    -y
+  coscmd upload -r -s assets/ /assets/ -y
+else
   cat >&2 <<'EOF'
-找不到 coscli。安装方式（macOS）：
-  brew install tencentyun/coscli/coscli
-或下载二进制：
-  https://github.com/tencentyun/coscli/releases
-装好后运行：coscli config init
+找不到 coscli 或 coscmd。安装方式：
+  1) 国内网络（cnb.cool 镜像）：
+     curl -fL -o ~/.local/bin/coscli "https://cnb.cool/dailybo/coscli/-/releases/download/v1.0.9/coscli-v1.0.9-darwin-arm64"
+     chmod +x ~/.local/bin/coscli
+  2) 或 pip 安装 coscmd（备用）：
+     python3 -m pip install --user -i https://mirrors.cloud.tencent.com/pypi/simple coscmd
 EOF
   exit 1
 fi
-
-# 只上传运行所需的文件（不传 .git / backup / tools / tests / design / deploy）
-echo "== 同步文件到 cos://$COS_BUCKET/"
-coscli sync index.html "cos://$COS_BUCKET/index.html" --meta "Cache-Control:no-cache"
-coscli sync js/    "cos://$COS_BUCKET/js/"    -r
-coscli sync css/   "cos://$COS_BUCKET/css/"   -r
-coscli sync assets/ "cos://$COS_BUCKET/assets/" -r
-
-echo "== 校验远端入口"
-coscli ls "cos://$COS_BUCKET/index.html" || true
 
 if [ -n "$SITE_DOMAIN" ]; then
   if command -v tccli >/dev/null 2>&1; then
