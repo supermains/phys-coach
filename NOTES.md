@@ -147,6 +147,10 @@ node tests/browser/run-all.mjs        # 一次跑 exam / stress / camp / all-mod
 - **里程碑（v8.13）**：`checkMilestones()` 每周检查学生首次到 A/S、熟练满 100、首次省一/省队/金牌，用左下角 toast 弹出（标题 + 一句独白），`state.milestones` 去重，`milestoneQueue` 消费。
 - **呈现层尝试：办公室首页（已回退）**：做过全屏 CSS 办公室（桌面热点 + 门牌导航），观感不佳（空旷、物件像浮动卡片），已用 `backup/step11-pre-office-hub/` 回退到四格导航版本。教训：纯 CSS 造「场所」的性价比低，呈现层应优先做信息层级与手感，而不是造场景。
 
+**调课弹窗按钮尺寸统一（v9.10）**：
+- 8bit 像素字体下「取消」被挤成两行（52px），与「保存课表」（38px）不齐；
+- `.schedule-actions` 两个按钮统一 36px 高、inline-flex 居中、nowrap。
+
 **学习预览改为观测估计 + 关闭按钮样式（v9.9）**：
 - `estimateStudyGain`：等级档位、外培难度差、曲线/上限因子全部改用「观测档位对应的替代 XP」，不再读真实 XP；
 - 单人预览去掉真实 XP/档位跨越（如 `B 620 → A 649`），只给「约 +X XP」；

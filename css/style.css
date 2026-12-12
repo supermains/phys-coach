@@ -1410,9 +1410,11 @@ body{
   display:flex;justify-content:flex-end;gap:8px;padding:10px 16px;
   border-top:2px solid var(--line);background:#f3ecce;
 }
-.schedule-actions .btn-ghost{border:1px solid var(--line);background:#fffdf2;color:var(--ink);padding:6px 14px;font-size:12px}
+.schedule-actions .btn-ghost{border:1px solid var(--line);background:#fffdf2;color:var(--ink);padding:0 14px;font-size:12px}
+.schedule-actions .btn-ghost,
+.schedule-actions .btn-primary{height:36px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1}
 [data-theme="8bit"] .schedule-actions .btn-ghost{border:2px solid var(--line);background:var(--card)}
-.schedule-save{width:auto;padding:7px 18px;font-size:12px}
+.schedule-save{width:auto;padding:0 18px;font-size:12px}
 
 /* 自动推进小结 */
 .auto-summary-overlay{
