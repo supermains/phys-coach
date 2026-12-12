@@ -32,14 +32,19 @@ const C = G.constants;
 G.reset();
 const st = G.getState();
 const stu = st.students[0];
-stu.xp['力学'] = 700;      // B
 G.takeMilestoneToasts();   // 清空
-stu.xp['力学'] = 1300;     // A
+// 真实 XP 到 A，但教练的估计仍是 D：不能泄露（不应触发 A 里程碑）
+stu.xp['力学'] = 1300;
+G.checkMilestones();
+let list = G.takeMilestoneToasts();
+check(!list.some(x => x.title.includes('首次到 A')), '真实 XP 到 A 不应直接触发里程碑（会泄露）');
+// 让「估计」到 A：观察记录支撑 A 档
+stu.measure['力学'] = { obs: [{ w: st.week, k: 1, daily: false }], est: 0.80, peak: 0.80, bad: 0 };
 stu.prof['力学'] = 100;
 stu.contestLog = [{ name: '省复赛', award: '省一', qualified: true }];
 G.checkMilestones();
-let list = G.takeMilestoneToasts();
-check(list.some(x => x.title.includes('首次到 A')), '应记录首次 A：' + JSON.stringify(list.map(x => x.title)));
+list = G.takeMilestoneToasts();
+check(list.some(x => x.title.includes('首次到 A')), '估计到 A 时应记录首次 A：' + JSON.stringify(list.map(x => x.title)));
 check(list.some(x => x.title.includes('熟练满 100')), '应记录熟练满 100');
 check(list.some(x => x.title.includes('首次省一')), '应记录首次省一');
 check(list.some(x => x.title.includes('首次进省队')), '应记录首次省队');

@@ -2961,8 +2961,9 @@
   function checkMilestones() {
     state.students.forEach(stu => {
       MODULES.forEach(m => {
-        const tier = TIERS[tierIndex(stu.xp[m] || 0)];
-        if (TIERS.indexOf(tier) >= TIERS.indexOf('A')) {
+        // 里程碑只反映「教练能看到/推断出的档位」，不能泄露真实 XP 等级
+        const tier = measureDisplay(stu, m).tier;
+        if (tier !== '?' && TIERS.indexOf(tier) >= TIERS.indexOf('A')) {
           pushMilestone(`A:${stu.id}:${m}`, `${stu.name} · ${m} 首次到 A`, MS_QUOTE.A);
         }
         if (tier === 'S') {

@@ -67,5 +67,19 @@ check(G.getState().fame === 200, '成就检查不应改状态');
   check(!!G.achievements().unlocked.comeback, '经费翻身没有解锁起死回生');
 }
 
+
+/* S 级成就只能由「教练的估计」触发，不能泄露真实 XP */
+{
+  G.reset({ neutral: true });
+  const s5 = G.getState();
+  s5.students.forEach(x => { x.xp = Object.fromEntries(G.constants.MODULES.map(m => [m, 3000])); });
+  G.checkAchievements();
+  check(!G.achievements().unlocked.first_s, '真实 XP 全 S 不应直接解锁「第一个 S」（会泄露）');
+  const a = s5.students[0];
+  a.measure['力学'] = { obs: [{ w: s5.week, k: 1, daily: false }], est: 0.95, peak: 0.95, bad: 0 };
+  G.checkAchievements();
+  check(!!G.achievements().unlocked.first_s, '估计到 S 时应解锁「第一个 S」');
+}
+
 if (fail.length) { console.log('FAIL:'); fail.forEach(f => console.log(' - ' + f)); process.exit(1); }
 console.log('PASS: 成就（解锁 / 去重 / 跨存档 / 成就点）');
