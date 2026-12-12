@@ -3006,9 +3006,11 @@
     return { evidence: examE + dailyE, examE, dailyE, rec };
   }
 
-  function measureStateOf(evidence) {
+  function measureStateOf(evidence, examE) {
     const T = MEASURE.tiers;
-    if (evidence >= T.exact) return 'exact';
+    // 「精确」只由考试/竞赛证据决定：日常上限 1.9 + 入学记录 1.0 只能到「大概」
+    const serious = (examE === undefined) ? evidence : examE;
+    if (serious >= (MEASURE.exactSerious || T.exact)) return 'exact';
     if (evidence >= T.approx) return 'approx';
     if (evidence >= T.rough) return 'rough';
     return 'none';
@@ -3026,8 +3028,8 @@
 
   /** 界面用的估计：包含光环（峰值锚定）与勤奋调制 */
   function measureDisplay(stu, mod) {
-    const { evidence, rec } = measureEvidence(stu, mod);
-    const stateOf = measureStateOf(evidence);
+    const { evidence, examE, rec } = measureEvidence(stu, mod);
+    const stateOf = measureStateOf(evidence, examE);
     if (!rec || rec.est == null || !(rec.obs || []).length) {
       return { state: 'none', tier: '?', progress: 0, evidence, shown: null, serious: 0, lastWeek: null, lastSeriousWeek: null, ageWeeks: null };
     }

@@ -789,6 +789,7 @@ const MEASURE = {
   dailyGain: 0.10, examGain: 1.0, contestGain: 1.5,
   capDaily: 1.9,
   tiers: { rough: 0.8, approx: 2.0, exact: 4.0 },
+  exactSerious: 4.5,   // 「精确」要求考试/竞赛证据 ≥4.5（约 4~5 次考试 / 3 次竞赛；日常与入学记录不能推高）
   decay: [[4, 1.0], [8, 0.6], [16, 0.3]],
   approxBand: 0.15, exactBand: 0.03,
   goodNews: 0.55, badNews: 0.15,

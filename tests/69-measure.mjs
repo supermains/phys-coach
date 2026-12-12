@@ -162,8 +162,32 @@ G.reset();
   check(m2.lastWeek === st.week, '应记录最近观测周');
 }
 
+
+/* ---------- 「精确」只能由多次考试/竞赛达成，单次竞赛+日常不能到精确 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const s = st.students[0];
+  s.measure = {};
+  s.dil = 1;
+  st.week = 1;
+  // 入学记录（serious 1.0）
+  G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.examGain, true);
+  // 10 周日常训练
+  for (let i = 0; i < 10; i++) { st.week += 1; G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.dailyGain, false); }
+  // 一次竞赛（权重 1.5）
+  G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.contestGain, true);
+  let m = G.measureDisplay(s.id, '力学');
+  check(m.state !== 'exact', `一次竞赛不应到精确，实际 ${m.state}（examE=${m.evidence}）`);
+  // 再来两次竞赛 → 考试证据累积到 3.5 以上
+  G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.contestGain, true);
+  G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.contestGain, true);
+  m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'exact', `多次竞赛后应为精确，实际 ${m.state}`);
+}
+
 if (fail.length) {
   console.error('FAIL 知识观测：\n - ' + fail.join('\n - '));
   process.exit(1);
 }
-console.log('PASS 知识观测：日常粗估 / 考试升级 / 光环与破除 / 勤奋调制 / 过期回退 / 迁移 全部通过');
+console.log('PASS 知识观测：日常粗估 / 考试升级 / 光环与破除 / 勤奋调制 / 精确门槛 / 过期回退 / 迁移 全部通过');
