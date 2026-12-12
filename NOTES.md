@@ -23,6 +23,31 @@
 | `backup/` | 回滚快照（当前：`step11-pre-office-hub/`） |
 | `.tools/` | 打包用的 ffmpeg/node 缓存（约 70 MB，已 gitignore，可删） |
 
+## 0.4 发布纪律（必须遵守）
+
+**每次提交推送到远端（GitHub）后，必须同时同步到 COS（+ 刷新 CDN），两者缺一不算发布完成。**
+
+标准动作：
+
+```bash
+# 代码/文档改完 → 提交
+git add -A && git commit -m "..."
+
+# 一键发布：测试（可选）+ git push + COS 上传 + CDN 刷新
+NODE_BIN=/Applications/DeepSeek\ Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node \
+  bash deploy/publish.sh --test
+
+# 或分步（确保两边都做过）
+git push origin main && bash deploy/deploy-cos.sh
+```
+
+发布后至少验证一次：
+
+```bash
+curl -s http://phy-coach.supermains.site/ | md5 -q
+md5 -q index.html        # 两者应一致
+```
+
 ## 0.5 部署现状（腾讯云 COS + CDN）
 
 - 线上：**http://phy-coach.supermains.site/**（HTTP，未启用 HTTPS）

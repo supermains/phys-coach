@@ -54,9 +54,13 @@ fi
 echo "== git push origin $BRANCH"
 git push origin "$BRANCH"
 
-# 4) 上传 + 刷新 CDN
+# 4) 上传 + 刷新 CDN（发布纪律：推送远端后必须同步 COS）
 export COS_BUCKET COS_REGION SITE_DOMAIN
-bash deploy/deploy-cos.sh
+echo "== 同步 COS（push 后必须执行，保持远端与 COS 一致）"
+if ! bash deploy/deploy-cos.sh; then
+  echo "✗ COS 同步失败：远端已推送，但 COS 仍是旧版本。请重跑：bash deploy/deploy-cos.sh" >&2
+  exit 1
+fi
 
 echo
-echo "== 发布完成：http://$SITE_DOMAIN/"
+echo "== 发布完成（GitHub + COS 均已更新）：http://$SITE_DOMAIN/"
