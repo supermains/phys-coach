@@ -45,13 +45,45 @@ EOF
 fi
 
 if [ -n "$SITE_DOMAIN" ]; then
+  # CDN 刷新是“尽力而为”：失败不影响 COS 已上传的事实，只提示稍后重试
+  REFRESH_OK=0
   if command -v tccli >/dev/null 2>&1; then
-    echo "== 刷新 CDN 缓存：$SITE_DOMAIN"
-    tccli cdn PurgeUrlsCache --Urls "[\"http://$SITE_DOMAIN/index.html\"]" >/dev/null
-    tccli cdn PurgePathCache --Paths "[\"http://$SITE_DOMAIN/js/\",\"http://$SITE_DOMAIN/css/\"]" --FlushType flush >/dev/null
-    echo "   CDN 刷新已提交（站点为 HTTP，刷新用 http:// 地址；生效通常 1~5 分钟）"
-  else
-    echo "! 未装 tccli，跳过 CDN 刷新。请到 CDN 控制台手动刷新 /index.html、/js/、/css/"
+    echo "== 刷新 CDN 缓存（tccli）：$SITE_DOMAIN"
+    if tccli cdn PurgeUrlsCache --Urls "[\"http://$SITE_DOMAIN/index.html\"]" >/dev/null 2>&1 \
+       && tccli cdn PurgePathCache --Paths "[\"http://$SITE_DOMAIN/js/\",\"http://$SITE_DOMAIN/css/\"]" --FlushType flush >/dev/null 2>&1; then
+      REFRESH_OK=1
+      echo "   CDN 刷新已提交（HTTP 站点用 http:// 地址；生效通常 1~5 分钟）"
+    fi
+  fi
+  if [ "$REFRESH_OK" = 0 ] && command -v python3 >/dev/null 2>&1; then
+    # 从 coscli 配置读取密钥（~/.cos.yaml：cos.base.secretid/secretkey），仅用于内存中签名
+    KEYS="$(python3 - <<'PYK'
+import os, re, sys
+p = os.path.expanduser("~/.cos.yaml")
+try:
+    t = open(p, encoding="utf-8").read()
+except Exception:
+    sys.exit(1)
+sid = re.search(r"secretid:\s*(\S+)", t)
+sk = re.search(r"secretkey:\s*(\S+)", t)
+if not sid or not sk:
+    sys.exit(1)
+print(sid.group(1) + "|" + sk.group(1))
+PYK
+)" || true
+    KEY_ID="${KEYS%%|*}"
+    KEY_SK="${KEYS#*|}"
+    if [ -n "$KEY_ID" ] && [ -n "$KEY_SK" ]; then
+      echo "== 刷新 CDN 缓存（内置 python 脚本）：$SITE_DOMAIN"
+      if TENCENT_SECRET_ID="$KEY_ID" TENCENT_SECRET_KEY="$KEY_SK" \
+         python3 deploy/refresh-cdn.py "http://$SITE_DOMAIN/index.html" "http://$SITE_DOMAIN/js/" "http://$SITE_DOMAIN/css/" >/dev/null; then
+        REFRESH_OK=1
+        echo "   CDN 刷新已提交"
+      fi
+    fi
+  fi
+  if [ "$REFRESH_OK" = 0 ]; then
+    echo "! CDN 缓存未刷新（tccli 不可用且未提供密钥）。可稍后重跑本脚本，或到控制台手动刷新 /index.html、/js/、/css/"
   fi
   echo "== 打开 http://$SITE_DOMAIN/"
 fi

@@ -58,7 +58,7 @@ git push origin "$BRANCH"
 export COS_BUCKET COS_REGION SITE_DOMAIN
 echo "== 同步 COS（push 后必须执行，保持远端与 COS 一致）"
 if ! bash deploy/deploy-cos.sh; then
-  echo "✗ COS 同步失败：远端已推送，但 COS 仍是旧版本。请重跑：bash deploy/deploy-cos.sh" >&2
+  echo "✗ COS 上传失败：远端已推送，但 COS 仍是旧版本。请重跑：bash deploy/deploy-cos.sh" >&2
   exit 1
 fi
 
