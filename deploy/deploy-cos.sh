@@ -45,31 +45,34 @@ EOF
 fi
 
 if [ -n "$SITE_DOMAIN" ]; then
-  # CDN 刷新是“尽力而为”：失败不影响 COS 已上传的事实，只提示稍后重试
+  # 逐文件刷新：目录刷新在 CDN 上偶发不生效，URL 刷新最可靠
+  URLS=("http://$SITE_DOMAIN/index.html" "http://$SITE_DOMAIN/css/style.css")
+  for f in js/*.js; do
+    [ -f "$f" ] && URLS+=("http://$SITE_DOMAIN/$f")
+  done
   REFRESH_OK=0
   if command -v tccli >/dev/null 2>&1; then
-    echo "== 刷新 CDN 缓存（tccli）：$SITE_DOMAIN"
-    if tccli cdn PurgeUrlsCache --Urls "[\"http://$SITE_DOMAIN/index.html\"]" >/dev/null 2>&1 \
-       && tccli cdn PurgePathCache --Paths "[\"http://$SITE_DOMAIN/js/\",\"http://$SITE_DOMAIN/css/\"]" --FlushType flush >/dev/null 2>&1; then
+    echo "== 刷新 CDN 缓存（tccli，${#URLS[@]} 个 URL）：$SITE_DOMAIN"
+    JSON=$(printf '%s\n' "${URLS[@]}" | python3 -c 'import sys,json;print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))' 2>/dev/null || true)
+    if [ -n "$JSON" ] && tccli cdn PurgeUrlsCache --Urls "$JSON" >/dev/null 2>&1; then
       REFRESH_OK=1
-      echo "   CDN 刷新已提交（HTTP 站点用 http:// 地址；生效通常 1~5 分钟）"
+      echo "   CDN 刷新已提交（逐 URL）"
     fi
   fi
   if [ "$REFRESH_OK" = 0 ] && command -v python3 >/dev/null 2>&1 && command -v coscli >/dev/null 2>&1; then
-    # 从 coscli 读取明文密钥（coscli 配置可能加密，不能直接解析 ~/.cos.yaml）
     KEY_ID="$(coscli config show 2>/dev/null | sed -nE 's/.*Secret ID:[[:space:]]*([^[:space:]]+).*/\1/p' | head -1)"
     KEY_SK="$(coscli config show 2>/dev/null | sed -nE 's/.*Secret Key:[[:space:]]*([^[:space:]]+).*/\1/p' | head -1)"
     if [ -n "$KEY_ID" ] && [ -n "$KEY_SK" ]; then
-      echo "== 刷新 CDN 缓存（内置 python 脚本）：$SITE_DOMAIN"
+      echo "== 刷新 CDN 缓存（内置脚本，${#URLS[@]} 个 URL）：$SITE_DOMAIN"
       if TENCENT_SECRET_ID="$KEY_ID" TENCENT_SECRET_KEY="$KEY_SK" \
-         python3 deploy/refresh-cdn.py "http://$SITE_DOMAIN/index.html" "http://$SITE_DOMAIN/js/" "http://$SITE_DOMAIN/css/" >/dev/null; then
+         python3 deploy/refresh-cdn.py "${URLS[@]}" >/dev/null; then
         REFRESH_OK=1
-        echo "   CDN 刷新已提交"
+        echo "   CDN 刷新已提交（逐 URL）"
       fi
     fi
   fi
   if [ "$REFRESH_OK" = 0 ]; then
-    echo "! CDN 缓存未刷新（tccli 不可用且未提供密钥）。可稍后重跑本脚本，或到控制台手动刷新 /index.html、/js/、/css/"
+    echo "! CDN 缓存未刷新（tccli 不可用且未取到密钥）。可稍后重跑本脚本，或到控制台手动刷新"
   fi
   echo "== 打开 http://$SITE_DOMAIN/"
 fi
