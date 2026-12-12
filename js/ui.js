@@ -1104,7 +1104,11 @@
       const pct = Math.round((mm.progress || 0) * 100);
       const prof = Math.round(profOf(s, m));
       const mem = memLevelOf((s.drillCount && s.drillCount[m]) || 0);
-      const stateTxt = mm.tier === '?' ? '未测' : mm.state === 'none' ? '已过期' : mm.state === 'rough' ? '粗估' : mm.state === 'approx' ? '大概' : '精确';
+      const stateTxt = mm.tier === '?' ? '未测'
+        : mm.state === 'none' ? '已过期（需重新考试）'
+        : mm.state === 'rough' ? '粗估（只知档位）'
+        : mm.state === 'approx' ? '大概 ±15%'
+        : '精确 ±3%';
       const prog = (mm.state === 'approx' || mm.state === 'exact')
         ? `<span class="pf-prog"><i style="width:${pct}%;opacity:${mm.state === 'approx' ? 0.5 : 1}"></i></span>`
         : '<span class="pf-prog pf-prog-q"></span>';
@@ -1113,7 +1117,7 @@
         <span class="pf-tier">${tier}</span>
         ${prog}
         <span class="pf-num">${prof}</span>
-        <span class="pf-mem">${stateTxt} · Lv${mem}</span>
+        <span class="pf-mem" data-tip="观测可信度：${stateTxt}（${mm.tier === '?' ? '还没测过' : '最近一次结果'}） · 记忆 Lv${mem}（累计练习越多越抗遗忘）">观测：${stateTxt} · 记忆 Lv${mem}</span>
       </div>`;
     }).join('');
 
@@ -1167,7 +1171,7 @@
 
         <div class="pf-cols">
           <div class="pf-col">
-            <div class="pf-label">五科（等级 / 进度 / 熟练 / 记忆）</div>
+            <div class="pf-label">五科（等级 / 进度 / 熟练 / 观测 · 记忆）</div>
             <div class="pf-mods">${modRows}</div>
             <div class="pf-label">潜力${confirmed ? '' : ' <span class="pf-q">?</span>'}
               <button class="assess-btn" type="button" data-assess="${s.id}" ${assessDisabled(s) ? 'disabled' : ''} title="花 ${SCOUT.assessAttention} 点注意力看清他的上限与学习能力，不改变等级判断">潜力评估 −${SCOUT.assessAttention}⚡ −¥${SCOUT.assessMoney}</button>

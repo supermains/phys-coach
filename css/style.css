@@ -1636,14 +1636,19 @@ body.auto-running .acts .act { pointer-events: none; }
   .pf-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
   .pf-label{font-size:12px;color:#8e2b20;margin:10px 0 6px;border-bottom:1px dashed #c9b99f;padding-bottom:3px;display:flex;align-items:center;gap:8px}
   .pf-q{display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;border-radius:50%;background:#d98324;color:#fff;font-size:10px}
-  .pf-mod{display:grid;grid-template-columns:52px 22px 1fr 26px 84px;align-items:center;gap:6px;font-size:12px;padding:2px 0}
+  .pf-mod{display:grid;grid-template-columns:52px 22px 1fr 26px;grid-template-rows:auto auto;align-items:center;gap:1px 6px;font-size:12px;padding:3px 0 4px;border-bottom:1px dotted #d8cbb4}
+.pf-mod-name{grid-column:1;grid-row:1}
+.pf-tier{grid-column:2;grid-row:1}
+.pf-prog{grid-column:3;grid-row:1}
+.pf-num{grid-column:4;grid-row:1}
+.pf-mem{grid-column:1 / span 4;grid-row:2;text-align:left}
   .pf-mod-name{color:#2b2a27}
   .pf-tier{text-align:center;font-weight:700}
   .pf-tier.tS{color:#7c4dff}.pf-tier.tA{color:#0f9d76}.pf-tier.tB{color:#2f6fed}.pf-tier.tC{color:#b7791f}.pf-tier.tD{color:#8a91a0}
   .pf-prog{height:6px;background:#e0d4bf;border:1px solid #c9b99f;display:block}
   .pf-prog i{display:block;height:100%;background:#2f7a4f}
   .pf-num{text-align:right;color:#5a5248}
-  .pf-mem{font-size:10px;color:#8a91a0;text-align:right;white-space:nowrap}
+  .pf-mem{font-size:10px;color:#8a91a0;white-space:normal;line-height:1.4}
   .pf-pot-row{display:grid;grid-template-columns:56px 1fr 1fr;gap:6px;font-size:12px;padding:3px 0;border-bottom:1px dotted #d8cbb4}
   .pf-pot-row em{font-style:normal;color:#5a5248;text-align:right}
   .pf-hint{font-size:11px;color:#5a5248;margin-top:8px}
