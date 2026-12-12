@@ -23,6 +23,17 @@
 | `backup/` | 回滚快照（当前：`step11-pre-office-hub/`） |
 | `.tools/` | 打包用的 ffmpeg/node 缓存（约 70 MB，已 gitignore，可删） |
 
+## 0.5 部署（腾讯云 COS + CDN）
+
+```bash
+./deploy/install-tools.sh              # 下载 coscli 到 .tools/bin（免 Homebrew）
+cp deploy/config.example.env deploy/config.env   # 填 bucket/region/域名（已 gitignore）
+./deploy/deploy.sh                     # 上传
+./deploy/deploy.sh --purge             # 上传 + 刷新 CDN
+```
+
+详见 `deploy/README.md`；CDN 刷新也可单独用 `deploy/refresh-cdn.py`（仅标准库，免 tccli）。
+
 ## 1. 怎么跑
 
 ```bash
