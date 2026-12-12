@@ -3028,15 +3028,22 @@
   function measureDisplay(stu, mod) {
     const { evidence, rec } = measureEvidence(stu, mod);
     const stateOf = measureStateOf(evidence);
-    if (!rec || rec.est == null) return { state: 'none', tier: '?', progress: 0, evidence, shown: null };
+    if (!rec || rec.est == null || !(rec.obs || []).length) {
+      return { state: 'none', tier: '?', progress: 0, evidence, shown: null, serious: 0, lastWeek: null, lastSeriousWeek: null, ageWeeks: null };
+    }
     const dil = stu.dil || 1;
     const floor = (rec.peak || 0) - (MEASURE.peakBand - 0.10 * (dil - 0.75));
     const shown = Math.max(rec.est, floor, 0);
-    const serious = (rec.obs || []).filter(o => !o.daily).length;
-    // 证据全部过期（>16 周没有任何观测）时，教练已经无法判断档位 —— 必须回到「未测」
-    if (stateOf === 'none') return { state: 'none', tier: '?', progress: 0, evidence, shown, serious };
+    const seriousObs = (rec.obs || []).filter(o => !o.daily);
+    const lastWeek = (rec.obs || []).reduce((mx, o) => Math.max(mx, o.w), 0);
+    const lastSeriousWeek = seriousObs.length ? seriousObs.reduce((mx, o) => Math.max(mx, o.w), 0) : null;
+    // 档位始终显示「最近一次观测」的结果；过期与否由 state 表达（tooltip 会写上次评测时间）
     const tp = rateToTier(shown);
-    return { state: stateOf, tier: tp.tier, progress: tp.progress, evidence, shown, serious };
+    return {
+      state: stateOf, tier: tp.tier, progress: tp.progress, evidence, shown,
+      serious: seriousObs.length, lastWeek, lastSeriousWeek,
+      ageWeeks: Math.max(0, state.week - lastWeek)
+    };
   }
 
   /** 记一次观测：serious=true 是考试/竞赛，false 是日常 */

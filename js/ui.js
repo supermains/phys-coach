@@ -521,7 +521,12 @@
     `;
   }
 
-  const MEASURE_LABEL = { none: '未测', rough: '粗估', approx: '大概（±15%）', exact: '精确' };
+  const MEASURE_LABEL = { none: '已过期', rough: '粗估', approx: '大概（±15%）', exact: '精确' };
+  function measureAgeText(m) {
+    if (m.lastWeek == null) return '还没测过';
+    const when = m.lastSeriousWeek != null ? `上次评测：第 ${m.lastSeriousWeek} 回合` : `上次观测：第 ${m.lastWeek} 回合`;
+    return `${when}（${m.ageWeeks} 周前）`;
+  }
   function renderModCell(s, mod) {
     const m = measureDisplay(s, mod);
     const ti = m.tier === '?' ? -1 : TIERS.indexOf(m.tier);
@@ -536,7 +541,7 @@
     const mc = modColorOf(mod);
     const chip = m.tier === '?' ? '<span class="chip chip-q">?</span>' : `<span class="chip t-${ti}" style="color:${mc};border-color:${mc}">${m.tier}</span>`;
     return `
-      <div class="mod t-${ti < 0 ? 'q' : ti}" title="${esc(mod)}：${m.tier}（${label}） · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次）">
+      <div class="mod t-${ti < 0 ? 'q' : ti}" title="${esc(mod)}：${m.tier === '?' ? '未测' : m.tier + '（' + label + '）'} · ${measureAgeText(m)} · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次）">
         <span class="mlabel" style="color:${modColorOf(mod)}">${mod}</span>
         ${chip}
         ${bar}
@@ -1100,11 +1105,11 @@
       const pct = Math.round((mm.progress || 0) * 100);
       const prof = Math.round(profOf(s, m));
       const mem = memLevelOf((s.drillCount && s.drillCount[m]) || 0);
-      const stateTxt = mm.state === 'none' ? '未测' : mm.state === 'rough' ? '粗估' : mm.state === 'approx' ? '大概' : '精确';
+      const stateTxt = mm.tier === '?' ? '未测' : mm.state === 'none' ? '已过期' : mm.state === 'rough' ? '粗估' : mm.state === 'approx' ? '大概' : '精确';
       const prog = (mm.state === 'approx' || mm.state === 'exact')
         ? `<span class="pf-prog"><i style="width:${pct}%;opacity:${mm.state === 'approx' ? 0.5 : 1}"></i></span>`
         : '<span class="pf-prog pf-prog-q"></span>';
-      return `<div class="pf-mod">
+      return `<div class="pf-mod" title="${esc(m)}：${mm.tier === '?' ? '未测' : mm.tier} · ${measureAgeText(mm)}">
         <span class="pf-mod-name" style="color:${modColorOf(m)}">${esc(m)}</span>
         <span class="pf-tier">${tier}</span>
         ${prog}

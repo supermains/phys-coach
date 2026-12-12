@@ -134,7 +134,7 @@ G.reset();
 }
 
 
-/* ---------- 证据过期后必须回到「未测」，而不是永久显示确定档位 ---------- */
+/* ---------- 证据过期后：档位保留最近一次结果，状态变为已过期，tooltip 可查上次评测时间 ---------- */
 G.reset();
 {
   const st = G.getState();
@@ -144,14 +144,22 @@ G.reset();
   st.week = 2;
   G.observeMeasure(s.id, '力学', 0.64, 1.0, true);
   let m = G.measureDisplay(s.id, '力学');
-  check(m.state === 'approx' || m.state === 'rough', '考试后应有一定置信度，实际 ' + m.state);
   check(m.tier !== '?', '考试后应能看到档位');
-  // 空转 20 周（不训练不考试），观测全部过期
+  check(m.lastSeriousWeek === 2, '应记录上次考试周：' + m.lastSeriousWeek);
+  check(m.ageWeeks === 0, '当天 ageWeeks 应为 0：' + m.ageWeeks);
+  // 空转 20 周（不训练不考试），观测过期
   st.week += 20;
   m = G.measureDisplay(s.id, '力学');
-  check(m.state === 'none', '20 周无观测后应为未测，实际 ' + m.state);
-  check(m.tier === '?', '证据过期后档位应回到 ?，实际 ' + m.tier);
-  check(m.progress === 0, '证据过期后不应显示进度');
+  check(m.state === 'none', '20 周无观测后状态应为已过期，实际 ' + m.state);
+  check(m.tier !== '?', '档位应保留最近一次结果，实际 ' + m.tier);
+  check(m.lastSeriousWeek === 2, '过期后仍应能查到上次考试周：' + m.lastSeriousWeek);
+  check(m.ageWeeks === 20, '过期后 ageWeeks 应为 20：' + m.ageWeeks);
+  // 只有日常观测、从没考过试：lastSeriousWeek 为空
+  st.week += 1;
+  G.observeMeasure(s.id, '热学', 0.5, 0.1, false);
+  const m2 = G.measureDisplay(s.id, '热学');
+  check(m2.lastSeriousWeek === null, '没考过试时 lastSeriousWeek 应为空');
+  check(m2.lastWeek === st.week, '应记录最近观测周');
 }
 
 if (fail.length) {
