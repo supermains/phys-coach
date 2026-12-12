@@ -388,7 +388,7 @@
     return `<div class="card standing">
       <div class="standing-head">
         <span class="card-title">全省名次</span>
-        <span class="card-note">按个人成绩估算，每周更新</span>
+        <span class="card-note">按观测估计，每周更新（观测越多越准）</span>
       </div>
       <div class="standing-main">
         <div class="standing-rank">
@@ -1553,15 +1553,32 @@
       const diff = DIFFS[uiState.diff] || DIFFS.prelim;
       const pool = isModule ? [mod] : MODULES;
       const takers = healthyStudents();
+      // 只用「教练的观测估计」预测，并按观测置信度给出区间——不读真实水平
+      const bandOf = (t) => {
+        let worst = 0;   // 0 精确 / 1 大概 / 2 粗估 / 3 未测
+        pool.forEach(m => {
+          const st = measureDisplay(t, m).state;
+          const rank = st === 'none' ? 3 : st === 'rough' ? 2 : st === 'approx' ? 1 : 0;
+          if (rank > worst) worst = rank;
+        });
+        return worst >= 3 ? 0.25 : worst === 2 ? 0.20 : worst === 1 ? 0.10 : 0.03;
+      };
       const ests = takers.map(t => {
-        const score = expectedScoreFor(t, pool, diff.id);
-        return { name: t.name, score, xp: Math.round(diff.base * fitCurve(score / EXAM_MAX) * examMul(t, isModule ? mod : null)) };
+        const rate = pool.reduce((n, m) => { const v = measureDisplay(t, m).shown; return n + (v == null ? 0.5 : v); }, 0) / pool.length;
+        const score = Math.round(rate * EXAM_MAX);
+        const band = Math.max(12, Math.round(score * bandOf(t)));
+        return {
+          name: t.name,
+          lo: Math.max(0, score - band),
+          hi: Math.min(EXAM_MAX, score + band),
+          xp: Math.round(diff.base * fitCurve(score / EXAM_MAX) * examMul(t, isModule ? mod : null))
+        };
       });
 
       lines.push(`目标：<b>全体 ${takers.length} 人</b>${isModule ? ` · ${esc(mod)}` : '（全科）'} · ${diff.name}卷（${diff.desc}）`);
-      lines.push('预计得分：' + ests.map(e => `${esc(e.name)} ${e.score}`).join(' · '));
+      lines.push('预计得分：' + ests.map(e => `${esc(e.name)} <b>${e.lo}~${e.hi}</b>`).join(' · ') + ' <span class="muted">（按观测估计，实际会有波动）</span>');
       const xs = ests.map(e => e.xp);
-      lines.push(`预计提升：每人 +${Math.min(...xs)} ~ +${Math.max(...xs)} XP（合计 +${xs.reduce((n, v) => n + v, 0)}）`);
+      lines.push(`预计提升：每人约 +${Math.min(...xs)} ~ +${Math.max(...xs)} XP（合计约 +${xs.reduce((n, v) => n + v, 0)}）`);
       lines.push(`压力：约 +${diff.stress} ~ ${diff.stress - Math.round(EXAM_STRESS_PER_SCORE * EXAM_MAX)}（考得越高压力越小）`);
       const heat = state.heat[examHeatKey(a)] || 0;
       if (heat > 0) {
@@ -2275,8 +2292,13 @@
     const critical = state.students.filter(s => !s.sick && s.stress > STRESS_MAX);
     const nextMock = Math.ceil(state.week / MOCK_INTERVAL) * MOCK_INTERVAL;
     const healthy = state.students.filter(s => !s.sick);
+    // 周卡上的“当前预估”同样只能基于观测，不能读真实水平
+    const estOf = (s) => MODULES.reduce((n, m) => {
+      const v = measureDisplay(s, m).shown;
+      return n + (v == null ? 0.5 : v);
+    }, 0) / MODULES.length;
     const estimate = healthy.length
-      ? Math.round(healthy.reduce((n, s) => n + expectedScoreFor(s, MODULES), 0) / healthy.length)
+      ? Math.round(healthy.reduce((n, s) => n + estOf(s) * EXAM_MAX, 0) / healthy.length)
       : 0;
     const nwInfo = weekInfo(nextMock);
     const mockWhen = nextMock === state.week

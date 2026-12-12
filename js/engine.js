@@ -2374,10 +2374,10 @@
         parts,
         qs: withTags(stu, res.questions),
         gain: gains.reduce((n, g) => n + g.gain, 0),
-        profGain: profGainTotal,
-        styleGain: styleGainTotal,
-        profByMod,
-        styleById,
+        profGain: Math.round(profGainTotal),
+        styleGain: Math.round(styleGainTotal),
+        profByMod: Object.fromEntries(Object.entries(profByMod).map(([k, v]) => [k, Math.round(v)])),
+        styleById: Object.fromEntries(Object.entries(styleById).map(([k, v]) => [k, Math.round(v)])),
         stress: stressDelta
       };
     });

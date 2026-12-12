@@ -1765,3 +1765,7 @@ body.auto-running .acts .act { pointer-events: none; }
   .tip-layer{position:fixed;left:0;top:0;z-index:6000;display:none;max-width:300px;
     background:#1d2433;color:#f5ebdc;border:2px solid #000;padding:6px 9px;font-size:11px;
     line-height:1.55;pointer-events:none;box-shadow:3px 3px 0 rgba(0,0,0,.35);white-space:pre-line}
+
+  /* 学校事件：零和事件的“双方实力”行与正文对齐 */
+  .event-line{padding:0 20px 12px;font-size:12px;color:var(--muted)}
+  .event-line b{color:var(--ink)}

@@ -117,7 +117,7 @@ curl -I https://game.你的域名.com/assets/fonts/Cubic_11.woff2  # 200 font/wo
 
 ```bash
 bash deploy/publish.sh            # git push → 上传 COS → 刷新 CDN
-bash deploy/publish.sh --test     # 先跑 70 个测试，再推送发布
+bash deploy/publish.sh --test     # 先跑 71 个测试，再推送发布
 ```
 
 脚本做了四件事：
