@@ -186,6 +186,26 @@ G.reset();
   check(m.state === 'exact', `多次竞赛后应为精确，实际 ${m.state}`);
 }
 
+
+/* ---------- 「大概」必须由 8 周内的考试证据支撑；旧考试不能让状态卡住 ---------- */
+G.reset();
+{
+  const st = G.getState();
+  const s = st.students[0];
+  s.measure = {};
+  s.dil = 1;
+  st.week = 1;
+  G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.examGain, true);   // 第 1 周考试
+  // 之后每周密集训练 3 次（日常证据封顶 1.9）
+  for (let i = 0; i < 4; i++) { st.week += 1; for (let k = 0; k < 3; k++) G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.dailyGain, false); }
+  let m = G.measureDisplay(s.id, '力学');
+  check(m.state === 'approx', `考试 4 周内应为大概，实际 ${m.state}`);   // examE=1.0
+  for (let i = 0; i < 6; i++) { st.week += 1; for (let k = 0; k < 3; k++) G.observeMeasure(s.id, '力学', 0.64, C.MEASURE.dailyGain, false); }
+  m = G.measureDisplay(s.id, '力学');
+  check(m.state !== 'exact', '不应变成精确');
+  check(m.state === 'rough', `考试超过 8 周后即使日常封顶也应回落到粗估，实际 ${m.state}（ev=${m.evidence.toFixed(2)}）`);
+}
+
 if (fail.length) {
   console.error('FAIL 知识观测：\n - ' + fail.join('\n - '));
   process.exit(1);

@@ -3024,7 +3024,9 @@
     // 「精确」只由考试/竞赛证据决定：日常上限 1.9 + 入学记录 1.0 只能到「大概」
     const serious = (examE === undefined) ? evidence : examE;
     if (serious >= (MEASURE.exactSerious || T.exact)) return 'exact';
-    if (evidence >= T.approx) return 'approx';
+    // 「大概」必须还有 8 周内的考试/竞赛证据（衰减到 0.6 以下即回落到粗估），
+    // 否则日常封顶 1.9 + 十几周前的旧考试 0.3 会一直把状态卡在“大概”。
+    if (evidence >= T.approx && serious >= 0.6) return 'approx';
     if (evidence >= T.rough) return 'rough';
     return 'none';
   }
