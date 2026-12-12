@@ -73,20 +73,6 @@ const st = () => G.getState();
   check((st().weekPlan || []).length === 0, '自动执行污染了周计划：' + JSON.stringify(st().weekPlan));
 }
 
-/* 5. 同课表 debuff：连续周数累积、倍率生效、调课重置 */
-{
-  reset();
-  st().attention = 10;
-  G.advanceToNextStop(4);           // 4 周同一默认课表
-  const g = st().groups[0];
-  check(g.staleWeeks >= 3, '连续同课表没有累积：' + g.staleWeeks);
-  check(Math.abs(API.staleMulOf({ staleWeeks: 2 }) - 1) < 1e-9, '宽限期内不应打折');
-  check(API.staleMulOf({ staleWeeks: 3 }) < 1 && API.staleMulOf({ staleWeeks: 3 }) > 0.9, '第 3 周倍率不对：' + API.staleMulOf({ staleWeeks: 3 }));
-  check(API.staleMulOf({ staleWeeks: 20 }) >= C.STALE.minMul - 1e-9, 'debuff 超过下限：' + API.staleMulOf({ staleWeeks: 20 }));
-  G.setSchedule('g1', [{ act: 'sport' }, { act: 'sport' }, { act: 'sport' }]);
-  check(st().groups[0].staleWeeks === 0, '调课后同课表计数没有重置');
-}
-
 /* 6. 自动推进在 4 周复盘处停下；比赛周结束后停下 */
 {
   reset();
@@ -163,10 +149,9 @@ const st = () => G.getState();
   check(st().groups[0].stamina === 0, '执行安排没有消耗体力：' + st().groups[0].stamina);
   check(st().students.find(x => x.groupId === 'g1').xp['力学'] > xp1, '执行安排没有涨知识');
   check(st().students.find(x => x.groupId === g2.id).xp['力学'] === xp2, '执行安排影响了其它组');
-  check(st().groups[0].staleWeeks === 0, '首次执行不应直接累积同课表周数');
   G.advance();
   const r2 = API.runGroupSchedule('g1');
-  check(r2.ok && st().groups[0].staleWeeks >= 1, '连续两周执行同一课表没有累计疲劳');
+  check(r2.ok, '第二周执行安排失败：' + JSON.stringify(r2));
   const again = API.runGroupSchedule('g1');
   check(again.ok === false, '体力用完后还能再次执行安排');
 }
@@ -209,7 +194,7 @@ const st = () => G.getState();
   reset();
   const s = st();
   s.money = 9999;
-  s.clock.pauseSettings = { contest: false, academic: false, eval: false, money: false, stress: false, retire: false, reform: false, stale: false, summary: false };
+  s.clock.pauseSettings = { contest: false, academic: false, eval: false, money: false, stress: false, retire: false, reform: false, summary: false };
   s.groups[0].schedule = [
     { act: 'fullExam', diff: 'prelim' },
     { act: 'sport' },

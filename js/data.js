@@ -842,8 +842,6 @@ const SCOUT = {
   timeObsCap: 2           // 时间最多贡献 2 次
 };
 
-// 同课表疲劳：连续同一课表，学习收益递减并增加压力
-const STALE = { graceWeeks: 2, perWeek: 0.05, minMul: 0.75, stressPerWeek: 2 };
 
 // 自动推进：一次最多推进几周；每 4 周强制复盘
 const AUTO_ADVANCE = { maxWeeks: 8, stageWeeks: 4 };
@@ -917,6 +915,6 @@ const CLOCK = {
   summaryWeeks: 4,              // 每 N 周小结
   pauseDefaults: {
     contest: true, academic: true, eval: true, money: true,
-    stress: true, retire: true, reform: true, stale: false, summary: true
+    stress: true, retire: true, reform: true, summary: true
   }
 };

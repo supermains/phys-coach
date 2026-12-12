@@ -14,7 +14,7 @@ const G = sb.window.PhysCoach, C = G.constants, API = sb.window.GameEngine.api;
 const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 const reset = () => { G.reset({ neutral: true }); return G.getState(); };
 const st = () => G.getState();
-const noPause = (extra = {}) => Object.assign({ contest: false, academic: false, eval: false, money: false, stress: false, retire: false, reform: false, stale: false, summary: false }, extra);
+const noPause = (extra = {}) => Object.assign({ contest: false, academic: false, eval: false, money: false, stress: false, retire: false, reform: false, summary: false }, extra);
 
 /* 1. 默认时钟：自动模式开、初始暂停、速度 1x */
 {
@@ -133,7 +133,7 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
 {
   reset();
   st().clock.speed = 4;
-  st().clock.pauseSettings.stale = true;
+  st().clock.pauseSettings.reform = true;
   st().clock.lastSummaryWeek = 8;
   G.advance();
   const raw = JSON.parse(store.get('phys-coach-sim-v1'));
@@ -142,7 +142,7 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
   const loaded = API.load();
   check(loaded.v === 9 && loaded.clock.speed === 4, '读档没有恢复 clock');
   check(loaded.clock.suspended === true, '读档后应默认暂停');
-  check(loaded.clock.pauseSettings.stale === true, '读档没有恢复暂停设置');
+  check(loaded.clock.pauseSettings.reform === true, '读档没有恢复暂停设置');
 
   // v8 旧档迁移
   const old = JSON.parse(JSON.stringify(loaded));

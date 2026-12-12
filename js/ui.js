@@ -18,7 +18,7 @@
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
-    groupSchedule, setGroupSchedule, staleMulOf, runGroupSchedule, advanceToNextStop,
+    groupSchedule, setGroupSchedule, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
     investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach, upgradeFacilityLevel,
     resetGame, save
@@ -138,7 +138,7 @@
     ready: '准备就绪', manual: '手动暂停', hidden: '切到后台', event: '学生事件',
     recruit: '招生季', contest: '比赛结束', academic: '课内考试', eval: '学年评估',
     money: '经费不足', stress: '学生压力', retire: '退役判定', reform: '考纲改革',
-    stale: '同课表疲劳', summary: '阶段小结', ended: '本局结束', legacy: '回合制'
+    summary: '阶段小结', ended: '本局结束', legacy: '回合制'
   };
   function renderPauseActions(lp) {
     const btn = (attr, label) => `<button class="btn-ghost" type="button" ${attr}>${label}</button>`;
@@ -147,7 +147,6 @@
       case 'retire': return btn('data-tab="coach"', '去处理');
       case 'money': return btn('data-tab="admin"', '去行政楼');
       case 'recruit': return btn('data-tab="admin"', '去招生');
-      case 'stale': return btn('data-schedule-open="1"', '去调课');
       case 'summary': return btn('data-auto-summary-open="1"', '查看小结');
       case 'contest':
       case 'academic': return btn('data-tab="coach"', '查看记录');
@@ -176,7 +175,7 @@
   function renderClockSettings() {
     if (!uiState.clockSettingsOpen) return '';
     const ps = Object.assign({}, CLOCK.pauseDefaults, state.clock.pauseSettings || {});
-    const labels = { contest: '比赛结束', academic: '课内考试结束', eval: '学年评估', money: '经费不足', stress: '学生高压', retire: '退役待处理', reform: '考纲改革', stale: '同课表疲劳', summary: '定期小结' };
+    const labels = { contest: '比赛结束', academic: '课内考试结束', eval: '学年评估', money: '经费不足', stress: '学生高压', retire: '退役待处理', reform: '考纲改革', summary: '定期小结' };
     return `<div class="clock-settings-overlay">
       <div class="clock-settings-panel card">
         <div class="card-head"><span class="card-title">自动推进设置</span><button class="btn-ghost" type="button" data-clock-settings-close="1">关闭</button></div>
@@ -1906,12 +1905,6 @@
     const val = typeof state.attention === 'number' ? state.attention : ATTENTION.start;
     return { val: Math.max(0, Math.min(cap, val)), cap };
   }
-  /** 同课表疲劳：staleWeeks > graceWeeks 才真正扣收益 */
-  function scheduleStaleInfo(g) {
-    const stale = (g && g.staleWeeks) || 0;
-    const mul = staleMulOf(g);
-    return { stale, mul, loss: Math.round((1 - mul) * 100), active: stale > STALE.graceWeeks };
-  }
   /** 课表槽位的次级说明（模块 / 习题模式+风格 / 减压） */
   function scheduleDetail(slot) {
     if (!slot) return '';
@@ -2023,12 +2016,11 @@
     render();
   }
 
-  /** 主界面课表卡：槽位 / 疲劳警告 / 调课入口 */
+  /** 主界面课表卡：槽位 / 调课入口 */
   function renderScheduleCard() {
     const g = currentGroup();
     if (!g) return '';
     const list = groupSchedule(g);
-    const stale = scheduleStaleInfo(g);
     const cap = groupStaminaMax(g);
     const att = scheduleAttention();
     const weekCost = list.reduce((n, s) => n + scheduleSlotCost(s), 0);
@@ -2047,12 +2039,11 @@
         </div>`;
     }).join('');
     return `
-      <div class="card schedule-card${stale.active ? ' stale' : ''}">
+      <div class="card schedule-card">
         <div class="card-head">
           <span class="card-title">${esc(g.name)} · 课表</span>
           <span class="card-note">${list.length} 槽位 · 按课表自动执行</span>
         </div>
-        ${stale.active ? `<div class="schedule-stale">连续第 ${stale.stale} 周 · 学习效率 −${stale.loss}% · 压力 +${STALE.stressPerWeek}/周 · 建议调课</div>` : ''}
         <div class="schedule-list">${rows || '<div class="roster-empty">这一组还没有学生，课表暂时不会执行。</div>'}</div>
         <div class="schedule-foot">
           ${autoMode() ? '' : `<button class="btn-primary schedule-run" type="button" data-run-schedule="1" ${list.length && state.stamina > 0 && groupMembers().length ? '' : 'disabled'} title="按当前课表执行本周安排（消耗体力，不推进周）">执行安排</button>`}
@@ -2156,7 +2147,7 @@
           <div class="schedule-body">
             ${rows || '<div class="roster-empty">这一组还没有可安排的槽位。</div>'}
             <div class="schedule-est">预计消耗 <b>⚡${cost}</b> 注意力 · 当前注意力 <b>⚡ ${att.val}/${att.cap}</b> · 课表体力合计 <b>⚡${totalCost}/${cap}</b>${examMoney > 0 ? ` · 考试费约 <b>¥${examMoney}</b>` : ''}</div>
-            <div class="schedule-note2">调课下次结算生效，不会改变本周已经执行的安排。保存后注意力 −${cost}，连续同课表周数清零。${warns.map(w => `<br><span class="schedule-warn">${esc(w)}</span>`).join('')}</div>
+            <div class="schedule-note2">调课下次结算生效，不会改变本周已经执行的安排。保存后注意力 −${cost}。${warns.map(w => `<br><span class="schedule-warn">${esc(w)}</span>`).join('')}</div>
           </div>
           <div class="schedule-actions">
             <button class="btn-ghost" type="button" data-schedule-cancel="1">取消</button>

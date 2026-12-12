@@ -1864,7 +1864,7 @@
       artQueue: [],
       artSeen: {},
       contract: null,
-      groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA, schedule: SCHEDULE_DEFAULT.map(x => ({ ...x })), scheduleSig: '', staleWeeks: 0 }],
+      groups: [{ id: 'g1', name: '1 组', stamina: MAX_STAMINA, schedule: SCHEDULE_DEFAULT.map(x => ({ ...x })), scheduleSig: '' }],
       attention: ATTENTION.start,
       attentionCap: ATTENTION.cap,
       affinityPractice: {},
@@ -3533,7 +3533,7 @@
         let profSum = 0, styleSum = 0;
         if (gainProf) {
           mods.forEach(m => {
-            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus()) * scheduledGainMul * moduleGainMul(m);
+            const base = BASE_PROF_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * (modeId === 'mixed' ? 1 : aff) * (1 + coachBonus(s)) * (1 + bankBonus()) * moduleGainMul(m);
             const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
             const before = s.prof[m] || 0;
             s.prof[m] = Math.max(0, Math.min(100, before + gain));
@@ -3547,7 +3547,7 @@
             : modeId === 'mixed' ? Math.round(mods.reduce((n, m) => n + tierIndex(s.xp[m] || 0), 0) / mods.length)
             : tierIndex(s.xp[mod] || 0);
           sts.forEach(id => {
-            const base = BASE_STYLE_GAIN[styleTier] * gainMode.eff * (modeId === 'combo' || autoSingle || autoStyleMode ? aff : 1) * (1 + bankBonus()) * scheduledGainMul * styleGainMul(id);
+            const base = BASE_STYLE_GAIN[styleTier] * gainMode.eff * (modeId === 'combo' || autoSingle || autoStyleMode ? aff : 1) * (1 + bankBonus()) * styleGainMul(id);
             const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
             const before = s.styleProf[id] || 0;
             s.styleProf[id] = Math.max(0, Math.min(100, before + gain));
@@ -3560,7 +3560,7 @@
         const xpShare = (modeId === 'style' && !autoStyleMode) ? 0.25 : 1 / Math.max(1, xpMods.length);
         let xpSum = 0;
         xpMods.forEach(m => {
-          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m) * scheduledGainMul;
+          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
           const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
           const before = s.xp[m] || 0;
           s.xp[m] = clampXP(before + gain);
@@ -3734,7 +3734,7 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s) * scheduledGainMul)), a.spread);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s))), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -4056,15 +4056,6 @@
       detail: '可以先谈话（谈心/家访）降低退役概率，不谈的话两周后会结算。'
     };
   }
-  function pauseStale() {
-    const groups = (state.groups || []).filter(g => (g.staleWeeks || 0) >= 3);
-    if (!groups.length) return null;
-    return {
-      key: 'stale',
-      text: `同课表疲劳：${groups.map(g => `${g.name} 连续 ${g.staleWeeks} 周`).join('、')}`,
-      detail: '调课可以重置疲劳；连续同课表会降低学习收益并增加压力。'
-    };
-  }
   function pauseEvent() {
     const ev = state.events && state.events.pending;
     if (!ev) return null;
@@ -4153,7 +4144,6 @@
     if (ps.money) { const m = pauseMoney(); if (m) return m; }
     if (ps.stress) { const st = pauseStress(); if (st) return st; }
     if (ps.retire) { const rt = pauseRetire(); if (rt) return rt; }
-    if (ps.stale) { const sl = pauseStale(); if (sl) return sl; }
     const rc = pauseRecruit();
     if (rc) return rc;
     return null;
@@ -4196,7 +4186,6 @@
 
   /* ============================== v8 切片 B：课表 / 自动推进 / 注意力 ============================== */
 
-  let scheduledGainMul = 1;
   let batching = false;
 
   function scheduleSignature(list) {
@@ -4244,14 +4233,8 @@
     if (!Array.isArray(g.schedule) || g.schedule.length !== len) {
       g.schedule = normalizeSchedule(g.schedule, len);
       g.scheduleSig = scheduleSignature(g.schedule);
-      g.staleWeeks = 0;
     }
     return g.schedule;
-  }
-  function staleMulOf(g) {
-    const stale = (g && g.staleWeeks) || 0;
-    if (stale <= STALE.graceWeeks) return 1;
-    return Math.max(STALE.minMul, 1 - STALE.perWeek * (stale - STALE.graceWeeks));
   }
   function setGroupSchedule(gid, slots) {
     const g = state.groups.find(x => x.id === gid);
@@ -4276,7 +4259,6 @@
     state.attention -= cost;
     g.schedule = list;
     g.scheduleSig = scheduleSignature(list);
-    g.staleWeeks = 0;
     pushLog(`[[b:课表]]「${g.name}」已调整（消耗 ${cost} 点注意力）。`);
     save();
     uiRender();
@@ -4291,20 +4273,14 @@
     const members = state.students.filter(s => s.groupId === g.id && !s.sick && !s.leave);
     if (!members.length) return { ok: false, msg: '本组没有可训练的学生（都在病假/请假）。' };
     if (state.stamina <= 0) return { ok: false, msg: '本组本周体力已用完。' };
-    const sig = scheduleSignature(list);
-    if (sig === g.scheduleSig) g.staleWeeks = (g.staleWeeks || 0) + 1;
-    else g.staleWeeks = 0;
-    g.scheduleSig = sig;
-    const mul = staleMulOf(g);
+    g.scheduleSig = scheduleSignature(list);
     const prevGroup = uiState.groupId;
-    const prevMul = scheduledGainMul;
     const oldRender = uiRender;
     let executed = 0, failed = 0;
     batching = true; suppressSave = true; uiRender = () => {};
     try {
       uiState.groupId = g.id;
       uiState.sid = members[0].id;
-      scheduledGainMul = mul;
       for (const slot of list) {
         if (!slot) continue;
         const a = ACTS[slot.act];
@@ -4321,32 +4297,25 @@
         }
         if (ok) executed += 1; else failed += 1;
       }
-      if (mul < 1) members.forEach(s => coachAddStress(s, STALE.stressPerWeek));
     } finally {
       uiState.groupId = prevGroup;
-      scheduledGainMul = prevMul;
       batching = false; suppressSave = false; uiRender = oldRender;
     }
     save();
     uiRender();
     if (!executed) return { ok: false, msg: '课表一项都没执行成功：检查外培/实验室/经费等条件。', failed, stamina: g.stamina };
-    return { ok: true, executed, failed, stamina: g.stamina, stale: g.staleWeeks };
+    return { ok: true, executed, failed, stamina: g.stamina };
   }
 
   /** 按课表执行一周（所有组），期间不写存档、不渲染 */
   function runScheduledWeek() {
     const prevGroup = uiState.groupId;
-    const prevMul = scheduledGainMul;
     const oldRender = uiRender;
     batching = true; suppressSave = true; uiRender = () => {};
     try {
       state.groups.forEach(g => {
         const list = groupSchedule(g);
-        const sig = scheduleSignature(list);
-        if (sig === g.scheduleSig) g.staleWeeks = (g.staleWeeks || 0) + 1;
-        else g.staleWeeks = 0;
-        g.scheduleSig = sig;
-        scheduledGainMul = staleMulOf(g);
+        g.scheduleSig = scheduleSignature(list);
         uiState.groupId = g.id;
         const members = state.students.filter(s => s.groupId === g.id && !s.sick && !s.leave);
         if (!members.length) return;
@@ -4365,11 +4334,9 @@
             if (isExam) uiState.diff = prevDiff;
           }
         }
-        if (scheduledGainMul < 1) members.forEach(s => coachAddStress(s, STALE.stressPerWeek));
       });
     } finally {
       uiState.groupId = prevGroup;
-      scheduledGainMul = prevMul;
       batching = false; suppressSave = false; uiRender = oldRender;
     }
     save();
@@ -5315,8 +5282,7 @@
         name: g.name || (i + 1) + ' 组',
         stamina: Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA)),
         schedule: normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))),
-        scheduleSig: scheduleSignature(normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA)))),
-        staleWeeks: typeof g.staleWeeks === 'number' ? g.staleWeeks : 0
+        scheduleSig: scheduleSignature(normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))))
       }));
       obj.coaches = Math.max(0, Math.min(MAX_GROUPS - 1, typeof obj.coaches === 'number' ? obj.coaches : obj.groups.length - 1));
       const gids = obj.groups.map(g => g.id);
@@ -5594,7 +5560,7 @@
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
-    ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, staleMulOf, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
+    ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
