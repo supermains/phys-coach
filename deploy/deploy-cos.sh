@@ -53,7 +53,7 @@ if [ -n "$SITE_DOMAIN" ]; then
   else
     echo "! 未装 tccli，跳过 CDN 刷新。请到 CDN 控制台手动刷新 /index.html、/js/、/css/"
   fi
-  echo "== 打开 https://$SITE_DOMAIN/"
+  echo "== 打开 http://$SITE_DOMAIN/"
 fi
 
 echo "== 完成"
