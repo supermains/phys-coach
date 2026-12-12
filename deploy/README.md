@@ -98,3 +98,46 @@ curl -I https://game.你的域名.com/assets/fonts/Cubic_11.woff2  # 200 font/wo
 - **存档绑定域名**：`localStorage` 按域名隔离，http→https 或换域名会丢存档；上线前定好最终域名。
 - 私有桶 + CDN 回源鉴权已配置时，直接上传即可，无需改 COS 权限（coscli 用密钥上传不受 ACL 影响）。
 - 如果 Web 字体不加载，检查响应头 `Content-Type` 是否为 `font/woff2`。
+
+---
+
+## 自动部署（GitHub Actions）
+
+推送到 `main` 后自动执行：
+
+```
+测试（70 个） → 上传 COS（index.html + js + css + assets） → 刷新 CDN 缓存
+```
+
+工作流文件：[`.github/workflows/deploy-cos.yml`](../.github/workflows/deploy-cos.yml)
+
+### 一次性配置（只做一次）
+
+1. 打开仓库 **Settings → Secrets and variables → Actions → New repository secret**；
+2. 添加两个 secret：
+
+| Name | Value |
+|---|---|
+| `COS_SECRET_ID` | 腾讯云 SecretId |
+| `COS_SECRET_KEY` | 腾讯云 SecretKey |
+
+3. 建议用**子账号**密钥，只给最小权限：
+   - COS：该桶的 `PutObject`、`GetObject`、`HeadObject`、`ListMultipartUploads`、`GetBucket`
+   - CDN：`PurgeUrlsCache`、`PurgePathCache`
+
+### 之后
+
+```bash
+git push origin main
+```
+
+Actions 会自动部署；也可以在仓库 **Actions → deploy-cos → Run workflow** 手动触发。
+
+**没配 secret 时**：工作流不会失败，只打印警告并跳过部署。
+
+### 注意
+
+- 工作流里固定写死了桶名 / 地域 / 域名（在 yml 的 `env` 中），换资源时记得改；
+- CDN 刷新用的是 `http://` 地址（本站未启用 HTTPS）；
+- 如果 Actions 里 coscli 下载失败（GitHub 网络问题），可把 `Install coscli` 步骤换成 cnb.cool 镜像地址：
+  `https://cnb.cool/dailybo/coscli/-/releases/download/v1.0.9/coscli-linux-amd64`
