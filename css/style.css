@@ -1780,21 +1780,3 @@ body.auto-running .acts .act { pointer-events: none; }
   /* 学校事件：零和事件的“双方实力”行与正文对齐 */
   .event-line{padding:0 20px 12px;font-size:12px;color:var(--muted)}
   .event-line b{color:var(--ink)}
-
-  /* 队伍能力总览 */
-  .ability-card{padding:0}
-  .ability-card .card-head{padding:10px 16px 0;border:0}
-  .ab-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:10px 16px 14px}
-  .ab-cell{border:1px solid var(--line-soft);border-radius:9px;padding:8px 10px;background:#fbfcfe;min-width:0}
-  .ab-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
-  .ab-mod{font-size:12px;font-weight:600;white-space:nowrap}
-  .ab-tier{font-size:16px;line-height:1}
-  .ab-bar{height:6px;border-radius:3px;background:#eef0f3;overflow:hidden;margin:7px 0 4px}
-  .ab-bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
-  .ab-sub{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  [data-theme="8bit"] .ab-cell{background:#fffdf2;border:2px solid var(--line)}
-  @media (max-width:760px){.ab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
-  /* 考纲改革：默认折叠成一行 */
-  .reform-banner .reform-toggle{margin-left:8px;font-size:11px}
-  .reform-brief{padding:8px 16px 10px;font-size:11.5px;color:var(--muted);line-height:1.6}
