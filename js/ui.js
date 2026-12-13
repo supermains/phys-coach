@@ -2416,7 +2416,7 @@
     const before = histStand.filter(h => h.w < e.week).slice(-1)[0];
     const rankDelta = (after && before && after.rank && before.rank) ? before.rank - after.rank : null;
     const rankTxt = (after && after.rank)
-      ? `全省名次 <b>${before && before.rank ? before.rank : '—'}</b> → <b>${after.rank}</b>` + (rankDelta === null ? '' : rankDelta > 0 ? ` <b class="up">↑${rankDelta}</b>` : rankDelta < 0 ? ` <b class="down">↓${-rankDelta}</b>` : ' <span class="note">持平</span>')
+      ? `赛后省内名次（周榜，非本场名次）<b>${before && before.rank ? before.rank : '—'}</b> → <b>${after.rank}</b>` + (rankDelta === null ? '' : rankDelta > 0 ? ` <b class="up">↑${rankDelta}</b>` : rankDelta < 0 ? ` <b class="down">↓${-rankDelta}</b>` : ' <span class="note">持平</span>')
       : '';
     const big = e.id === 'city'
       ? `${passSet.size} 人达标`
