@@ -16,7 +16,7 @@
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
     labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
-    invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay,
+    invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     groupSchedule, setGroupSchedule, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
@@ -387,7 +387,7 @@
     return `<div class="card standing">
       <div class="standing-head">
         <span class="card-title">全省名次</span>
-        <span class="card-note">按观测估计，每周更新（观测越多越准）</span>
+        <span class="card-note">按观测估计 · 含未参赛学生；比赛名次看赛季赛事卡</span>
       </div>
       <div class="standing-main">
         <div class="standing-rank">
@@ -1453,10 +1453,27 @@
               else if (c.id === 'prov') { const n = Object.values(r.awards || {}).flat().length; status = r.empty ? '弃赛' : `获奖 ${n} 人`; cls = n ? 'good' : 'bad'; }
               else { const n = Object.values(r.awards || {}).flat().length; status = r.empty ? '弃赛' : `奖牌 ${n} 枚`; cls = n ? 'good' : 'bad'; }
             } else if (state.week > contestWeek(c)) { status = '已错过'; cls = 'bad'; }
+            let estline = '';
+            if (!(r && r.done) && state.week <= contestWeek(c)) {
+              const sn = seasonOf(state.week);
+              const prevOf = id => (state.contests[sn + ':' + id] || {});
+              let pool = [];
+              if (c.id === 'city') pool = state.students.filter(x => !x.sick && !x.leave && ['高一', '高二', '高三'].includes(gradeLabel(x)));
+              else if (c.id === 'prov') pool = state.students.filter(x => !x.sick && !x.leave && (prevOf('city').passedIds || []).includes(x.id));
+              else pool = state.students.filter(x => !x.sick && !x.leave && (prevOf('prov').qualifiedIds || []).includes(x.id));
+              if (pool.length) {
+                const est = pool.map(x => contestEstimate(x, c.id)).sort((a, b) => b.score - a.score)[0];
+                const txt = c.id === 'city' ? `预计 ${est.lo}~${est.hi} 分` : `预计 第 ${est.rankLo}~${est.rankHi} 名`;
+                estline = `<div class="ce" data-tip="按${c.name}赛场规模与分布 + 教练${est.conf}估计；实际会有波动。预估分 ${est.lo}~${est.hi}">${txt}</div>`;
+              } else {
+                estline = `<div class="ce dim">暂无参赛学生</div>`;
+              }
+            }
             return `<div class="contest-cell ${cls}">
               <div class="cn">${c.name}</div>
               <div class="cw">第 ${contestWeek(c)} 回合</div>
               <div class="cs ${cls}">${status}</div>
+              ${estline}
             </div>`;
           }).join('')}
         </div>

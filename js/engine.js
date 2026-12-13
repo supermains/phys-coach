@@ -2441,6 +2441,47 @@
     return { sid: stu.id, name: stu.name, grade: gradeLabel(stu), score, rank: rk.rank, total: rk.total };
   }
 
+  /** 正态上尾 Q(z) */
+  function qNorm(z) {
+    const az = Math.abs(z);
+    const t = 1 / (1 + 0.2316419 * az);
+    const poly = t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    const tail = 0.3989423 * Math.exp(-az * az / 2) * poly;
+    return z >= 0 ? tail : 1 - tail;
+  }
+
+  /** 按「该赛场」的规模/分布 + 教练的观测估计，给出分数区间与预计名次区间 */
+  function contestEstimate(stu, id) {
+    const rate = MODULES.reduce((n, m) => {
+      const v = measureDisplay(stu, m).shown;
+      return n + (v == null ? 0.5 : v);
+    }, 0) / MODULES.length;
+    const score = Math.round(rate * EXAM_MAX);
+    let worst = 0;   // 0 精确 / 1 大概 / 2 粗估 / 3 印象
+    MODULES.forEach(m => {
+      const st = measureDisplay(stu, m).state;
+      const rank = st === 'none' ? 3 : st === 'rough' ? 2 : st === 'approx' ? 1 : 0;
+      if (rank > worst) worst = rank;
+    });
+    const band = [0.03, 0.08, 0.15, 0.22][worst];
+    const conf = ['精确', '大概', '粗估', '印象'][worst];
+    const lo = Math.max(0, Math.round(score * (1 - band)));
+    const hi = Math.min(EXAM_MAX, Math.round(score * (1 + band)));
+    if (id === 'city') {
+      const line = (CONTESTS.find(c => c.id === 'city') || {}).line || 96;
+      const sd = Math.max(8, score * band);
+      const pass = Math.max(0, Math.min(1, qNorm((line - score) / sd)));
+      return { id, kind: 'city', score, lo, hi, band, conf, line, pass };
+    }
+    const f = CONTEST_FIELDS[id] || CONTEST_FIELDS.prov;
+    const rankOf = (sc) => {
+      let above = (f.n || 0) * qNorm((sc - f.mean) / f.sd);
+      if (f.elite) above += f.elite.n * qNorm((sc - f.elite.mean) / f.elite.sd);
+      return Math.max(1, Math.round(1 + above));
+    };
+    return { id, kind: 'rank', score, lo, hi, band, conf, rankLo: rankOf(hi), rankHi: rankOf(lo), total: (f.n || 0) + (f.elite ? f.elite.n : 0) };
+  }
+
   /** 全队当前实力分（内部分析用，不是对外指标） */
   function teamScoreNow() {
     const list = state.students.filter(s => !s.leave);
@@ -5589,7 +5630,7 @@
     coachDispositionMul, coachManageCostMul, coachManageMaintMul, coachAddStress, coachAddDisposition, allocateCoachSkill,
     respecCoach, weeklyCost, rnd, rollAround, rollStress, rollCampActual,
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
-    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
+    expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, pushLog, setMsg, examHeatKey, examPrice,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,

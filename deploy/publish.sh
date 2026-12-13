@@ -3,7 +3,7 @@
 #
 # 用法：
 #   bash deploy/publish.sh            # 推送并部署
-#   bash deploy/publish.sh --test     # 先跑 71 个测试，再推送部署
+#   bash deploy/publish.sh --test     # 先跑 72 个测试，再推送部署
 #
 # 可在环境变量里覆盖：BRANCH / COS_BUCKET / COS_REGION / SITE_DOMAIN
 set -euo pipefail

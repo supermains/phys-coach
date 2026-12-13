@@ -138,6 +138,7 @@
     updateStanding: () => updateStanding(),
     teamScoreNow: () => teamScoreNow(),
     studentStandingOf: (sid, diff) => { const s = state.students.find(x => x.id === sid); return s ? studentStandingOf(s, diff) : null; },
+    contestEstimate: (sid, id) => { const s = state.students.find(x => x.id === sid); return s ? contestEstimate(s, id) : null; },
     invitationInfo: () => invitationInfo(),
     invitationAt: w => invitationAt(w),
     runInvitational: id => runInvitational(id),
