@@ -1424,7 +1424,7 @@
           <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
           ${renderStress(s)}
           <span class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</span>
-          ${renderTalents(s)}${renderRetireRisk(s)}
+          ${renderTalents(s)}<span class="rcell">${renderRetireRisk(s)}</span>
           <span class="gcell">
             <select class="gsel" data-move="${s.id}" ${(s.weekActs || 0) > 0 ? 'disabled' : ''}
                     title="${(s.weekActs || 0) > 0 ? `本周已参与 ${s.weekActs} 次，下周才能换组` : '调整分组'}"
@@ -1439,7 +1439,7 @@
 
     return `
       <div class="roster-head">
-        <span>学生</span><span>压力</span>${MODULES.map(m => `<span style="color:${modColorOf(m)}">${m}</span>`).join('')}<span>天赋</span><span>组</span>
+        <span>学生</span><span>压力</span>${MODULES.map(m => `<span style="color:${modColorOf(m)}">${m}</span>`).join('')}<span>天赋</span><span>状态</span><span>组</span>
       </div>
       <div class="roster">${rows}</div>
       <div class="contests">
