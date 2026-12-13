@@ -368,9 +368,13 @@
     transition:background .12s ease, box-shadow .12s ease;
   }
   .row-main{
-    display:grid;grid-template-columns:minmax(0,260px) 80px minmax(0,1fr) 58px 118px;
-    gap:10px;align-items:center;
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
   }
+  .row-main .name{flex:0 1 auto;max-width:420px;min-width:0}
+  .row-main .stress{flex:0 0 auto}
+  .row-main .talents{flex:0 0 auto}
+  .row-main .rcell{margin-left:auto}
+  .row-main .gcell{flex:0 0 112px}
   .row .mods{
     display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;
     margin-top:8px;padding-top:7px;border-top:1px dashed var(--line-soft);
@@ -1310,6 +1314,7 @@ body{
 .route-note{padding:0 14px 14px;font-size:11px;color:var(--muted);line-height:1.6}
 .roster-toolbar{display:flex;align-items:center;gap:6px;padding:6px 14px;border-bottom:1px solid var(--line-soft);font-size:11px;color:var(--muted)}
 .roster-toolbar .route-batch{margin-left:auto}
+  .roster-summary{margin-left:auto;color:var(--muted);font-size:10.5px;white-space:nowrap}
 .roster-toolbar button{font:10.5px/1.5 var(--font-pixel,inherit);padding:1px 6px;border:1px solid var(--line);background:#fffdf2;color:var(--ink);cursor:pointer}
 .roster-toolbar button:disabled{opacity:.4;cursor:not-allowed}
 [data-theme="8bit"] .roster-toolbar{border-bottom:2px solid var(--line-soft)}

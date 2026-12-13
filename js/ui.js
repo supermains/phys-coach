@@ -1394,6 +1394,22 @@
     return state.attention < SCOUT.assessAttention || state.money < SCOUT.assessMoney;
   }
 
+  /** 名单工具条：组内平均能力概览，填满原本空荡的一行 */
+  function renderRosterToolbar() {
+    const members = groupMembers();
+    const n = members.length || 1;
+    const avgStress = Math.round(members.reduce((k, s) => k + (s.stress || 0), 0) / n);
+    const avgProf = Math.round(members.reduce((k, s) =>
+      k + MODULES.reduce((a, m) => a + Math.round(profOf(s, m)), 0) / MODULES.length, 0) / n);
+    const order = ['D', 'C', 'B', 'A', 'S'];
+    const avgTier = order[Math.max(0, Math.min(4, Math.round(members.reduce((k, s) =>
+      k + MODULES.reduce((a, m) => a + Math.max(0, order.indexOf(measureDisplay(s, m).tier)), 0) / MODULES.length, 0) / n)))];
+    return `<div class="roster-toolbar">全组设为
+      ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="设为${r.name}">${r.short}</button>`).join('')}
+      <span class="roster-summary">${members.length} 人 · 平均压力 ${avgStress} · 平均等级 ${avgTier} · 平均熟练 ${avgProf}</span>
+    </div>`;
+  }
+
   function renderRoster() {
     const members = groupMembers();
     if (members.length === 0) {
@@ -1422,7 +1438,7 @@
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
           <div class="row-main">
-          <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small>${studentPoints(s)} 分 · 本周 ${acts} 次</small><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
+          <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">${studentPoints(s)} 分 · 本周 ${acts} 次 · 熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
           ${renderStress(s)}
           ${renderTalents(s)}<span class="rcell">${renderRetireRisk(s)}</span>
           <span class="gcell">
@@ -3311,9 +3327,7 @@
               <span class="card-title">学生与知识模块</span>
               <span class="card-note note-roster">点学生选对象 · 体力全队共用 · 档位带 <b>?</b> = 印象（±1 档）</span>
             </div>
-            <div class="roster-toolbar">全组设为
-              ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="设为${r.name}">${r.short}</button>`).join('')}
-            </div>
+            ${renderRosterToolbar()}
             ${renderRoster()}
           </div>
           ${renderExamCard()}
