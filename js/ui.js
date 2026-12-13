@@ -520,7 +520,7 @@
     `;
   }
 
-  const MEASURE_LABEL = { none: '已过期', rough: '粗估', approx: '大概（±15%）', exact: '精确' };
+  const MEASURE_LABEL = { none: '印象', rough: '粗估', approx: '大概（±15%）', exact: '精确' };
   function measureAgeText(m) {
     if (m.lastWeek == null) return '还没测过';
     const when = m.lastSeriousWeek != null ? `上次评测：第 ${m.lastSeriousWeek} 回合` : `上次观测：第 ${m.lastWeek} 回合`;
@@ -534,13 +534,17 @@
     const count = (s.drillCount && s.drillCount[mod]) || 0;
     const memLv = memLevelOf(count);
     const label = MEASURE_LABEL[m.state] || '未测';
+    const coarse = m.state === 'none' && Array.isArray(m.range) && m.range.length > 1;
     const bar = (m.state === 'approx' || m.state === 'exact')
       ? `<span class="bar"><i style="width:${pct}%;opacity:${m.state === 'approx' ? 0.5 : 1}"></i></span>`
       : '<span class="bar bar-q"></span>';
     const mc = modColorOf(mod);
-    const chip = m.tier === '?' ? '<span class="chip chip-q">?</span>' : `<span class="chip t-${ti}" style="color:${mc};border-color:${mc}">${m.tier}</span>`;
+    const chipTxt = m.tier === '?' ? '?' : coarse ? m.tier + '?' : m.tier;
+    const chipCls = m.tier === '?' ? 'chip chip-q' : `chip t-${ti}`;
+    const chip = `<span class="${chipCls}" style="color:${mc};border-color:${mc}">${chipTxt}</span>`;
+    const tipTitle = m.tier === '?' ? '未测' : coarse ? `${m.tier} 左右（±1 档，印象）` : `${m.tier}（${label}）`;
     return `
-      <div class="mod t-${ti < 0 ? 'q' : ti}" data-tip="${esc(mod)}：${m.tier === '?' ? '未测' : m.tier + '（' + label + '）'} · ${measureAgeText(m)} · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次）">
+      <div class="mod t-${ti < 0 ? 'q' : ti}" data-tip="${esc(mod)}：${tipTitle} · ${measureAgeText(m)} · 熟练 ${prof}/100 · 记忆 Lv${memLv}（累计练习 ${count} 次）">
         <span class="mlabel" style="color:${modColorOf(mod)}">${mod}</span>
         ${chip}
         ${bar}
@@ -1107,9 +1111,10 @@
       const pct = Math.round((mm.progress || 0) * 100);
       const prof = Math.round(profOf(s, m));
       const mem = memLevelOf((s.drillCount && s.drillCount[m]) || 0);
+      const coarse = mm.state === 'none' && Array.isArray(mm.range) && mm.range.length > 1;
       const stateTxt = mm.tier === '?' ? '未测'
-        : mm.state === 'none' ? '已过期（需重新考试）'
-        : mm.state === 'rough' ? '粗估（只知档位）'
+        : coarse ? `印象 ${mm.tier} 左右（±1 档）`
+        : mm.state === 'rough' ? '粗估（单档）'
         : mm.state === 'approx' ? '大概 ±15%'
         : '精确 ±3%';
       const prog = (mm.state === 'approx' || mm.state === 'exact')
@@ -3283,7 +3288,7 @@
           <div class="card">
             <div class="card-head">
               <span class="card-title">学生与知识模块</span>
-              <span class="card-note note-roster">点学生选对象 · 体力全队共用</span>
+              <span class="card-note note-roster">点学生选对象 · 体力全队共用 · 档位带 <b>?</b> = 印象（±1 档）</span>
             </div>
             <div class="roster-toolbar">全组设为
               ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="设为${r.name}">${r.short}</button>`).join('')}

@@ -152,6 +152,8 @@ G.reset();
   m = G.measureDisplay(s.id, '力学');
   check(m.state === 'none', '20 周无观测后状态应为已过期，实际 ' + m.state);
   check(m.tier !== '?', '档位应保留最近一次结果，实际 ' + m.tier);
+  check(Array.isArray(m.range) && m.range.length >= 2, '过期后应给出 ±1 档的印象范围');
+  check(m.range.includes(m.tier), '印象范围应包含最近一次档位');
   check(m.lastSeriousWeek === 2, '过期后仍应能查到上次考试周：' + m.lastSeriousWeek);
   check(m.ageWeeks === 20, '过期后 ageWeeks 应为 20：' + m.ageWeeks);
   // 只有日常观测、从没考过试：lastSeriousWeek 为空

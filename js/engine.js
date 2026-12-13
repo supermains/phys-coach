@@ -3046,7 +3046,7 @@
     const { evidence, examE, rec } = measureEvidence(stu, mod);
     const stateOf = measureStateOf(evidence, examE);
     if (!rec || rec.est == null || !(rec.obs || []).length) {
-      return { state: 'none', tier: '?', progress: 0, evidence, shown: null, serious: 0, lastWeek: null, lastSeriousWeek: null, ageWeeks: null };
+      return { state: 'none', tier: '?', progress: 0, evidence, shown: null, serious: 0, lastWeek: null, lastSeriousWeek: null, ageWeeks: null, range: [] };
     }
     const dil = stu.dil || 1;
     const floor = (rec.peak || 0) - (MEASURE.peakBand - 0.10 * (dil - 0.75));
@@ -3056,8 +3056,13 @@
     const lastSeriousWeek = seriousObs.length ? seriousObs.reduce((mx, o) => Math.max(mx, o.w), 0) : null;
     // 档位始终显示「最近一次观测」的结果；过期与否由 state 表达（tooltip 会写上次评测时间）
     const tp = rateToTier(shown);
+    // 基础印象：证据过期/不足时也给出「±1 档」的粗略范围，永远不显示空白
+    const idx = TIERS.indexOf(tp.tier);
+    const range = stateOf === 'none'
+      ? TIERS.slice(Math.max(0, idx - 1), Math.min(TIERS.length, idx + 2))
+      : [tp.tier];
     return {
-      state: stateOf, tier: tp.tier, progress: tp.progress, evidence, shown,
+      state: stateOf, tier: tp.tier, progress: tp.progress, evidence, shown, range,
       serious: seriousObs.length, lastWeek, lastSeriousWeek,
       ageWeeks: Math.max(0, state.week - lastWeek)
     };
