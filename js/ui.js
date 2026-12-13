@@ -556,7 +556,11 @@
     const g = gradeLabel(s);
     if (g !== '高二' && g !== '高三') return '';
     const item = state.retire && state.retire.list.find(x => x.sid === s.id);
-    if (!item) return '';
+    if (!item) {
+      // 高三不参与“退役概率”判定：落榜当场退，撑到全国决赛当周毕业
+      if (g === '高三') return '<span class="risk stay" title="高三不参与退役概率判定：落榜当场退役；撑到全国决赛当周毕业离队">应届</span>';
+      return '';
+    }
     const pct = item.chance >= 1 ? '必定退役' : (item.chance <= 0 ? '确定留队' : `退役 ${Math.round(item.chance * 100)}%`);
     return `<span class="risk${item.chance <= 0 ? ' stay' : ''}" title="下周结算时判定">${pct}</span>`;
   }

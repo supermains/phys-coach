@@ -2563,6 +2563,15 @@
 
   function scheduleRetire(items) {
     if (!items.length) return;
+    // 概率过低（< AUTO_STAY）直接认定留队：给玩家一条明确记录，避免“莫名其妙就留下了”
+    const stay = items.filter(i => !(i.chance > 0));
+    if (stay.length) {
+      const names = stay.map(i => {
+        const st = state.students.find(x => x.id === i.sid);
+        return st ? st.name : '已离队学生';
+      });
+      pushLog(`[[b:退役评估]]：${names.join('、')} 确定留队（退役倾向过低）。`);
+    }
     const list = items.filter(i => i.chance > 0).map(i => ({ ...i, due: state.week + 3 }));
     if (!list.length) return;
     if (!state.retire) state.retire = { list: [] };
