@@ -2397,11 +2397,12 @@
     } else {
       summary = `金牌 <b>${counts['金牌'] || 0}</b> · 银牌 <b>${counts['银牌'] || 0}</b> · 铜牌 <b>${counts['铜牌'] || 0}</b> · 集训队 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>`;
     }
+    const rankLabel = e.id === 'nation' ? '全国决赛排名' : '省复赛排名';
     const rows2 = (e.results || []).map(r => `
       <div class="contest-item">
         <div class="ci-name">${esc(r.name)}</div>
         <div class="ci-qs">${(r.qs || []).map(q => qChipHtml(q)).join('')}</div>
-        <div class="ci-score"><b>${r.total}</b>${e.id === 'city' ? '' : `<span class="ci-rank">${r.rank ? `#${r.rank}` : ''}</span>`}${awardOf(r)}</div>
+        <div class="ci-score"><b>${r.total}</b>${e.id === 'city' ? '' : `<span class="ci-rank" title="${rankLabel}">${r.rank ? `#${r.rank}${r.totalN ? ' / ' + r.totalN : ''}` : ''}</span>`}${awardOf(r)}</div>
       </div>`).join('');
     // ---- 发售式抬头：成品 + 评价 + 比较 ----
     const best = (e.results || []).slice().sort((a, b) => b.total - a.total)[0] || null;
@@ -2415,7 +2416,7 @@
     const before = histStand.filter(h => h.w < e.week).slice(-1)[0];
     const rankDelta = (after && before && after.rank && before.rank) ? before.rank - after.rank : null;
     const rankTxt = (after && after.rank)
-      ? `名次 <b>${before && before.rank ? before.rank : '—'}</b> → <b>${after.rank}</b>` + (rankDelta === null ? '' : rankDelta > 0 ? ` <b class="up">↑${rankDelta}</b>` : rankDelta < 0 ? ` <b class="down">↓${-rankDelta}</b>` : ' <span class="note">持平</span>')
+      ? `全省名次 <b>${before && before.rank ? before.rank : '—'}</b> → <b>${after.rank}</b>` + (rankDelta === null ? '' : rankDelta > 0 ? ` <b class="up">↑${rankDelta}</b>` : rankDelta < 0 ? ` <b class="down">↓${-rankDelta}</b>` : ' <span class="note">持平</span>')
       : '';
     const big = e.id === 'city'
       ? `${passSet.size} 人达标`
@@ -2429,7 +2430,7 @@
         ? ((counts['一等'] || 0) > 0 ? '「有省一，评委总算记住我们学校了。」' : adv > 0 ? '「进了省队，下一步看决赛。」' : '「没进省队，差在熟练度上。」')
         : ((counts['金牌'] || 0) > 0 ? '「金牌到手，这两年没白熬。」' : adv > 0 ? '「集训队，算是摸到顶了。」' : '「决赛还是差一口气。」'));
     const bestLine = best
-      ? `最高分 <b>${esc(best.name)}</b> ${best.total}${best.rank ? `（全省第 ${best.rank}）` : ''}${bestQ ? ` · ${esc(bestQ.module)}${styleName ? '·' + esc(styleName) : ''} 答得最好` : ''}`
+      ? `最高分 <b>${esc(best.name)}</b> ${best.total}${best.rank ? `（${e.id === 'nation' ? '全国' : '全省'}第 ${best.rank}）` : ''}${bestQ ? ` · ${esc(bestQ.module)}${styleName ? '·' + esc(styleName) : ''} 答得最好` : ''}`
       : '';
     return `
       <div class="card contest-result">
