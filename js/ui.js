@@ -459,6 +459,42 @@
     </div>`;
   }
 
+  /** 队伍能力总览：五科平均档位/熟练 + 各科最强学生（能力是页面重心之一） */
+  function renderAbilityCard() {
+    const list = state.students.filter(x => !x.leave);
+    if (!list.length) return '';
+    const order = ['D', 'C', 'B', 'A', 'S'];
+    const cells = MODULES.map(m => {
+      const vals = list.map(s => {
+        const d = measureDisplay(s, m);
+        const idx = d.tier === '?' ? 0 : Math.max(0, order.indexOf(d.tier));
+        return {
+          s, tier: d.tier === '?' ? '?' : d.tier, idx,
+          coarse: d.state === 'none',
+          shown: d.shown == null ? 0.5 : d.shown,
+          prof: Math.round(profOf(s, m))
+        };
+      });
+      const avgIdx = Math.round(vals.reduce((n, v) => n + v.idx, 0) / vals.length);
+      const avgTier = order[Math.max(0, Math.min(order.length - 1, avgIdx))];
+      const coarse = vals.filter(v => v.coarse).length > vals.length / 2;
+      const avgProf = Math.round(vals.reduce((n, v) => n + v.prof, 0) / vals.length);
+      const best = vals.slice().sort((a, b) => b.shown - a.shown)[0];
+      return `<div class="ab-cell" data-tip="${esc(m)}：全队平均 ${avgTier}${coarse ? '（印象）' : ''} · 平均熟练 ${avgProf} · 最好 ${esc(best.s.name)} ${best.tier}">
+        <div class="ab-top"><span class="ab-mod" style="color:${modColorOf(m)}">${esc(m)}</span><b class="ab-tier">${avgTier}${coarse ? '?' : ''}</b></div>
+        <div class="ab-bar"><i style="width:${Math.max(2, Math.min(100, avgProf))}%"></i></div>
+        <div class="ab-sub">熟练 ${avgProf} · 最好 ${esc(best.s.name)} ${best.tier}</div>
+      </div>`;
+    }).join('');
+    return `<div class="card ability-card">
+      <div class="card-head">
+        <span class="card-title">队伍能力 · 五科</span>
+        <span class="card-note">全队平均（观测估计） · 条 = 平均熟练</span>
+      </div>
+      <div class="ab-grid">${cells}</div>
+    </div>`;
+  }
+
   function renderStats() {
     const st = state.standing || null;
     const cap = groupStaminaMax();
@@ -3224,18 +3260,19 @@
       ? (ageMul < 1 ? `当前第 ${gen} 代内容生效未满 2 学年：考察权重 ×${ageMul}` : `第 ${gen} 代内容权重已恢复 ×1`)
       : '';
 
+    const open = !!uiState.reformOpen;
     return `
-      <div class="card reform-banner${preview ? ' is-preview' : ''}">
+      <div class="card reform-banner${preview ? ' is-preview' : ''}${open ? ' open' : ''}">
         <div class="card-head">
           <span class="card-title">📜 考纲改革 · 第 ${gen} 代</span>
-          <span class="card-note">${countdown}</span>
+          <span class="card-note">${countdown}<button class="link-btn reform-toggle" type="button" data-reform-toggle="1">${open ? '收起 ▴' : '详情 ▾'}</button></span>
         </div>
-        <div class="reform-body">
+        ${open ? `<div class="reform-body">
           <div class="reform-line">${status}${curLine}</div>
           ${nextLine ? `<div class="reform-line next">${nextLine}</div>` : ''}
           <div class="reform-line">训练门槛：${esc(reformGateText(preview ? nextGen : gen))} · 新内容成长更慢（新代知识/熟练收益 ×${gainText}，越早加入越快） · 生效后前 2 学年考察权重 ×${REFORM.contentExamMul}${ageNote ? ' · ' + esc(ageNote) : ''}</div>
           <div class="reform-note">${esc(expNote)}。新增模块只在<b>全国决赛</b>出现；预告期即可提前训练，但新内容成长更慢。</div>
-        </div>
+        </div>` : `<div class="reform-brief">${preview ? '预告期：' : ''}${nextLine ? esc(nextLine.replace(/<[^>]+>/g, '')) : esc(curLine.replace(/<[^>]+>/g, ''))}</div>`}
       </div>`;
   }
 
@@ -3301,6 +3338,7 @@
       ${renderReformBanner()}
       ${renderGroupBar()}
       <div class="stats">${renderStats()}</div>
+      ${renderAbilityCard()}
       ${renderStanding()}
       ${renderSchools()}
       <div class="grid">
@@ -3490,7 +3528,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-reform-toggle],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
@@ -3837,6 +3875,7 @@
         lockCandidate(el.dataset.reclock);
         return;
       }
+      if (el.dataset.reformToggle) { uiState.reformOpen = !uiState.reformOpen; render(); return; }
       if (el.dataset.recassess) {
         assessCandidate(el.dataset.recassess);
         return;
