@@ -5,7 +5,7 @@ const SCOUT_PIP_MIN = 6;    // 档位条至少画几格
 const SCOUT_PIP_MAX = 12;   // 档位条最多画几格，超出部分用 +N 表示（档位本身不设上限）
 const SOURCE_TIERS = [
   { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 6, stepCost: 560,   stepRep: 0,
-    xp: [40, 130], apt: [0.75, 1.15], ceil: [['B', 0.30], ['A', 0.50], ['S', 0.20]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
+    xp: [30, 100], apt: [0.75, 1.15], ceil: [['B', 0.35], ['A', 0.60], ['S', 0.05]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
   { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 2100,  stepRep: 10,
     xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
   { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 5600,  stepRep: 21,
@@ -26,7 +26,7 @@ const MOD_COLORS = {
 
 const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];
 const TIERS = ['D', 'C', 'B', 'A', 'S'];
-const TIER_XP = [0, 240, 600, 1200, 2000];
+const TIER_XP = [0, 240, 600, 1250, 2050];
 const MAX_XP = TIER_XP[TIER_XP.length - 1];
 
 const GROUP_CAP_BASE = 8;      // 每组初始最多容纳的学生数
@@ -239,7 +239,7 @@ const EDU = {
   sourceRating: [0, 2, 3, 4]
 };
 
-const GLOBAL_LEARN_MUL = 3.0;   // v8：训练/复习分流后提高知识收益，维持原赛场平衡    // 整体成长加速（升级费用 ×0.7 已摊入各具体常量）
+const GLOBAL_LEARN_MUL = 2.9;   // v8：训练/复习分流后提高知识收益，维持原赛场平衡    // 整体成长加速（升级费用 ×0.7 已摊入各具体常量）
 
 const ASSIST_COSTS = [0, 840, 1400, 8400, 28000, 70000];   // 前 3 组刚需，第 4 组起是奢侈
 const ASSIST_SALARIES = [0, 120, 180, 900, 2000, 4000];   // 助理教练周薪（第 4 组起很贵）
@@ -490,7 +490,7 @@ const CONTEST_FIELDS = {
   // 省/全国赛场：sd 是实际标准差（virtualScores 按此标定，不再乘 0.577）
   // 全国决赛 500 人（各省省队），集训队 = 前 10% = 50 人；省队 2%、省一 10%
 // 强赛场标定：满级学生不再必然拿省队/集训队，B→省二、A→省一/银牌、S→省队/金牌
-  prov:   { n: 1000, mean: 58.5, sd: 18, elite: { n: 200, mean: 196, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.02 },
+  prov:   { n: 1000, mean: 58.5, sd: 18, elite: { n: 200, mean: 200, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.02 },
   nation: { n: 500, mean: 172, sd: 30, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10 }
 };
 

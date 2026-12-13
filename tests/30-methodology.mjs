@@ -38,7 +38,7 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
   check(Math.abs(C.selectionQuantile() - 50) < 1e-9, '选拔没有封顶 50 分位：' + C.selectionQuantile());
 }
 
-/* 选拔下限作用到新生：q=40 时县档上限至少 A、XP 至少 76 */
+/* 选拔下限作用到新生：q=40 时县档上限至少 A、XP 至少覆盖 40 分位 */
 {
   G.reset({ neutral: true });
   const st = G.getState();
@@ -54,8 +54,9 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
   recruits.forEach(s => {
     const okCeil = C.MODULES.every(m => rank[s.ceil[m]] >= 2);
     check(okCeil, '上限没有保底到 A：' + s.name + ' ' + JSON.stringify(s.ceil));
-    const okXp = C.MODULES.every(m => s.xp[m] >= 76);
-    check(okXp, '起步 XP 没有保底 76：' + s.name + ' ' + JSON.stringify(s.xp));
+    const floor = Math.round(C.SOURCE_TIERS[0].xp[0] + (C.SOURCE_TIERS[0].xp[1] - C.SOURCE_TIERS[0].xp[0]) * 40 / 100);
+    const okXp = C.MODULES.every(m => s.xp[m] >= floor);
+    check(okXp, '起步 XP 没有保底 ' + floor + '：' + s.name + ' ' + JSON.stringify(s.xp));
   });
 }
 

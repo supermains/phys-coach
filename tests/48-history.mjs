@@ -27,7 +27,7 @@ st.contestHistory=[
     qualifiedIds:[], teamIds:['s1'] }
 ];
 // 用真实结构：awards[奖项名] = 学生 id 数组
-st.students.forEach(s=>Object.keys(s.xp).forEach(m=>s.xp[m]=2000));
+st.students.forEach(s=>Object.keys(s.xp).forEach(m=>s.xp[m]=G.constants.TIER_XP[4]));
 check(G.recordYearReport(1)===true,'第 1 学年记录失败');
 check(st.yearly.length===1,'没有写入年度报告');
 let r=st.yearly[0];

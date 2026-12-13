@@ -20,9 +20,9 @@ st = G.getState();
 check(st.coach.level === 2 && st.coach.points === 1, '300 经验没有升到 Lv2 / 1 点：' + JSON.stringify(st.coach));
 
 const stu = st.students[0];
-const before = C.estimateStudyGain(C.ACTS.self, stu, '力学');
+const before = C.estimateStudyGain(C.ACTS.class, stu, '力学');
 check(G.allocateCoachSkill('teaching') === true, '教学加点失败');
-const after = C.estimateStudyGain(C.ACTS.self, stu, '力学');
+const after = C.estimateStudyGain(C.ACTS.class, stu, '力学');
 check(G.coachSkill('teaching') === 1, '教学点没有生效');
 check(after > before * 1.02, `教学加成不可见：${before} → ${after}`);
 

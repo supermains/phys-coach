@@ -1048,7 +1048,7 @@
     return state.schools.list.slice()
       .sort((a, b) => b.ace.power - a.ace.power)
       .slice(0, 5)
-      .map(x => ({ name: x.ace.name, school: x.name, power: x.ace.power, score: Math.max(0, Math.min(EXAM_MAX, Math.round(200 + (x.ace.power - 60) * 1.5 + rnd(-8, 8)))) }));
+      .map(x => ({ name: x.ace.name, school: x.name, power: x.ace.power, score: Math.max(0, Math.min(EXAM_MAX, Math.round(205 + (x.ace.power - 60) * 1.52 + rnd(-8, 8)))) }));
   }
 
   /** 每月拨款：多级池叠加，按实力份额分配 */
@@ -1824,17 +1824,17 @@
     const startXP = () => neutral
       ? Object.fromEntries(MODULES.map(m => [m, 0]))
       : randomStartXP();
-    const startCount = 4 + Math.floor(Math.random() * 2);   // 开局 4~5 人
+    const startCount = 4;   // 开局 4 人（生源削弱）
     const startStudents = [];
     for (let i = 0; i < startCount; i++) {
       startStudents.push(newStudent('s' + (i + 1), nextName(), neutral ? startXP() : startXPForTier(SOURCE_TIERS[0]), 10 + Math.floor(Math.random() * 20), neutral, SOURCE_TIERS[0]));
     }
-    // 开局保底：随机一名学生获得 S 上限 + 高学习能力，避免“全 B 天崩开局”
+    // 开局保底：随机一名学生获得 A 上限 + 较好学习能力，避免“全 B 天崩开局”（不再保底 S）
     if (!neutral && startStudents.length) {
       const star = startStudents[Math.floor(Math.random() * startStudents.length)];
       const mod = MODULES[Math.floor(Math.random() * MODULES.length)];
-      star.ceil[mod] = 'S';
-      star.apt[mod] = Math.max(star.apt[mod], 1.3);
+      star.ceil[mod] = 'A';
+      star.apt[mod] = Math.max(star.apt[mod], 1.22);
     }
 
     const gameRng = (typeof window !== 'undefined' && window.GameRng) || null;
