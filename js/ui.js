@@ -535,9 +535,15 @@
     const memLv = memLevelOf(count);
     const label = MEASURE_LABEL[m.state] || '未测';
     const coarse = m.state === 'none' && Array.isArray(m.range) && m.range.length > 1;
-    const bar = (m.state === 'approx' || m.state === 'exact')
-      ? `<span class="bar"><i style="width:${pct}%;opacity:${m.state === 'approx' ? 0.5 : 1}"></i></span>`
-      : '<span class="bar bar-q"></span>';
+    let bar;
+    if (m.state === 'approx' || m.state === 'exact') {
+      bar = `<span class="bar"><i style="width:${pct}%;opacity:${m.state === 'approx' ? 0.5 : 1}"></i></span>`;
+    } else if (m.state === 'rough') {
+      // 粗估：只有档位、没有可靠进度 → 斜纹条，提醒玩家别当成真实水平
+      bar = '<span class="bar bar-rough" data-tip="粗估：只确定档位，没有可靠进度（多考试才能看到进度条）"></span>';
+    } else {
+      bar = '<span class="bar bar-q" data-tip="印象：±1 档，训练/考试后会收窄"></span>';
+    }
     const mc = modColorOf(mod);
     const chipTxt = m.tier === '?' ? '?' : coarse ? m.tier + '?' : m.tier;
     const chipCls = m.tier === '?' ? 'chip chip-q' : `chip t-${ti}`;
@@ -1123,7 +1129,9 @@
         : '精确 ±3%';
       const prog = (mm.state === 'approx' || mm.state === 'exact')
         ? `<span class="pf-prog"><i style="width:${pct}%;opacity:${mm.state === 'approx' ? 0.5 : 1}"></i></span>`
-        : '<span class="pf-prog pf-prog-q"></span>';
+        : mm.state === 'rough'
+          ? '<span class="pf-prog pf-prog-rough" title="粗估：只有档位，没有可靠进度"></span>'
+          : '<span class="pf-prog pf-prog-q" title="印象：±1 档"></span>';
       return `<div class="pf-mod" data-tip="${esc(m)}：${mm.tier === '?' ? '未测' : mm.tier} · ${measureAgeText(mm)}">
         <span class="pf-mod-name" style="color:${modColorOf(m)}">${esc(m)}</span>
         <span class="pf-tier">${tier}</span>
@@ -3325,7 +3333,7 @@
           <div class="card">
             <div class="card-head">
               <span class="card-title">学生与知识模块</span>
-              <span class="card-note note-roster">点学生选对象 · 体力全队共用 · 档位带 <b>?</b> = 印象（±1 档）</span>
+              <span class="card-note note-roster">点学生选对象 · 档位带 <b>?</b> = 印象（±1 档） · 斜纹条 = 粗估（无可靠进度）</span>
             </div>
             ${renderRosterToolbar()}
             ${renderRoster()}

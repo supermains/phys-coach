@@ -1785,3 +1785,8 @@ body.auto-running .acts .act { pointer-events: none; }
   /* 学校事件：零和事件的“双方实力”行与正文对齐 */
   .event-line{padding:0 20px 12px;font-size:12px;color:var(--muted)}
   .event-line b{color:var(--ink)}
+
+  /* 粗估：斜纹进度条，提示“不是真实水平” */
+  .bar.bar-rough{background:repeating-linear-gradient(45deg,#dfe3ea 0 4px,#f6f8fb 4px 8px);border:1px solid #d5dae3}
+  .pf-prog-rough{background:repeating-linear-gradient(45deg,#e0d4bf 0 4px,#f5ebdc 4px 8px);border:1px solid #c9b99f}
+  [data-theme="8bit"] .bar.bar-rough{background:repeating-linear-gradient(45deg,#cfc4ae 0 3px,#fffdf2 3px 6px);border:1px solid var(--line)}
