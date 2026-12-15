@@ -1,5 +1,5 @@
   const U = window.GameUI;
-  // 主题开关：?theme=paper 回退旧皮肤，?theme=8bit 强制像素主题
+  // 主题开关：默认现代清爽主题；?theme=8bit 强制像素主题（?theme=paper 兼容旧链接）
   try {
     const t = new URLSearchParams(location.search).get('theme');
     if (t === 'paper') document.documentElement.removeAttribute('data-theme');
