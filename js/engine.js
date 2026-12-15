@@ -1758,7 +1758,7 @@
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
       drillMode: 'combo', drillStyle: 'auto', drillSingleAuto: false, drillStyleAutoModule: false, campType: 'module', campStyle: 'est',
       scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false, seedModalOpen: false,
-      recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null, startScreen: false
+      recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null, startScreen: false, reformOpen: false
     };
   }
 
@@ -1782,6 +1782,7 @@
     if (typeof u.clockSettingsOpen !== 'boolean') u.clockSettingsOpen = false;
     if (typeof u.seedModalOpen !== 'boolean') u.seedModalOpen = false;
     if (typeof u.startScreen !== 'boolean') u.startScreen = false;
+    if (typeof u.reformOpen !== 'boolean') u.reformOpen = false;
     if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
     return u;
   }
@@ -1877,7 +1878,7 @@
       method: { learn: 0, select: 0 },
       students: startStudents,
       log: [
-        { w: 1, text: '新学期开始（第 1 年 7 月），本周有 <b>3 点体力</b>可用。' },
+        { w: 1, text: '新学期开始（第 1 年 7 月），本周有 [[b:3 点体力]]可用。' },
         { w: 1, text: `入学 ${MOCK_GRACE} 回合（2 个月）后开始模拟考（前 4 次为预赛难度）；达标线随生源提高（当前 ${MOCK_LINES[0]}）。` },
         { w: 1, text: '教育局生均补贴：前 48 回合每周 ¥40/人（封顶 ¥300），到期自动结束。' }
       ],

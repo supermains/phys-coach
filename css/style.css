@@ -1867,3 +1867,111 @@ body.auto-running .acts .act { pointer-events: none; }
 [data-theme="8bit"] .stat{border:2px solid var(--line);box-shadow:4px 4px 0 #182238 !important}
 [data-theme="8bit"] .btn-primary{box-shadow:3px 3px 0 #000 !important}
 [data-theme="8bit"] .btn-ghost:active:not(:disabled){transform:translate(1px,1px)}
+
+/* ============================== 方案 A：首屏整理（紧凑校园栏 / 信息条 / 行动 tab / 小组条并入名单） ============================== */
+/* 校园切换栏：单行紧凑 + 像素符号图标 */
+.campus{margin:0 0 8px}
+.campus-row{gap:6px}
+.campus-tile{padding:6px 8px;gap:7px;min-height:36px;border-radius:0}
+.campus-tile .tile-icon{width:22px;height:22px;font-size:11px}
+.campus-tile .tile-icon svg{display:block}
+.campus-tile .tile-text{display:flex;align-items:baseline;gap:6px;min-width:0;flex:1;overflow:hidden}
+.campus-tile .tile-text b{font-size:11.5px;white-space:nowrap;line-height:1.3}
+.campus-tile .tile-text small{font-size:9.5px;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-theme="8bit"] .campus-tile{box-shadow:2px 2px 0 #182238 !important;padding:5px 8px;min-height:34px}
+[data-theme="8bit"] .campus-tile .tile-icon{width:20px;height:20px;border-width:2px}
+@media (max-width:760px){
+  .campus-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .campus-tile .tile-text small{font-size:9px}
+}
+@media (max-width:520px){
+  .campus-tile .tile-text small{display:none}
+}
+
+/* 顶栏时钟：周次 + 运行状态，无重复「继续」 */
+.clock-week{font-size:10.5px;color:var(--muted);letter-spacing:.04em;padding:0 2px;white-space:nowrap}
+[data-theme="8bit"] .clock-week{color:#b8b3a1}
+[data-theme="8bit"] .clock-label{color:#b8b3a1;font-size:10.5px}
+[data-theme="8bit"] .clock-label.running{color:#9bd3a8}
+
+/* 自动推进：就绪/手动/后台折叠成一行 */
+.auto-banner.compact{margin:0 0 8px;padding:4px 10px;align-items:center;gap:8px;flex-wrap:wrap;font-size:10.5px;line-height:1.5;border:2px solid var(--line);background:var(--card)}
+.auto-banner.compact.running{border-color:var(--ok)}
+.auto-banner.compact .auto-pause-tag{flex:none}
+.auto-banner.compact > span:nth-child(2){color:var(--muted);flex:1 1 auto;min-width:0}
+.auto-banner.compact .btn-ghost{margin-left:auto;padding:2px 8px;font-size:10px;flex:none}
+[data-theme="8bit"] .auto-banner.compact{box-shadow:2px 2px 0 #182238;margin:0 0 8px;padding:4px 9px}
+[data-theme="8bit"] .auto-banner.compact.running{border-color:var(--ok)}
+
+/* 考纲改革：默认折叠一行 */
+.reform-banner .reform-toggle{margin-left:8px;font-size:10.5px;padding:0;border:0;background:none;text-decoration:underline;cursor:pointer;color:inherit;font-family:inherit}
+.reform-banner .card-head{min-height:32px;padding:6px 14px}
+.reform-brief{padding:6px 14px 8px;font-size:11px;color:var(--muted);line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-theme="8bit"] .reform-brief{color:var(--muted)}
+
+/* 紧凑信息条：替代统计卡 + 全省名次大卡 */
+.info-strip{display:flex;flex-wrap:wrap;align-items:center;gap:5px 18px;margin:0 0 10px;padding:7px 12px;background:var(--card);border:2px solid var(--line);box-shadow:3px 3px 0 #182238;font-size:11px;color:var(--ink)}
+.info-strip .is-item{display:inline-flex;align-items:baseline;gap:5px;min-width:0}
+.info-strip .is-label{font-size:9.5px;color:var(--muted);letter-spacing:.04em;white-space:nowrap}
+.info-strip .is-val{font-weight:700;font-size:13px;color:var(--ink);white-space:nowrap;line-height:1.3}
+.info-strip .is-val small{font-size:9.5px;font-weight:400;color:var(--muted)}
+.info-strip .is-name{font-size:12px}
+.info-strip .is-pips{display:inline-flex;gap:2px;align-self:center}
+.info-strip .pip{width:7px;height:7px}
+.info-strip .is-standing{margin-left:auto}
+.info-strip .is-standing .is-val{color:var(--accent)}
+.info-strip .is-standing .up{color:var(--ok)}
+.info-strip .is-standing .down{color:var(--bad)}
+@media (max-width:760px){
+  .info-strip{gap:4px 12px;padding:6px 9px}
+  .info-strip .is-standing{margin-left:0}
+}
+
+/* 小组条并入「学生与知识模块」卡片 */
+.card > .groupbar{padding:6px 14px;margin:0;border-bottom:1px solid var(--line-soft);align-items:center;gap:6px;background:#f6f2e6}
+[data-theme="8bit"] .card > .groupbar{background:#f4f0e4}
+.groupbar .gtab{padding:3px 8px;gap:6px;border-radius:0;font-size:10.5px;align-items:center}
+.groupbar .gname{font-size:10.5px;display:inline-flex;align-items:center;gap:4px}
+.groupbar .gcoach{font-size:8.5px;padding:0 3px;border:1px solid var(--line);background:var(--accent-soft)}
+.groupbar .gpips{gap:2px}
+.groupbar .gpip{width:6px;height:6px}
+.groupbar .gcount{font-size:9.5px;color:var(--muted)}
+.groupbar .btn-recruit{flex-direction:row;align-items:center;gap:5px;padding:3px 8px;font-size:10.5px;border:2px solid var(--line);border-radius:0;background:var(--card);box-shadow:2px 2px 0 #182238;margin-left:auto;min-height:0}
+.groupbar .btn-recruit b{color:var(--accent);font-size:10.5px}
+.groupbar .btn-recruit small{display:none}
+.groupbar .btn-recruit:hover:not(:disabled){background:var(--accent-soft)}
+.groupbar .recruit-max{font-size:10px}
+[data-theme="8bit"] .groupbar .gtab{padding:3px 8px;font-size:10.5px}
+[data-theme="8bit"] .groupbar .btn-recruit{padding:3px 8px;font-size:10.5px}
+
+/* 行动面板 tab */
+.acts{padding-top:8px;gap:6px}
+.act-tabs{display:flex;gap:4px;margin:0 0 4px;flex-wrap:wrap}
+.act-tab{font:inherit;font-size:11px;line-height:1.4;padding:4px 13px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.act-tab:hover{background:var(--accent-soft)}
+.act-tab.on{background:var(--ink);color:var(--accent-soft);font-weight:700}
+.act-group{margin:2px 0 0}
+.act-group + .act{margin-top:0}
+.acts .act{margin:0}
+
+/* 课表卡在右栏：去掉顶部多余间距 */
+.col > .card:last-child{margin-bottom:0}
+
+/* 方案 A 手机端收尾 */
+@media (max-width:760px){
+  .card-head{flex-wrap:wrap;row-gap:2px}
+  .card-head .card-title{white-space:nowrap}
+  .reform-banner .card-note{font-size:9.5px}
+  .reform-toggle{white-space:nowrap}
+  .auto-banner.compact{row-gap:3px}
+  .auto-banner.compact > span:nth-child(2){flex:1 1 100%;order:3}
+  .roster-toolbar{flex-wrap:wrap;row-gap:4px;white-space:nowrap}
+  .roster-summary{flex:1 1 100%;margin-left:0;white-space:normal}
+  .groupbar .btn-recruit{margin-left:0}
+  .info-strip{font-size:10.5px}
+  .info-strip .is-val{font-size:12px}
+}
+@media (max-width:560px){
+  .row .mods{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;row-gap:5px}
+  .row .bar{max-width:none}
+}

@@ -123,14 +123,17 @@
   function renderClockBar() {
     const bar = document.getElementById('clockBar');
     if (!bar) return;
+    const wk = weekInfo(state.week).short;
     if (!autoMode()) {
-      bar.innerHTML = '<span class="clock-label">回合制</span><button class="btn-ghost clock-btn" type="button" data-clock-auto="1">切回自动</button>';
+      bar.innerHTML = `<span class="clock-week">${esc(wk)}</span><span class="clock-label">回合制</span><button class="btn-ghost clock-btn" type="button" data-clock-auto="1">切回自动</button>`;
       return;
     }
     const running = autoRunning();
     const speed = state.clock.speed || 1;
+    // 主「继续」只在底部 dock；顶栏只放速度 / 设置 / 运行状态
     bar.innerHTML = `
-      <button class="btn-ghost clock-btn" type="button" data-clock-toggle="1" title="${running ? '暂停自动推进' : '继续自动推进'}">${running ? '暂停' : '继续'}</button>
+      <span class="clock-week">${esc(wk)}</span>
+      <span class="clock-label${running ? ' running' : ''}">${running ? '自动推进中' : '已暂停'}</span>
       <button class="btn-ghost clock-btn clock-speed-cycle" type="button" data-clock-speed-cycle="1" title="切换速度（1x / 2x / 4x）">${speed}x</button>
       <button class="btn-ghost clock-btn" type="button" data-clock-settings="1" title="自动推进设置">⚙</button>`;
   }
@@ -157,18 +160,21 @@
     if (!autoMode()) return '';
     const lp = state.clock.lastPause || {};
     if (autoRunning()) {
-      return `<div class="auto-banner running"><span>自动推进中 · ${state.clock.speed || 1}x</span><button class="btn-ghost" type="button" data-clock-toggle="1">暂停</button></div>`;
+      return `<div class="auto-banner compact running"><span class="auto-pause-tag ok">自动推进中</span><span>${state.clock.speed || 1}x · 按课表推进</span><button class="btn-ghost" type="button" data-clock-toggle="1">暂停</button></div>`;
+    }
+    // 就绪 / 手动 / 切后台：只留一行状态，不再占大块；主继续按钮统一在底部 dock
+    if (lp.key === 'ready' || lp.key === 'manual' || lp.key === 'hidden') {
+      return `<div class="auto-banner compact"><span class="auto-pause-tag">${PAUSE_LABELS[lp.key] || '已暂停'}</span><span>自动推进已就绪 · 点底部「继续」开始按课表推进，可在 ⚙ 调整暂停条件</span><button class="btn-ghost" type="button" data-clock-settings="1" title="自动推进设置">设置 ⚙</button></div>`;
     }
     const label = PAUSE_LABELS[lp.key] || '自动暂停';
     const when = weekInfo(state.week).short;
-    const detail = lp.detail || (lp.key === 'ready' ? '点「继续」开始按课表自动推进；可在顶栏 ⚙ 调整暂停条件。' : '');
     return `<div class="auto-banner paused">
       <div class="auto-pause-main">
         <div class="auto-pause-head"><span class="auto-pause-tag">${label}</span><span class="auto-pause-when">${when}</span></div>
         <div class="auto-pause-text">${esc(lp.text || '自动推进已暂停')}</div>
-        ${detail ? `<div class="auto-pause-detail">${esc(detail)}</div>` : ''}
+        ${lp.detail ? `<div class="auto-pause-detail">${esc(lp.detail)}</div>` : ''}
       </div>
-      <div class="auto-pause-actions">${state.seedLegacy ? '' : `<button class="btn-ghost seed-chip" type="button" data-seed-open="1">种子 #${Number.isFinite(Number(state.seed)) ? state.seed : '—'}</button>`}${renderPauseActions(lp)}<button class="btn-primary" type="button" data-clock-toggle="1">继续</button></div>
+      <div class="auto-pause-actions">${renderPauseActions(lp)}<button class="btn-primary" type="button" data-clock-toggle="1">继续</button></div>
     </div>`;
   }
 
@@ -256,10 +262,10 @@
       const pips = Array.from({ length: cap }, (_, i) =>
         `<i class="gpip${i < g.stamina ? ' on' : ''}${i >= MAX_STAMINA ? ' elite' : ''}"></i>`).join('');
       return `
-        <button class="gtab${on ? ' sel' : ''}" type="button" data-group="${g.id}" aria-pressed="${on}">
+        <button class="gtab${on ? ' sel' : ''}" type="button" data-group="${g.id}" aria-pressed="${on}" title="${esc(g.name)} · 体力 ${g.stamina}/${cap} · ${groupMembers(g).length} 人">
           <span class="gname">${esc(g.name)}${(() => { const c = coachOfGroup(g.id); return c ? `<span class="gcoach">Lv${c.level}</span>` : ""; })()}</span>
           <span class="gpips">${pips}</span>
-          <span class="gcount">${groupMembers(g).length} / ${state.capacity} 人${cap > MAX_STAMINA ? ` · 尖子组 +${cap - MAX_STAMINA} 体力` : ''}</span>
+          <span class="gcount">${groupMembers(g).length}/${state.capacity} 人${cap > MAX_STAMINA ? ` · 尖子组` : ''}</span>
         </button>`;
     }).join('');
 
@@ -267,9 +273,11 @@
     const nextCost = ASSIST_COSTS[state.groups.length] || ASSIST_COSTS[ASSIST_COSTS.length - 1];
     const nextSalary = ASSIST_SALARIES[state.groups.length] || ASSIST_SALARIES[ASSIST_SALARIES.length - 1];
     const luxury = state.groups.length >= 3;
+    const shortTxt = state.money < nextCost ? ` · 还差 ¥${(nextCost - state.money).toLocaleString('zh-CN')}` : '';
+    const tip = `周薪 ¥${nextSalary} · 多开一个组${luxury ? '（奢侈）' : ''}${shortTxt}`;
     const recruit = canRecruit
-      ? `<button class="btn-recruit" type="button" data-recruit="1" ${state.money < nextCost ? 'disabled' : ''}>
-           ＋ 招募助理教练 <b>¥${nextCost}</b><small>周薪 ¥${nextSalary} · 多开一个组${luxury ? '（奢侈）' : ''}${state.money < nextCost ? ` · <b class="short">还差 ¥${(nextCost - state.money).toLocaleString('zh-CN')}</b>` : ''}</small>
+      ? `<button class="btn-recruit" type="button" data-recruit="1" ${state.money < nextCost ? 'disabled' : ''} title="招募助理教练：${tip}">
+           ＋ 招募助理教练 <b>¥${nextCost}</b><small>${tip}</small>
          </button>`
       : '<span class="recruit-max">已满员（最多 ' + MAX_GROUPS + ' 组）</span>';
 
@@ -455,6 +463,39 @@
         <div class="invite-row"><span>附带</span><b>关系点 + 名声 + 随机模块熟练 +${inv.prof}</b></div>
         <button class="btn-primary invite-btn" type="button" data-invite="${inv.id}" ${info.canRun ? '' : 'disabled'}>参赛 ▸</button>
         ${why ? `<div class="invite-why">${why}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  /** 紧凑信息条：体力 / 经费 / 最强学生 / 全队状态 / 全省名次（替代 4 张统计卡 + 名次大卡） */
+  function renderInfoStrip() {
+    const st = state.standing || null;
+    const cap = groupStaminaMax();
+    const pips = Array.from({ length: cap }, (_, i) =>
+      `<span class="pip${i < state.stamina ? ' on' : ''}${i >= MAX_STAMINA ? ' elite' : ''}"></span>`).join('');
+    const avg = avgStress();
+    const hist = Array.isArray(state.standingHistory) ? state.standingHistory : [];
+    const prev = hist.length >= 2 ? hist[hist.length - 2] : null;
+    const delta = st && st.rank && prev && prev.rank ? prev.rank - st.rank : null;
+    const deltaTxt = delta === null ? '' : delta > 0 ? ` <b class="up">↑${delta}</b>` : delta < 0 ? ` <b class="down">↓${-delta}</b>` : '';
+    const rank = st && st.rank ? `${st.rank}<small>/${st.total || 3000}</small>${deltaTxt}` : '—';
+    const best = st && st.name ? `${esc(st.name)}${st.grade ? ' · ' + esc(st.grade) : ''}` : '—';
+    const bestTitle = st && st.rank ? `全省第 ${st.rank} · 实力分 ${st.score}` : '';
+    return `<div class="info-strip">
+      <div class="is-item is-stamina" title="本组体力：教练时间，全队共用">
+        <span class="is-label">本组体力</span><span class="is-val">${state.stamina}<small>/${cap}</small></span><span class="is-pips">${pips}</span>
+      </div>
+      <div class="is-item" title="本周财政补贴 +¥${weeklyIncome()} · 支出 ¥${weeklyCost()} · 关系点 ${state.reputation}">
+        <span class="is-label">经费</span><span class="is-val">¥${state.money.toLocaleString('zh-CN')}</span>
+      </div>
+      <div class="is-item" title="${esc(bestTitle)}">
+        <span class="is-label">最强学生</span><span class="is-val is-name">${best}</span>
+      </div>
+      <div class="is-item" title="全队平均压力；病假 ${state.students.filter(x => x.sick).length} 人 · 高压 ${state.students.filter(x => !x.sick && x.stress >= STRESS_HIGH).length} 人">
+        <span class="is-label">全队状态</span><span class="is-val">${avg}<small>/100</small></span>
+      </div>
+      <div class="is-item is-standing" title="按观测估计 · 含未参赛学生；比赛名次看赛季赛事卡">
+        <span class="is-label">全省名次</span><span class="is-val">${rank}</span>
       </div>
     </div>`;
   }
@@ -1509,8 +1550,26 @@
     `;
   }
 
+  const ACT_TABS = [
+    { id: 'train', name: '训练', groups: ['学习安排'], defaultAct: 'self' },
+    { id: 'exam', name: '考试', groups: ['考核安排'], defaultAct: 'moduleExam' },
+    { id: 'manage', name: '管理', groups: ['学生管理', '安抚学生'], defaultAct: 'heartTalk' },
+    { id: 'relax', name: '放松', groups: ['放松安排'], defaultAct: 'walk' }
+  ];
+  function actTabOf(actId) {
+    const tab = ACT_TABS.find(t => t.groups.some(g => {
+      const grp = ACT_GROUPS.find(x => x.title === g);
+      return grp && grp.ids.includes(actId);
+    }));
+    return tab ? tab.id : 'train';
+  }
   function renderActs() {
-    return ACT_GROUPS.filter(g => !g.onlyWhenRetire || (state.retire && state.retire.list.length)).map(g => `
+    const curTab = actTabOf(uiState.act);
+    const tabDef = ACT_TABS.find(t => t.id === curTab) || ACT_TABS[0];
+    const tabsHtml = ACT_TABS.map(t =>
+      `<button class="act-tab${t.id === curTab ? ' on' : ''}" type="button" data-act-tab="${t.id}" aria-pressed="${t.id === curTab}">${t.name}</button>`).join('');
+    const groups = ACT_GROUPS.filter(g => tabDef.groups.includes(g.title) && (!g.onlyWhenRetire || (state.retire && state.retire.list.length)));
+    return `<div class="act-tabs" role="tablist" aria-label="行动分类">${tabsHtml}</div>` + groups.map(g => `
       <div class="act-group">${g.title}</div>
       ${g.ids.map(id => {
         const a = ACTS[id];
@@ -2692,23 +2751,29 @@
     return CONTESTS.map(c => ({ c, w: contestWeek(c) })).filter(x => x.w >= state.week).sort((a, b) => a.w - b.w)[0] || null;
   }
 
+  /* 抽象像素符号（不用汉字）：训练=播放三角 / 教学=书页 / 行政=楼宇 / 赛场=旗帜 */
+  const CAMPUS_ICONS = {
+    coach: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 2h2v8H3zM5 3h2v6H5zM7 4h2v4H7zM9 5h1v2H9z"/></svg>',
+    academic: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 2h4v8H1zM7 2h4v8H7zM5 4h2v5H5zM2 3h2v1H2zM2 5h2v1H2zM2 7h2v1H2zM8 3h2v1H8zM8 5h2v1H8zM8 7h2v1H8z"/></svg>',
+    admin: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 2h8v2H2zM2 4h2v6H2zM8 4h2v6H8zM5 5h2v5H5zM1 10h10v1H1z"/></svg>',
+    contest: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 1h2v10H2zM4 2h6v1H4zM4 3h5v2H4zM4 5h3v1H4z"/></svg>'
+  };
   function renderCampus() {
     const tab = uiState.tab;
     const next = nextContestInfo();
     const nextTxt = next ? `${next.c.name} · ${next.w - state.week} 回合后` : '本年赛程结束';
     const tile = (id, icon, name, sub) => `
-      <button class="campus-tile ${tab === id ? 'on' : ''}" data-tab="${id}" type="button">
+      <button class="campus-tile ${tab === id ? 'on' : ''}" data-tab="${id}" type="button" title="${name} · ${sub}">
         <span class="tile-icon">${icon}</span>
         <span class="tile-text"><b>${name}</b><small>${sub}</small></span>
       </button>`;
     return `<div class="campus">
-      <div class="campus-head">校园 · ${weekInfo(state.week).label}</div>
       <div class="campus-row">
-        ${tile('coach', '训', '物竞教室', `${state.students.length} 人 · ${state.groups.length} 组`)}
-        ${tile('academic', '课', '教学楼', '课内考试与准备度')}
-        ${tile('admin', '政', '行政楼', '招生 · 设施 · 外培')}
-        <button class="campus-tile campus-contest" data-scroll-week="1" type="button">
-          <span class="tile-icon">赛</span>
+        ${tile('coach', CAMPUS_ICONS.coach, '物竞教室', `${state.students.length} 人 · ${state.groups.length} 组`)}
+        ${tile('academic', CAMPUS_ICONS.academic, '教学楼', '课内考试与准备度')}
+        ${tile('admin', CAMPUS_ICONS.admin, '行政楼', '招生 · 设施 · 外培')}
+        <button class="campus-tile campus-contest" data-scroll-week="1" type="button" title="赛场 · ${nextTxt}">
+          <span class="tile-icon">${CAMPUS_ICONS.contest}</span>
           <span class="tile-text"><b>赛场</b><small>${nextTxt}</small></span>
         </button>
       </div>
@@ -3275,18 +3340,19 @@
       ? (ageMul < 1 ? `当前第 ${gen} 代内容生效未满 2 学年：考察权重 ×${ageMul}` : `第 ${gen} 代内容权重已恢复 ×1`)
       : '';
 
+    const open = !!uiState.reformOpen;
     return `
-      <div class="card reform-banner${preview ? ' is-preview' : ''}">
+      <div class="card reform-banner${preview ? ' is-preview' : ''}${open ? ' open' : ''}">
         <div class="card-head">
           <span class="card-title">考纲改革 · 第 ${gen} 代</span>
-          <span class="card-note">${countdown}</span>
+          <span class="card-note">${countdown}<button class="link-btn reform-toggle" type="button" data-reform-toggle="1">${open ? '收起 ▴' : '详情 ▾'}</button></span>
         </div>
-        <div class="reform-body">
+        ${open ? `<div class="reform-body">
           <div class="reform-line">${status}${curLine}</div>
           ${nextLine ? `<div class="reform-line next">${nextLine}</div>` : ''}
           <div class="reform-line">训练门槛：${esc(reformGateText(preview ? nextGen : gen))} · 新内容成长更慢（新代知识/熟练收益 ×${gainText}，越早加入越快） · 生效后前 2 学年考察权重 ×${REFORM.contentExamMul}${ageNote ? ' · ' + esc(ageNote) : ''}</div>
           <div class="reform-note">${esc(expNote)}。新增模块只在<b>全国决赛</b>出现；预告期即可提前训练，但新内容成长更慢。</div>
-        </div>
+        </div>` : `<div class="reform-brief">${nextLine ? esc(nextLine.replace(/<[^>]+>/g, '')) : esc(curLine.replace(/<[^>]+>/g, ''))}</div>`}
       </div>`;
   }
 
@@ -3351,18 +3417,15 @@
       ${renderCampus()}
       ${uiState.tab === 'admin' ? renderAdmin() : uiState.tab === 'academic' ? renderAcademic() : `
       ${renderReformBanner()}
-      ${renderGroupBar()}
-      <div class="stats">${renderStats()}</div>
-      ${renderStanding()}
-      ${renderSchools()}
+      ${renderInfoStrip()}
       <div class="grid">
         <div class="col">
-          ${renderScheduleCard()}
           <div class="card">
             <div class="card-head">
               <span class="card-title">学生与知识模块</span>
               <span class="card-note note-roster">点学生选对象 · 档位带 <b>?</b> = 印象（±1 档） · 斜纹条 = 粗估（无可靠进度）</span>
             </div>
+            ${renderGroupBar()}
             ${renderRosterToolbar()}
             ${renderRoster()}
           </div>
@@ -3378,13 +3441,15 @@
           ${renderContestHistory()}
         </div>
         <div class="col">
+          ${renderActionCard()}
+          ${renderScheduleCard()}
           ${renderIdeaCard()}
           ${renderInviteCard()}
-          ${renderActionCard()}
           ${renderPresetCard()}
           ${renderWeekCard()}
         </div>
-      </div>`}
+      </div>
+      ${renderSchools()}`}
       ${renderDock()}
       ${renderRouteModal()}
       ${renderAchievementsModal()}
@@ -3541,7 +3606,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
@@ -3630,6 +3695,15 @@
         return;
       }
       if (el.dataset.autoSummaryOpen) { uiState.autoSummaryOpen = true; render(); return; }
+      if (el.dataset.reformToggle) { uiState.reformOpen = !uiState.reformOpen; save(); render(); return; }
+      if (el.dataset.actTab) {
+        const tab = ACT_TABS.find(t => t.id === el.dataset.actTab);
+        if (tab) {
+          const ids = tab.groups.reduce((acc, g) => acc.concat((ACT_GROUPS.find(x => x.title === g) || { ids: [] }).ids), []);
+          if (!ids.includes(uiState.act)) uiState.act = (tab.defaultAct && ids.includes(tab.defaultAct)) ? tab.defaultAct : ids[0];
+        }
+        save(); render(); return;
+      }
       if (el.dataset.restart) { resetGame(); return; }
       if (el.dataset.startOpen) {
         const m = document.querySelector && document.querySelector('.top-menu');

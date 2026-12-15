@@ -64,7 +64,7 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   G.reset({ neutral: true });
   sb.GameUI.render();
   const bar = els.get('clockBar') ? els.get('clockBar').innerHTML : '';
-  check(/data-clock-toggle/.test(bar) && /data-clock-settings/.test(bar), '顶栏缺少自动时钟控件');
+  check(/data-clock-speed-cycle/.test(bar) && /data-clock-settings/.test(bar), '顶栏缺少自动时钟控件（速度/设置）');
   const defaultApp = els.get('app').innerHTML;
   check(/自动推进已就绪/.test(defaultApp), '自动推进默认暂停横幅缺失');
   const tb = els.get('timeBar') ? els.get('timeBar').innerHTML : '';
