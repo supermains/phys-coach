@@ -2639,3 +2639,30 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 .lp-q.exp .lp-qn{color:#6d5bd0}
 .lp-q.exp:not(.done):not(.part):not(.zero):not(.doing){background:#faf8ff;border-color:#e3ddf7}
 .lp-t{flex:0 0 46px}
+
+/* 实验题卡片：与学生卡里的理论题明显区分（紫色实验区 + 烧瓶标签） */
+.lp-exp{margin-top:7px;padding:6px 7px 7px;border:1px solid #d6cbff;border-radius:10px;background:#f8f5ff}
+.lp-exp.now{border-color:#a48cf5;background:#f4efff;box-shadow:0 0 0 2px #ece5ff}
+.lp-exp-head{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:9px;color:#6b5a9c;min-width:0}
+.lp-exp-tag{display:inline-flex;align-items:center;gap:3px;background:#7c4dff;color:#fff;border-radius:5px;padding:1px 6px;font-weight:700;font-size:9px;white-space:nowrap;flex:none}
+.lp-exp-tag svg{color:#fff}
+.lp-exp-meta{color:#7a6ea9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-exp-state{margin-left:auto;color:#8a7fb0;font-weight:600;white-space:nowrap;flex:none}
+.lp-exp.now .lp-exp-state{color:#5b3fd6}
+.lp-exp-qs{display:grid;gap:5px}
+.lp-q.exp{background:#fcfbff;border-color:#d9cff7;box-shadow:inset 3px 0 0 #b9a8f0}
+.lp-q.exp .lp-qn{color:#5b3fd6;font-weight:700;font-size:9px}
+.lp-q.exp .lp-qv{color:#4a35b8;font-size:12.5px}
+.lp-q.exp .lp-qv small{color:#9b8fd0}
+.lp-q.exp.doing{border-color:#7c4dff;background:#f6f2ff;box-shadow:0 0 0 1px #d6cbff,inset 3px 0 0 #7c4dff}
+.lp-q.exp.doing::after{background:#7c4dff}
+.lp-q.exp.done{background:#f1fbf6;border-color:#a9dcc8;box-shadow:inset 3px 0 0 #7c4dff}
+.lp-q.exp.done .lp-qv{color:#0b7a5b}
+.lp-q.exp.part{background:#fff9ed;border-color:#eedbb0;box-shadow:inset 3px 0 0 #7c4dff}
+.lp-q.exp.part .lp-qv{color:#a16207}
+.lp-q.exp.zero{background:#fdf4f3;border-color:#f3d4cf;box-shadow:inset 3px 0 0 #7c4dff}
+.lp-q.exp.zero .lp-qv{color:#c0392b}
+.qchip.exp{background:#f6f2ff;border-color:#cbbcf5;color:#5b3fd6}
+[data-theme="8bit"] .lp-exp{background:#f3efff;border-color:#7c4dff}
+[data-theme="8bit"] .lp-exp.now{box-shadow:inset 3px 0 0 #7c4dff}
+[data-theme="8bit"] .qchip.exp{border-color:#7c4dff}

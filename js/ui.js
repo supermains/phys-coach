@@ -120,7 +120,7 @@
     const style = exp ? '' : (styleId || (q && q.style) || '');
     const short = style ? styleShortOf(style) : '';
     const tag = exp ? ' · 无风格' : (short ? ` · ${short}` : '');
-    return `<span class="qchip${q.tag === 'up' ? ' q-up' : q.tag === 'down' ? ' q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${tag}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`;
+    return `<span class="qchip${exp ? ' exp' : ''}${q.tag === 'up' ? ' q-up' : q.tag === 'down' ? ' q-down' : ''}" title="预期 ${q.exp} 分">${q.no}. ${q.module}${tag}${q.tier ? ' ' + q.tier : ''} <b>${q.score}</b>/${q.points}${q.tag === 'up' ? ' ↑超常' : q.tag === 'down' ? ' ↓失误' : ''}</span>`;
   }
 
   /* ============================== v8 切片 E1：时间自动推进 ============================== */
@@ -3138,6 +3138,7 @@
   }
 
   /* ---------- 直播渲染 ---------- */
+  const LIVE_FLASK = '<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true" style="vertical-align:-1px;margin-right:2px"><path fill="currentColor" d="M5 1h2v1H6v3l3 5v1H3v-1l3-5V2H5z"/></svg>';
   function liveTimeStr(tick, plain) {
     if (!liveSession) return '00:00';
     const rs = liveSession.replay;
@@ -3192,7 +3193,9 @@
       const curTxt = fr.done ? '<span class="lp-done">考试结束</span>'
         : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查试卷中…</span>' : '<span class="lp-wait">审题中…</span>'));
       const thinkTxt = (!fr.done && cur) ? ('已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分') : '';
-      const cells = (st.qs || []).map(q => {
+      const expMod = (typeof EXPERIMENT !== 'undefined' && EXPERIMENT && EXPERIMENT.module) || '实验操作';
+      const expPhase = !!(ses && ses.kind === 'experiment');
+      const buildCell = (q, expIdx) => {
         const got = fr.qScores[q.no] || 0;
         const pts = q.points || 0;
         let cls = '', txt = '—<small>/' + pts + '</small>';
@@ -3201,9 +3204,21 @@
         else if (got > 0) { cls = 'part'; txt = got + '<small>/' + pts + '</small>'; }
         else if (fr.skipped && fr.skipped[q.no]) { cls = 'skip'; txt = '跳过'; }
         else if (fr.attempted && fr.attempted[q.no]) { cls = 'zero'; txt = '0<small>/' + pts + '</small>'; }
-        const expQ = q.module === ((typeof EXPERIMENT !== 'undefined' && EXPERIMENT && EXPERIMENT.module) || '实验操作');
-        return '<div class="lp-q ' + cls + (expQ ? ' exp' : '') + '"><div class="lp-qn">T' + q.no + ' ' + (expQ ? '实验' : esc(q.module)) + '</div><div class="lp-qv">' + txt + '</div></div>';
-      }).join('');
+        const isExp = expIdx >= 0;
+        const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四', '五'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
+        return '<div class="lp-q ' + cls + (isExp ? ' exp' : '') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
+      };
+      const allQs = st.qs || [];
+      const thList = allQs.filter(q => q.module !== expMod);
+      const exList = allQs.filter(q => q.module === expMod);
+      const thCells = thList.map(q => buildCell(q, -1)).join('');
+      const exCells = exList.map((q, i) => buildCell(q, i)).join('');
+      const expHtml = exList.length
+        ? '<div class="lp-exp' + (expPhase ? ' now' : '') + '">'
+          + '<div class="lp-exp-head"><span class="lp-exp-tag">' + LIVE_FLASK + '实验考试</span><span class="lp-exp-meta">' + exList.length + ' 题 · 80 分 · 独立 60 分钟</span><span class="lp-exp-state">' + (expPhase ? '进行中' : '待开始') + '</span></div>'
+          + '<div class="lp-exp-qs" style="grid-template-columns:repeat(' + Math.min(3, exList.length) + ',minmax(0,1fr))">' + exCells + '</div>'
+          + '</div>'
+        : '';
       const tals = (st.talents || []).map(id => {
         const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
         if (!T) return '';
@@ -3215,7 +3230,8 @@
       return '<div class="lp-card' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
         + '<div class="lp-top"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
         + '<div class="lp-now">' + curTxt + (thinkTxt ? '<span class="lp-think">' + thinkTxt + '</span>' : '') + '</div>'
-        + '<div class="lp-qs">' + cells + '</div>'
+        + (thCells ? '<div class="lp-qs">' + thCells + '</div>' : '')
+        + expHtml
         + (tals ? '<div class="lp-tals">' + tals + '</div>' : '')
         + '</div>';
     }).join('');
@@ -4512,7 +4528,7 @@
       ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
       : '';
     const chips = paper.length
-      ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
+      ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
       : '';
 
     // 每题风格：答题卡的 scores 里不带 style，用同一张卷的 paper 按题号补（旧存档没有 paper 时自动省略）
@@ -4539,7 +4555,7 @@
           ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
           : '';
         const chips = paper.length
-          ? `<div class="qchips">${paper.map(q => `<span class="qchip">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
+          ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
           : '';
         const rows = g.entries.map(en => `
           <div class="contest-item">
