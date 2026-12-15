@@ -5,6 +5,15 @@
     if (t === 'paper') document.documentElement.removeAttribute('data-theme');
     else if (t === '8bit') document.documentElement.setAttribute('data-theme', '8bit');
   } catch (e) {}
+  // 配色：?palette=xxx 优先，其次本地记忆（modern 主题生效；8bit 固定配色）
+  try {
+    const validPal = ['blue', 'teal', 'green', 'warm', 'violet', 'ink'];
+    const p = new URLSearchParams(location.search).get('palette');
+    const savedPal = localStorage.getItem('phys-palette');
+    const pick = validPal.includes(p) ? p : (validPal.includes(savedPal) ? savedPal : '');
+    if (pick) document.documentElement.setAttribute('data-palette', pick);
+  } catch (e) {}
+
   // 注入 UI 回调：engine 通过 uiRender 刷新，不直接引用 render
   if (window.GameEngine) window.GameEngine.init({ render: U.render });
 

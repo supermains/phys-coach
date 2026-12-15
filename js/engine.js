@@ -1758,7 +1758,7 @@
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
       drillMode: 'combo', drillStyle: 'auto', drillSingleAuto: false, drillStyleAutoModule: false, campType: 'module', campStyle: 'est',
       scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false, seedModalOpen: false,
-      recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null, startScreen: false, reformOpen: false
+      recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null, startScreen: false, reformOpen: false, paletteOpen: false
     };
   }
 
@@ -1783,6 +1783,7 @@
     if (typeof u.seedModalOpen !== 'boolean') u.seedModalOpen = false;
     if (typeof u.startScreen !== 'boolean') u.startScreen = false;
     if (typeof u.reformOpen !== 'boolean') u.reformOpen = false;
+    if (typeof u.paletteOpen !== 'boolean') u.paletteOpen = false;
     if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
     return u;
   }

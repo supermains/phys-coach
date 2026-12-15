@@ -28,6 +28,49 @@
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
+  /* ===== 配色方案（现代主题用；像素主题固定配色） ===== */
+  const PALETTES = [
+    { id: 'blue',   name: '蓝白', desc: '清爽校园蓝（默认）',      sw: ['#f2f4f8', '#ffffff', '#2f6fed', '#0f172a', '#eef3fe'] },
+    { id: 'teal',   name: '青碧', desc: '冷静青绿，久看不累',      sw: ['#edf4f4', '#ffffff', '#0e8a89', '#0f172a', '#e6f5f4'] },
+    { id: 'green',  name: '墨绿', desc: '物理教室黑板绿',          sw: ['#eff5f1', '#ffffff', '#1f8a63', '#0f172a', '#e8f6ef'] },
+    { id: 'warm',   name: '朱红', desc: '暖纸朱红，手账质感',      sw: ['#f7f4ef', '#ffffff', '#c8453d', '#1f2937', '#fdefed'] },
+    { id: 'violet', name: '靛紫', desc: '安静靛紫，偏创作感',      sw: ['#f3f1fb', '#ffffff', '#6d5bd0', '#0f172a', '#efecfc'] },
+    { id: 'ink',    name: '墨金', desc: '黑白墨色 + 金色点缀',     sw: ['#f4f2ec', '#ffffff', '#1f2937', '#b08a3c', '#f4f1e8'] }
+  ];
+  const PALETTE_KEY = 'phys-palette';
+  function paletteNow() {
+    let id = 'blue';
+    try { id = document.documentElement.getAttribute('data-palette') || localStorage.getItem(PALETTE_KEY) || 'blue'; } catch (e) {}
+    return PALETTES.some(p => p.id === id) ? id : 'blue';
+  }
+  function setPalette(id) {
+    const p = PALETTES.find(x => x.id === id) || PALETTES[0];
+    try {
+      document.documentElement.setAttribute('data-palette', p.id);
+      localStorage.setItem(PALETTE_KEY, p.id);
+    } catch (e) {}
+    return p.id;
+  }
+  function renderPaletteModal() {
+    if (!uiState.paletteOpen) return '';
+    const cur = paletteNow();
+    const opts = PALETTES.map(p => `
+      <button class="pal-opt${p.id === cur ? ' on' : ''}" type="button" data-palette-set="${p.id}" aria-pressed="${p.id === cur}">
+        <span class="pal-swatch">${p.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+        <b>${p.name}${p.id === cur ? '<span class="pal-chk">当前 ✓</span>' : ''}</b>
+        <span>${p.desc}</span>
+      </button>`).join('');
+    return `<div class="pal-overlay">
+      <div class="pal-backdrop" data-palette-close="1"></div>
+      <div class="pal-panel" role="dialog" aria-modal="true" aria-label="配色方案">
+        <div class="card-head"><span class="card-title">配色方案</span><button class="btn-ghost" type="button" data-palette-close="1">关闭</button></div>
+        <div class="pal-note">选择后立即生效并记住；像素主题（?theme=8bit）使用固定配色。</div>
+        <div class="pal-grid">${opts}</div>
+        <div class="pal-foot"><button class="btn-ghost" type="button" data-palette-close="1">完成</button></div>
+      </div>
+    </div>`;
+  }
+
   /** 日志文本：[[tone:...]] 由 UI 上色，其余一律转义 */
   function logHtml(text) {
     const s = String(text);
@@ -2967,6 +3010,7 @@
   function renderStartScreen() {
     if (!uiState.startScreen) return '';
     const hasSave = !!(state && state.week > 1);
+    const curPal = paletteNow();
     return `<div class="start-overlay" role="dialog" aria-modal="true" aria-label="标题页">
       <div class="start-panel">
         <div class="start-art-wrap">
@@ -2983,6 +3027,7 @@
             <button class="start-btn" type="button" data-seed-open="1">挑战种子</button>
             <button class="start-btn ghost" type="button" data-start-help="1">快速开始</button>
           </div>
+          <div class="start-palettes">配色 ${PALETTES.map(p => `<button class="pal-dot${p.id === curPal ? ' on' : ''}" type="button" data-palette-set="${p.id}" title="${p.name} · ${p.desc}" aria-label="配色：${p.name}" style="--dot:${p.sw[2]}"></button>`).join('')}</div>
           <div class="start-foot">进度保存在本机浏览器 · 建议桌面横屏游玩 · 每局约 20~40 分钟</div>
         </div>
       </div>
@@ -3461,6 +3506,7 @@
       ${renderScheduleModal()}
       ${renderAutoSummaryModal()}
       ${renderSeedModal()}
+      ${renderPaletteModal()}
       ${renderClockSettings()}
       ${renderEventModal()}
       ${renderSchoolEventModal()}
@@ -3606,7 +3652,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
@@ -3695,6 +3741,9 @@
         return;
       }
       if (el.dataset.autoSummaryOpen) { uiState.autoSummaryOpen = true; render(); return; }
+      if (el.dataset.paletteOpen) { uiState.paletteOpen = true; render(); return; }
+      if (el.dataset.paletteClose) { uiState.paletteOpen = false; render(); return; }
+      if (el.dataset.paletteSet) { setPalette(el.dataset.paletteSet); render(); return; }
       if (el.dataset.reformToggle) { uiState.reformOpen = !uiState.reformOpen; save(); render(); return; }
       if (el.dataset.actTab) {
         const tab = ACT_TABS.find(t => t.id === el.dataset.actTab);
