@@ -2265,24 +2265,32 @@
     return qs;
   }
 
-  function scoreQuestion(stu, q) {
-    if (hasTalent(stu, 'mental_math') && Math.random() < BLANK_CHANCE) return 0;
+  function scoreQuestion(stu, q, marks) {
+    if (hasTalent(stu, 'mental_math') && Math.random() < BLANK_CHANCE) {
+      if (marks && Array.isArray(marks.blanks)) marks.blanks.push(q.no);
+      return 0;
+    }
     const rate = questionRate(stu, q, true);
     return Math.min(q.points, Math.max(0, Math.round(q.points * rate)));
   }
 
-  /** 用同一张卷子给一个学生打分 */
+  /** 用同一张卷子给一个学生打分（marks 只记录真实触发，不改变计分与随机数顺序） */
   function scorePaper(stu, paper, isMock) {
+    const marks = { blanks: [], stageFright: 1, adrenaline: 1 };
     const questions = paper.map(q => ({
       no: q.no,
       module: q.module,
       style: q.style,
       tier: q.tier,
       points: q.points,
-      score: scoreQuestion(stu, q)
+      score: scoreQuestion(stu, q, marks)
     }));
     let total = questions.reduce((n, q) => n + q.score, 0);
-    total = Math.max(0, Math.min(EXAM_MAX, Math.round(total * talentScoreMul(stu, !!isMock))));
+    // 与 talentScoreMul 相同的随机数顺序：先怯场，再（模拟考）肾上腺素
+    let mul = 1;
+    if (hasTalent(stu, 'stage_fright')) { marks.stageFright = rnd(0.9, 0.95); mul *= marks.stageFright; }
+    if (isMock && hasTalent(stu, 'adrenaline')) { marks.adrenaline = rnd(1.05, 1.15); mul *= marks.adrenaline; }
+    total = Math.max(0, Math.min(EXAM_MAX, Math.round(total * mul)));
     const partMods = [...new Set(questions.map(q => q.module))];
     const parts = partMods.map(m => {
       const qs = questions.filter(q => q.module === m);
@@ -2293,7 +2301,7 @@
       };
     }).filter(p => p.points > 0);
 
-    return { total, questions, parts };
+    return { total, questions, parts, marks };
   }
 
   function withTags(stu, questions) {
@@ -2387,6 +2395,9 @@
         parts,
         qs: withTags(stu, res.questions),
         gain: gains.reduce((n, g) => n + g.gain, 0),
+        marks: res.marks || null,
+        talents: (stu.talents || []).slice(),
+        stressNow: Math.round(stu.stress || 0),
         profGain: Math.round(profGainTotal),
         styleGain: Math.round(styleGainTotal),
         profByMod: Object.fromEntries(Object.entries(profByMod).map(([k, v]) => [k, Math.round(v)])),
@@ -2640,8 +2651,15 @@
       const amp = hasTalent(stu, 'adrenaline') ? 1 + rnd(0.05, 0.12) : 1;
       const scaled = base.questions.map(q => ({ ...q, score: Math.min(q.points, Math.round(q.score * amp)) }));
       const qs = withTags(stu, scaled);
-      const total = Math.min(EXAM_MAX, Math.round(qs.reduce((n, q) => n + q.score, 0) * routeContestMul(stu)));
-      return { sid: stu.id, name: stu.name, total, qs };
+      const route = routeContestMul(stu);
+      const total = Math.min(EXAM_MAX, Math.round(qs.reduce((n, q) => n + q.score, 0) * route));
+      return {
+        sid: stu.id, name: stu.name, total, qs,
+        // 直播回放用：只记录真实发生的触发，不参与计分
+        marks: { blanks: (base.marks && base.marks.blanks) || [], adrenaline: amp, stageFright: 1, route, highStress: stu.stress >= STRESS_HIGH },
+        talents: (stu.talents || []).slice(),
+        stressNow: Math.round(stu.stress || 0)
+      };
     }).sort((a, b) => b.total - a.total);
 
     let reward = 0;
@@ -2703,6 +2721,21 @@
       });
       rec.awards = buckets;
       rec.fieldSize = total;
+      // 放榜分数线：由同一份虚拟考场分布取分位分（只读，不影响名次/奖项）
+      if (field) {
+        rec.lines = [];
+        const cutOf = (pct) => {
+          const rk = Math.max(1, Math.min(total, Math.round(total * pct)));
+          return { rank: rk, score: all[rk - 1] || 0, total };
+        };
+        if (id === 'nation') {
+          (field.medal || []).forEach(([name, pct]) => { if (pct < 1) rec.lines.push(Object.assign({ name, pct }, cutOf(pct))); });
+          if (field.advance) rec.lines.push(Object.assign({ name: '集训队', pct: field.advance }, cutOf(field.advance)));
+        } else {
+          (field.cuts || []).forEach(([name, pct]) => rec.lines.push(Object.assign({ name: name === '一等' ? '省一' : '省二', pct }, cutOf(pct))));
+          if (field.advance) rec.lines.push(Object.assign({ name: '省队', pct: field.advance }, cutOf(field.advance)));
+        }
+      }
       if (aces.length) {
         rec.aces = aces.map(a => ({ ...a, rank: 1 + all.filter(v => v > a.score).length, totalN: total }));
       }
@@ -2763,6 +2796,7 @@
       }
     }
 
+    if (id === 'city') rec.lines = [{ name: '达标线', score: def.line, rank: null, total: rec.results.length }];
     reward = Math.round(reward * 1.25);
     state.money += reward;
     rec.reward = reward;
@@ -2773,6 +2807,7 @@
       teamIds: rec.teamIds || [], awards: rec.awards || {},
       fieldSize: rec.fieldSize || 0, reward, empty: false,
       aces: rec.aces || [],
+      lines: rec.lines || [],
       paper: paper || null
     };
     state.contestHistory = state.contestHistory || [];
@@ -5608,6 +5643,178 @@
   }
   function wasBackupLoaded() { return loadedFromBackup; }
 
+
+  /* ============================== 赛事实时回放（纯展示：结果先定、过程后演） ============================== */
+  /** 比赛时长（分钟）：市预赛 120、省复赛/全国决赛 180；周内考试按难度 90/120/150 */
+  function liveDurationOf(kind, rec) {
+    if (kind === 'exam') return ({ prelim: 90, semi: 120, final: 150 })[rec && rec.diff] || 120;
+    if (rec && rec.id === 'city') return 120;
+    return 180;
+  }
+
+  /**
+   * 生成考试过程回放（纯函数、确定性、不参与计分）。
+   * - 结果先定：每题得分严格等于 en.qs[].score，最终总分严格等于 en.total（差额用「最终核算」事件对齐）
+   * - 过程后演：选题顺序按预期得分率；时间片 5 分钟；状态类天赋只影响顺序/跳题/快慢，不改分数
+   * @param {string} kind 'contest' | 'exam'
+   * @param {object} rec  lastContest / contestHistory 项，或 lastExam
+   * @param {object} [opts] { title }
+   */
+  function buildLiveReplay(kind, rec, opts) {
+    const o = opts || {};
+    const paper = Array.isArray(rec && rec.paper) ? rec.paper : [];
+    const entries = ((kind === 'exam' ? (rec && rec.entries) : (rec && rec.results)) || []).slice();
+    const tickMin = 5;
+    const durationMin = liveDurationOf(kind, rec);
+    const ticks = Math.max(6, Math.round(durationMin / tickMin));
+    const title = o.title || (rec && (rec.title || rec.name)) || '考试';
+    const styleShort = (id) => { const st = (typeof STYLE_DEFS !== 'undefined' ? STYLE_DEFS : []).find(x => x.id === id); return st ? st.short : ''; };
+    const students = [];
+    const allLogs = [];
+    entries.forEach((en, enIdx) => {
+      const qs = (Array.isArray(en.qs) ? en.qs : []).slice().sort((a, b) => (a.no || 0) - (b.no || 0));
+      const marks = en.marks || {};
+      const talents = Array.isArray(en.talents) ? en.talents : [];
+      const has = id => talents.includes(id);
+      const stress = typeof en.stressNow === 'number' ? en.stressNow : 0;
+      const blanks = new Set(Array.isArray(marks.blanks) ? marks.blanks : []);
+      const ev = [];
+      const clampT = t => Math.max(0, Math.min(ticks - 1, Math.round(t)));
+      const add = (tick, type, text, extra) => ev.push(Object.assign({ tick: clampT(tick), type, text }, extra || {}));
+      const qinfo = qs.map(q => {
+        const pts = Math.max(1, q.points || 1);
+        const exp = typeof q.exp === 'number' ? q.exp : (q.score || 0);
+        return Object.assign({}, q, { pts, exp, rate: Math.max(0.05, Math.min(1, exp / pts)) });
+      });
+      // 状态类天赋只影响过程表现（顺序 / 跳题 / 快慢），不改任何得分
+      const fast = has('genius');
+      const slowStart = has('night_owl');
+      const sluggish = has('depression') && stress >= 60;
+      const shaky = has('daiyu');
+      const calm = (has('tough') && stress >= 60) || (has('optimist') && stress <= 60);
+      const order = qinfo.slice().sort((a, b) => (b.rate - a.rate) || ((a.no || 0) - (b.no || 0)));
+      const skipZero = !calm && !fast && (shaky || sluggish || stress >= 70);
+      const weights = order.map(q => Math.max(1, q.pts * (0.6 + (1 - q.rate) * 1.1) + (q.rate < 0.4 ? 1.5 : 0)));
+      const wsum = weights.reduce((a, b) => a + b, 0) || 1;
+      const budget = Math.max(4, Math.round(ticks * (fast ? 0.78 : (sluggish ? 0.86 : 0.92))));
+      const blocks = [];
+      let cursor = 0;
+      for (let i = 0; i < order.length; i++) {
+        const q = order[i];
+        const zero = (q.score || 0) <= 0;
+        const blank = blanks.has(q.no);
+        if (zero && !blank && skipZero && i >= 1 && cursor < budget - 2) {
+          add(cursor, 'skip', `看了一眼 T${q.no} ${q.module}，先跳过`, { no: q.no });
+          blocks.push({ q, start: null, end: null, skipped: true });
+          continue;
+        }
+        let len = Math.max(1, Math.round(budget * weights[i] / wsum));
+        if (slowStart && i === 0) len += 1;
+        const start = Math.min(cursor, Math.max(0, ticks - 2));
+        const end = Math.min(ticks - 2, start + len - 1);
+        cursor = end + 1;
+        blocks.push({ q, start, end, skipped: false });
+      }
+      blocks.forEach(b => {
+        const q = b.q, no = q.no, pts = q.pts, total = q.score || 0;
+        if (b.skipped) return;
+        const s = b.start, e = b.end;
+        add(s, 'select', `开始 T${no} ${q.module}${q.style && styleShort(q.style) ? ' · ' + styleShort(q.style) : ''}`, { no });
+        if (blanks.has(no)) {
+          add(Math.min(e, s + 1), 'bad', `心算惯犯 触发：T${no} 计算失误，本题直接判零`, { no });
+          return;
+        }
+        if (total <= 0) {
+          add(e, 'info', `T${no} 卡住了，没拿到分${q.tag === 'down' ? '（发挥失常）' : ''}`, { no });
+          return;
+        }
+        const parts = [];
+        if (total >= pts) {
+          if (pts >= 8) { const a = Math.ceil(pts / 2); parts.push({ v: a, label: '第1问' }, { v: pts - a, label: '第2问' }); }
+          else parts.push({ v: pts, label: '' });
+        } else if (total >= 7) {
+          const a = Math.ceil(total / 2); parts.push({ v: a, label: '第1问' }, { v: total - a, label: '第2问' });
+        } else parts.push({ v: total, label: '' });
+        const partTicks = parts.map((pt, j) => {
+          if (parts.length === 1) return e;
+          const t = Math.round(s + (e - s) * (j + 1) / parts.length);
+          return Math.max(s, Math.min(e, j === parts.length - 1 ? e : t));
+        });
+        const byTick = {};
+        parts.forEach((pt, j) => { const t = partTicks[j]; byTick[t] = (byTick[t] || 0) + pt.v; });
+        const ts = Object.keys(byTick).map(Number).sort((a, b2) => a - b2);
+        ts.forEach((t, k) => {
+          const v = byTick[t];
+          const isLast = k === ts.length - 1;
+          const full = isLast && total >= pts;
+          const label = full ? '满分' : (parts.length > 1 ? (k === 0 ? '第1问' : '第2问') : '');
+          add(t, full ? 'full' : 'score', `T${no} ${q.module}${label ? ' ' + label : ''} +${v}${full ? '（满分）' : ''}`, { score: v, no });
+        });
+        if (q.tag === 'up' && typeof q.exp === 'number' && total > q.exp) add(e, 'good', `超常发挥！T${no} 比预期多拿 ${total - q.exp} 分`, { no });
+        if (q.tag === 'down' && typeof q.exp === 'number' && total < q.exp) add(e, 'bad', `发挥失常：T${no} 比预期少 ${q.exp - total} 分`, { no });
+      });
+      // 状态类天赋（过程风味；不影响分数）
+      if (slowStart) add(0, 'state', '习惯性熬夜：打了个哈欠，开局有点慢热');
+      if (fast) add(1, 'talent', `归纳领域大神：一眼看出 T${order[0] ? order[0].no : 1} 的关键关系，做得更快`);
+      if (has('tough') && stress >= 60) add(1, 'state', '抗压狂魔：越难越稳，心态没崩');
+      if (has('optimist') && stress <= 60) add(1, 'state', '乐天派：笑着抖腿，手一点不抖');
+      if (shaky && stress >= 60) add(0, 'state', '林黛玉：脸色发白，遇到难题容易先跳过');
+      if (sluggish) add(2, 'state', '抑郁倾向：走神了几分钟');
+      if (has('stage_fright')) {
+        const sf = marks.stageFright;
+        if (typeof sf === 'number' && sf < 0.999) add(0, 'bad', `怯场者 发作：手有点抖，发挥打了折扣（×${sf.toFixed(2)}）`);
+        else add(0, 'state', '怯场者：有点紧张，深呼吸稳住');
+      }
+      if (marks.adrenaline && marks.adrenaline > 1.001) {
+        add(Math.round(ticks * 0.35), 'talent', `肾上腺素使用者 激发！进入状态，越做越顺（后续发挥 ×${marks.adrenaline.toFixed(2)}）`);
+      }
+      if (marks.highStress) add(1, 'state', '压力偏高：思路有点发紧');
+      // 提前交卷
+      const lastEnd = blocks.reduce((m, b) => Math.max(m, b.skipped ? 0 : (b.end || 0)), 0);
+      if (fast || lastEnd <= ticks - 5) {
+        const ef = Math.min(ticks - 2, Math.max(lastEnd + 1, Math.round(ticks * 0.8)));
+        add(ef, 'sys', `做完所有题目，提前交卷（剩余 ${Math.max(0, durationMin - ef * tickMin)} 分钟）`);
+      }
+      // 最终核算：直播总分严格等于真实总分（路线 / 怯场 / 取整）
+      const sumQ = qs.reduce((n, q) => n + (q.score || 0), 0);
+      const delta = (en.total || 0) - sumQ;
+      if (delta !== 0) {
+        const reasons = [];
+        if (typeof marks.route === 'number' && Math.abs(marks.route - 1) > 0.001) reasons.push(`路线修正 ×${marks.route.toFixed(2)}`);
+        if (typeof marks.stageFright === 'number' && marks.stageFright < 0.999) reasons.push(`怯场修正 ×${marks.stageFright.toFixed(2)}`);
+        if (!reasons.length) reasons.push('卷面核算');
+        add(ticks - 1, 'adjust', `最终核算：${reasons.join(' · ')} ${delta > 0 ? '+' : ''}${delta} 分`, { score: delta });
+      }
+      // 生成逐 tick 快照
+      ev.sort((a, b) => (a.tick - b.tick) || ((a.no || 0) - (b.no || 0)));
+      const frames = [];
+      let acc = 0;
+      const qNow = {}, attempted = {}, skipped = {};
+      for (let t = 0; t < ticks; t++) {
+        ev.forEach(e => {
+          if (e.tick !== t) return;
+          if (e.type === 'select') attempted[e.no] = true;
+          if (e.type === 'skip') skipped[e.no] = true;
+          if (e.type === 'score' || e.type === 'full') { acc += e.score || 0; qNow[e.no] = (qNow[e.no] || 0) + (e.score || 0); }
+          if (e.type === 'adjust') acc += e.score || 0;
+        });
+        let cur = null, curStart = 0;
+        blocks.forEach(b => { if (!b.skipped && t >= b.start && t <= b.end) { cur = b.q.no; curStart = b.start; } });
+        frames.push({ score: acc, cur, curStart, qScores: Object.assign({}, qNow), attempted: Object.assign({}, attempted), skipped: Object.assign({}, skipped), done: t >= ticks - 1 });
+      }
+      // 兜底：最终帧分数对齐真实总分（正常情况下已由 adjust 对齐）
+      if (frames.length) frames[frames.length - 1].score = en.total || 0;
+      const sid = en.sid || ('s' + enIdx);
+      const name = en.name || ('学生' + (enIdx + 1));
+      students.push({ sid, name, total: en.total || 0, qs, talents, marks, frames, events: ev, order: order.map(q => q.no) });
+      ev.forEach(e => allLogs.push({ tick: e.tick, sid, name, type: e.type, text: e.text, order: enIdx }));
+    });
+    allLogs.sort((a, b) => (a.tick - b.tick) || (a.order - b.order));
+    allLogs.unshift({ tick: 0, type: 'sys', text: `开考：${students.length} 名考生进入考场，试卷 ${paper.length} 题 / ${EXAM_MAX} 分`, order: -1 });
+    allLogs.push({ tick: ticks - 1, type: 'sys', text: '考试结束，等待阅卷', order: 999 });
+    return { kind, id: rec && rec.id, week: rec && rec.week, title, durationMin, tickMin, ticks, students, logs: allLogs, lines: (rec && rec.lines) || [] };
+  }
+
   window.GameEngine = {
     init: initEngine,
     api: {
@@ -5644,7 +5851,7 @@
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
-    runContest, runMockExam, pushLog, setMsg, examHeatKey, examPrice,
+    runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,

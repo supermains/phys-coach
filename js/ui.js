@@ -237,6 +237,11 @@
           <div class="picks">${CLOCK.speeds.map(sp => `<button class="pick" type="button" data-clock-speed="${sp}" aria-pressed="${(state.clock.speed || 1) === sp}">${sp}x</button>`).join('')}</div></div>
         <div class="field"><div class="field-label"><span>暂停条件</span><span>事件 / 招生季 / 撤并始终暂停</span></div>
           <div class="picks">${Object.keys(labels).map(k => `<button class="pick" type="button" data-clock-setting="${k}" aria-pressed="${!!ps[k]}">${ps[k] ? '✓ ' : ''}${labels[k]}</button>`).join('')}</div></div>
+        <div class="field"><div class="field-label"><span>考试直播回放</span><span>省复赛/全国决赛含放榜；市预赛与周内考试为轻量回放</span></div>
+          <div class="picks">
+            <button class="pick" type="button" data-live-auto="1" aria-pressed="${livePrefOn()}">开启</button>
+            <button class="pick" type="button" data-live-auto="0" aria-pressed="${!livePrefOn()}">关闭</button>
+          </div></div>
         <div class="schedule-hint">载入存档后默认暂停；切到后台也会暂停。随时可以切回回合制。</div>
       </div></div>`;
   }
@@ -2562,7 +2567,7 @@
       <div class="card contest-result">
         <div class="card-head">
           <span class="card-title">赛事成绩 · ${esc(e.name)} <span class="kind-badge official">正式比赛</span>${viewing != null ? '<span class="kind-badge manual">历史</span>' : ''}</span>
-          <span class="card-note">第 ${year} 年 · 第 ${e.week} 回合${viewing != null ? ' <button class="link-btn" data-contest-back="1" type="button">返回最近</button>' : ''}</span>
+          <span class="card-note">第 ${year} 年 · 第 ${e.week} 回合${(!e.empty && (e.results || []).length && Array.isArray(e.paper) && e.paper.length && Engine.api.buildLiveReplay) ? ` <button class="link-btn" data-live-replay="c:${e.week}:${e.id}" type="button">回看直播</button>` : ''}${viewing != null ? ' <button class="link-btn" data-contest-back="1" type="button">返回最近</button>' : ''}</span>
         </div>
         ${e.empty
           ? '<div class="roster-empty">没有学生晋级，本届弃赛。</div>'
@@ -3006,6 +3011,296 @@
         <button class="btn-ghost" data-help-skip="1" type="button">跳过</button>
       </div>`;
   }
+  /* ============================== 赛事实时直播 + 放榜 ============================== */
+  const LIVE_PREF_KEY = 'phys-live';
+  let liveSession = null;
+  const liveSeen = {};
+  function livePrefOn() { try { return localStorage.getItem(LIVE_PREF_KEY) !== 'off'; } catch (e) { return true; } }
+  function setLivePref(on) { try { localStorage.setItem(LIVE_PREF_KEY, on ? 'on' : 'off'); } catch (e) {} }
+  function canAutoLive() {
+    return typeof window !== 'undefined' && typeof window.setInterval === 'function'
+      && typeof document !== 'undefined' && !!document.documentElement && typeof window.requestAnimationFrame === 'function';
+  }
+  function examLiveKey(e) {
+    const sum = (e && Array.isArray(e.entries) ? e.entries : []).reduce((n, x) => n + (x.total || 0), 0);
+    return 'e:' + (e && e.week) + ':' + (e && e.kind) + ':' + sum;
+  }
+  function markLiveSeen() {
+    const c = state.lastContest;
+    if (c && !c.empty) liveSeen['c:' + c.week + ':' + c.id] = true;
+    const e = state.lastExam;
+    if (e && e.week === state.week) liveSeen[examLiveKey(e)] = true;
+  }
+  function findLiveRecord(key) {
+    if (!key) return null;
+    if (key.indexOf('c:') === 0) {
+      const parts = key.split(':');
+      const week = Number(parts[1]), id = parts[2];
+      const hist = (state.contestHistory || []).slice().reverse();
+      const hit = hist.find(h => h && h.week === week && h.id === id) || (state.lastContest && state.lastContest.week === week && state.lastContest.id === id ? state.lastContest : null);
+      return hit ? { kind: 'contest', rec: hit } : null;
+    }
+    if (key.indexOf('e:') === 0) {
+      const e = state.lastExam;
+      return e && examLiveKey(e) === key ? { kind: 'exam', rec: e } : null;
+    }
+    return null;
+  }
+  function liveTickMs() {
+    if (!liveSession) return 900;
+    const base = liveSession.kind === 'contest' ? (liveSession.rec.id === 'city' ? 520 : 900) : 360;
+    return Math.max(80, Math.round(base / (liveSession.speed || 1)));
+  }
+  function stopLiveTimer() { if (liveSession && liveSession.timer) { clearInterval(liveSession.timer); liveSession.timer = null; } }
+  function startLiveTimer() {
+    stopLiveTimer();
+    if (!liveSession || !liveSession.playing || liveSession.stage !== 'live') return;
+    if (typeof setInterval !== 'function') return;
+    liveSession.timer = setInterval(liveStep, liveTickMs());
+  }
+  function liveStep() {
+    if (!liveSession || liveSession.stage !== 'live') { stopLiveTimer(); return; }
+    if (!liveSession.playing) return;
+    if (liveSession.tick < liveSession.replay.ticks - 1) { liveSession.tick += 1; render(); }
+    else finishLive();
+  }
+  function openLive(kind, rec, key) {
+    if (!rec || !Engine.api.buildLiveReplay) return false;
+    const replay = Engine.api.buildLiveReplay(kind, rec, {});
+    if (!replay || !replay.students || !replay.students.length) return false;
+    stopLiveTimer();
+    if (autoMode() && autoRunning()) {
+      state.clock.suspended = true;
+      state.clock.lastPause = state.clock.lastPause || { key: 'contest', text: '比赛结束：' + (rec.name || rec.title || '本场考试'), detail: '看完直播/放榜后再继续。' };
+      try { if (Engine.api.save) Engine.api.save(); } catch (e) {}
+    }
+    liveSession = { key: key || '', kind, rec, replay, stage: 'live', tick: 0, speed: 1, playing: true, timer: null };
+    liveSeen[liveSession.key] = true;
+    startLiveTimer();
+    return true;
+  }
+  function closeLive() { stopLiveTimer(); liveSession = null; }
+  function resetLive() { stopLiveTimer(); liveSession = null; Object.keys(liveSeen).forEach(k => { delete liveSeen[k]; }); }
+  function revealAvailable() {
+    if (!liveSession) return false;
+    const rec = liveSession.rec;
+    return liveSession.kind === 'contest' && (rec.id === 'prov' || rec.id === 'nation') && Array.isArray(rec.lines) && rec.lines.length > 0 && (rec.results || []).length > 0;
+  }
+  function finishLive() {
+    if (!liveSession) return;
+    stopLiveTimer();
+    liveSession.playing = false;
+    if (revealAvailable()) { liveSession.tick = liveSession.replay.ticks - 1; liveSession.stage = 'reveal'; render(); return; }
+    closeLive(); render();
+  }
+  function skipToReveal() {
+    if (!liveSession) return;
+    if (revealAvailable()) { stopLiveTimer(); liveSession.playing = false; liveSession.tick = liveSession.replay.ticks - 1; liveSession.stage = 'reveal'; render(); return; }
+    closeLive(); render();
+  }
+  function maybeAutoLive() {
+    if (liveSession || !canAutoLive()) return;
+    if (uiState.startScreen || uiState.helpOpen || uiState.paletteOpen || uiState.seedModalOpen || uiState.clockSettingsOpen) return;
+    const c = state.lastContest;
+    const e = state.lastExam;
+    const cands = [];
+    if (c && !c.empty && c.week === state.week - 1 && uiState.resultDismissed !== ('c' + c.week) && (c.results || []).length && Array.isArray(c.paper) && c.paper.length) {
+      cands.push({ kind: 'contest', rec: c, key: 'c:' + c.week + ':' + c.id });
+    }
+    if (e && (e.week === state.week || e.week === state.week - 1) && (e.kind === 'module' || e.kind === 'full') && Array.isArray(e.entries) && e.entries.length && Array.isArray(e.paper) && e.paper.length) {
+      cands.push({ kind: 'exam', rec: e, key: examLiveKey(e) });
+    }
+    if (!cands.length) return;
+    if (!livePrefOn()) { cands.forEach(x => { liveSeen[x.key] = true; }); return; }
+    for (const x of cands) {
+      if (liveSeen[x.key]) continue;
+      if (openLive(x.kind, x.rec, x.key)) return;
+    }
+  }
+
+  /* ---------- 直播渲染 ---------- */
+  function liveTimeStr(tick) {
+    const min = Math.round((tick || 0) * ((liveSession && liveSession.replay.tickMin) || 5));
+    return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  }
+  function liveSnapshot() {
+    const rs = liveSession.replay;
+    const t = Math.min(liveSession.tick, rs.ticks - 1);
+    const rows = rs.students.map((st, i) => {
+      const fr = st.frames[t] || st.frames[st.frames.length - 1] || { score: 0, qScores: {}, attempted: {}, skipped: {} };
+      return { st, i, fr, score: fr.score || 0 };
+    });
+    rows.sort((a, b) => (b.score - a.score) || (a.i - b.i));
+    rows.forEach((r, idx) => { r.rank = idx + 1; });
+    return rows;
+  }
+  function liveTalentTrig(st, id) {
+    const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
+    if (!T) return null;
+    let tick = null;
+    (st.events || []).forEach(e => {
+      if (tick !== null) return;
+      if ((e.type === 'talent' || e.type === 'bad' || e.type === 'state') && String(e.text).indexOf(T.name) >= 0) tick = e.tick;
+    });
+    return tick;
+  }
+  function liveQName(q) {
+    const st = q && q.style ? (typeof STYLE_DEFS !== 'undefined' ? STYLE_DEFS.find(x => x.id === q.style) : null) : null;
+    return q ? (q.module || '') + (st ? ' · ' + st.short : '') : '';
+  }
+  function renderLiveOverlay() {
+    if (!liveSession) return '';
+    if (liveSession.stage === 'reveal') return renderReveal();
+    const rs = liveSession.replay, rec = liveSession.rec;
+    const t = Math.min(liveSession.tick, rs.ticks - 1);
+    const rows = liveSnapshot();
+    const elapsed = t * rs.tickMin;
+    const progress = Math.min(100, Math.round((t + 1) / rs.ticks * 100));
+    const kindLabel = liveSession.kind === 'contest' ? '赛场直播' : '考试回看';
+    const subParts = [weekInfo(rec.week).label];
+    if (liveSession.kind === 'contest') subParts.push(rec.id === 'nation' ? '全国决赛' : rec.id === 'prov' ? '省复赛' : rec.id === 'city' ? '市预赛' : '正式比赛');
+    else subParts.push(esc(rec.title || '考试'));
+    subParts.push(rs.durationMin + ' 分钟');
+    const cards = rows.map(({ st, rank, fr }) => {
+      const cur = fr.cur ? (st.qs || []).find(q => q.no === fr.cur) : null;
+      const curTxt = fr.done ? '<span class="lp-done">已交卷</span>'
+        : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : '<span class="lp-wait">审题中…</span>');
+      const thinkTxt = (!fr.done && cur) ? ('已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分') : '';
+      const cells = (st.qs || []).map(q => {
+        const got = fr.qScores[q.no] || 0;
+        const pts = q.points || 0;
+        let cls = '', txt = '—<small>/' + pts + '</small>';
+        if (fr.cur === q.no) { cls = 'doing'; txt = got + '<small>/' + pts + '</small>'; }
+        else if (got > 0 && got >= pts) { cls = 'done'; txt = got + '<small>/' + pts + '</small>'; }
+        else if (got > 0) { cls = 'part'; txt = got + '<small>/' + pts + '</small>'; }
+        else if (fr.skipped && fr.skipped[q.no]) { cls = 'skip'; txt = '跳过'; }
+        else if (fr.attempted && fr.attempted[q.no]) { cls = 'zero'; txt = '0<small>/' + pts + '</small>'; }
+        return '<div class="lp-q ' + cls + '"><div class="lp-qn">T' + q.no + ' ' + esc(q.module) + '</div><div class="lp-qv">' + txt + '</div></div>';
+      }).join('');
+      const tals = (st.talents || []).map(id => {
+        const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
+        if (!T) return '';
+        const trig = liveTalentTrig(st, id);
+        const on = trig !== null && trig <= t;
+        return '<span class="lp-tal' + (on ? ' on' : '') + (T.good ? '' : ' neg') + '" title="' + esc(T.name) + '：' + esc(T.desc) + '">' + (on ? '⚡ ' : '') + esc(T.short) + '</span>';
+      }).join('');
+      const totalPts = (st.qs || []).reduce((n, q) => n + (q.points || 0), 0);
+      return '<div class="lp-card' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
+        + '<div class="lp-top"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
+        + '<div class="lp-now">' + curTxt + (thinkTxt ? '<span class="lp-think">' + thinkTxt + '</span>' : '') + '</div>'
+        + '<div class="lp-qs">' + cells + '</div>'
+        + (tals ? '<div class="lp-tals">' + tals + '</div>' : '')
+        + '</div>';
+    }).join('');
+    const logs = rs.logs.filter(l => l.tick <= t).slice(-80).map(l => {
+      const cls = l.type === 'select' ? 'select' : l.type === 'score' ? 'score' : l.type === 'full' ? 'full' : l.type === 'talent' ? 'talent' : l.type === 'good' ? 'good' : l.type === 'bad' ? 'bad' : l.type === 'state' ? 'state' : l.type === 'skip' ? 'skip' : l.type === 'adjust' ? 'adjust' : 'sys';
+      const nm = l.sid ? ((rs.students.find(x => x.sid === l.sid) || {}).name || '') : '';
+      return '<div class="lp-li ' + cls + '"><span class="lp-t">' + liveTimeStr(l.tick) + '</span><i></i><span class="lp-x">' + (nm ? '<b>' + esc(nm) + '</b> ' : '') + esc(l.text) + '</span></div>';
+    }).join('');
+    const canReveal = revealAvailable();
+    return '<div class="live-overlay">'
+      + '<div class="live-panel" role="dialog" aria-modal="true" aria-label="' + esc(rs.title) + ' 直播">'
+      + '<div class="live-head">'
+      + '<span class="live-badge"><i></i>直播中</span>'
+      + '<div class="live-titlebox"><div class="live-title">' + esc(rs.title) + ' · ' + kindLabel + '</div><div class="live-sub">' + subParts.join(' · ') + '</div></div>'
+      + '<div class="live-head-right">'
+      + '<span class="live-clock">已考 ' + liveTimeStr(t) + '</span>'
+      + '<button class="btn-ghost live-ctl" type="button" data-live-pause="1">' + (liveSession.playing ? '暂停' : '继续') + '</button>'
+      + '<button class="btn-ghost live-ctl" type="button" data-live-speed="' + (liveSession.speed === 1 ? 2 : liveSession.speed === 2 ? 4 : 1) + '" title="切换直播速度">' + liveSession.speed + '×</button>'
+      + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button>'
+      + '</div></div>'
+      + '<div class="live-progress"><div class="live-bar"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(rs.durationMin / 2) + ' 分</span><span>' + rs.durationMin + ' 分</span></div></div>'
+      + '<div class="live-body">'
+      + '<div class="live-left"><div class="live-sec">' + (liveSession.kind === 'contest' ? '本校考生' : '本场考生') + ' · 实时得分 <span>第 ' + (t + 1) + ' / ' + rs.ticks + ' 轮 · 每轮 ' + rs.tickMin + ' 分钟</span></div><div class="live-cards">' + cards + '</div></div>'
+      + '<div class="live-right"><div class="live-sec">' + (liveSession.kind === 'contest' ? '赛场日志' : '考试日志') + '</div><div class="live-log" id="liveLog">' + logs + '</div></div>'
+      + '</div>'
+      + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩；可随时暂停 / 快进 / 跳过。</span>'
+      + '<button class="btn-ghost" type="button" data-live-never="1">以后不再自动播放</button>'
+      + '<button class="btn-ghost" type="button" data-live-skipall="1">' + (canReveal ? '跳过直播 → 直接放榜' : '跳过直播') + '</button>'
+      + '</div></div></div>';
+  }
+
+  /* ---------- 放榜渲染（仅省复赛 / 全国决赛） ---------- */
+  function renderReveal() {
+    if (!liveSession) return '';
+    const rec = liveSession.rec;
+    const rs = liveSession.replay;
+    const isNation = rec.id === 'nation';
+    const lines = (rec.lines || []).slice();
+    const results = (rec.results || []).slice().sort((a, b) => (a.rank || 9999) - (b.rank || 9999));
+    const teamIds = new Set(isNation ? (rec.teamIds || []) : (rec.qualifiedIds || []));
+    const advLabel = isNation ? '集训队' : '省队';
+    const gradeOf = sid => { const stu = state.students.find(x => x.id === sid); return stu ? gradeLabel(stu) : ''; };
+    const lineCards = lines.map((l, i) => {
+      const pctTxt = l.pct ? '前 ' + (l.pct < 0.1 ? (l.pct * 100).toFixed(1) : Math.round(l.pct * 100)) + '%' : '达标线';
+      const hot = (isNation ? l.name === '金牌' : l.name === '省一') ? ' hot' : (l.name === '省队' || l.name === '集训队') ? ' team' : '';
+      return '<div class="rv-line' + hot + '"><span class="rv-dot"></span><div class="rv-k">' + esc(l.name) + '线<small>' + pctTxt + (l.rank ? ' · 约前 ' + l.rank + ' 名' : '') + '</small></div><div class="rv-v">' + l.score + '<small> 分</small></div></div>';
+    }).join('');
+    const linesByRank = lines.filter(l => l.rank).slice().sort((a, b) => a.rank - b.rank);
+    const diffTxt = r => {
+      if (!linesByRank.length || !r.rank) return '';
+      const passed = linesByRank.filter(l => r.rank <= l.rank).sort((a, b) => a.rank - b.rank)[0];
+      if (passed) return '超' + esc(passed.name) + '线 <b>' + Math.max(0, r.total - passed.score) + '</b> 分';
+      const next = linesByRank.slice().sort((a, b) => b.rank - a.rank).find(l => r.rank > l.rank);
+      return next ? '距' + esc(next.name) + '线 <b>' + Math.max(0, next.score - r.total) + '</b> 分' : '';
+    };
+    const stampOf = r => {
+      if (isNation) {
+        if (r.award === '金牌') return '<span class="rv-stamp gold">金牌<small>全国决赛</small></span>';
+        if (r.award === '银牌') return '<span class="rv-stamp silver">银牌<small>全国决赛</small></span>';
+        if (r.award === '铜牌') return '<span class="rv-stamp bronze">铜牌<small>全国决赛</small></span>';
+        return '<span class="rv-stamp none">未获奖</span>';
+      }
+      if (r.award === '一等') return '<span class="rv-stamp red">省一<small>一等奖</small></span>';
+      if (r.award === '二等') return '<span class="rv-stamp red2">省二<small>二等奖</small></span>';
+      return '<span class="rv-stamp none">未获奖</span>';
+    };
+    const rows = results.map((r, idx) => {
+      const team = teamIds.has(r.sid);
+      return '<div class="rv-row' + (team ? ' team' : '') + (idx === 0 ? ' top' : '') + '" style="--i:' + idx + '">'
+        + '<div class="rv-rk"><b>#' + (r.rank || '—') + '</b><span>/ ' + (r.totalN || rec.fieldSize || '—') + '</span></div>'
+        + '<div class="rv-who"><div class="rv-name">' + esc(r.name) + (gradeOf(r.sid) ? ' <span class="rv-grade">' + esc(gradeOf(r.sid)) + '</span>' : '') + '</div><div class="rv-diff">' + diffTxt(r) + '</div></div>'
+        + '<div class="rv-sc"><b>' + r.total + '</b></div>'
+        + stampOf(r) + (team ? '<span class="rv-stamp team">' + advLabel + '<small>' + (isNation ? '国家集训队' : '全国决赛') + '</small></span>' : '')
+        + '</div>';
+    }).join('');
+    const advNames = results.filter(r => teamIds.has(r.sid)).map(r => '<div class="rv-nm"><span class="rv-av">' + esc(String(r.name).slice(0, 1)) + '</span><b>' + esc(r.name) + '</b><span class="rv-tag">' + advLabel + '</span><span>#' + (r.rank || '—') + '</span></div>').join('');
+    const counts = {};
+    results.forEach(r => {
+      const k = isNation ? r.award : (r.award === '一等' ? '省一' : r.award === '二等' ? '省二' : null);
+      if (k) counts[k] = (counts[k] || 0) + 1;
+    });
+    if (teamIds.size && isNation) counts['集训队'] = teamIds.size;
+    const moneyRows = Object.keys(counts).map(k => '<div><span>' + esc(k) + ' × ' + counts[k] + '</span><b>+¥' + (COUNTS_BASE[k] || 0) * counts[k] + '</b></div>').join('');
+    const artQueue = Array.isArray(state.artQueue) ? state.artQueue.filter(id => (window.STUDENT_ART || {})[id]) : [];
+    const artHtml = artQueue.length ? '<div class="rv-nm"><span class="rv-av">🏅</span><b>' + esc((window.STUDENT_ART[artQueue[0]] || {}).title || '里程碑') + '</b><span>放榜后播放</span></div>' : '';
+    return '<div class="live-overlay">'
+      + '<div class="live-panel rv-panel" role="dialog" aria-modal="true" aria-label="' + esc(rec.name || '') + ' 放榜">'
+      + '<div class="rv-head">'
+      + '<span class="live-badge rv-badge">放榜</span>'
+      + '<div class="live-titlebox"><div class="live-title">' + esc(rec.name || '') + ' · 放榜</div><div class="live-sub">' + weekInfo(rec.week).label + ' · ' + (isNation ? '全国 ' : '全省 ') + (rec.fieldSize || '—') + ' 人 · 本校 ' + results.length + ' 人参赛</div></div>'
+      + '<div class="rv-steps">第 1 步 / 共 3 步<br>分数线 → 名次落位 → 晋级与奖金</div>'
+      + '</div>'
+      + '<div class="rv-lines">' + lineCards + '</div>'
+      + '<div class="rv-body">'
+      + '<div class="rv-left"><div class="live-sec">本校成绩 <span>按' + (isNation ? '全国' : '省') + '名次排序 · 逐条揭晓</span></div><div class="rv-rows">' + rows + '</div>'
+      + '<div class="rv-note">放榜顺序：① 分数线揭晓 → ② 本校学生按名次逐条落位（盖章）→ ③ 晋级名单 / 奖金 / 里程碑。</div></div>'
+      + '<div class="rv-right">'
+      + '<div class="live-sec">晋级' + (isNation ? '国家集训队' : '全国决赛') + ' · ' + advLabel + '名单</div>'
+      + '<div class="rv-names">' + (advNames || '<div class="rv-none">本届无人晋级</div>') + '</div>'
+      + '<div class="live-sec">奖金结算</div>'
+      + '<div class="rv-money">' + (moneyRows || '<div><span>本场无奖金</span><b>+¥0</b></div>') + '<div class="rv-sum"><span>本场合计（含 ×1.25 结算）</span><b>+¥' + (rec.reward || 0) + '</b></div></div>'
+      + (artHtml ? '<div class="live-sec">里程碑</div>' + artHtml : '')
+      + '<div class="rv-note">' + (isNation ? '全国决赛放榜：金牌 / 银牌 / 铜牌线 + 集训队名单，并播放对应的里程碑插画。' : '省复赛放榜：省一 / 省二 / 省队线；晋级者进入全国决赛。') + '</div>'
+      + '</div></div>'
+      + '<div class="live-foot"><span class="live-hint">放榜结束后可回看直播过程，或进入成绩单继续游戏。</span>'
+      + '<button class="btn-ghost" type="button" data-live-again="1">回看直播</button>'
+      + '<button class="btn-primary" type="button" data-live-close="1">查看成绩单 →</button>'
+      + '</div></div></div>';
+  }
+  // 奖金基础值（与 CONTEST_REWARD 对齐：按奖项列，合计以 rec.reward 为准）
+  const COUNTS_BASE = { 省一: CONTEST_REWARD['一等'] || 3600, 省二: CONTEST_REWARD['二等'] || 1700, 金牌: CONTEST_REWARD['金牌'] || 10000, 银牌: CONTEST_REWARD['银牌'] || 4800, 铜牌: CONTEST_REWARD['铜牌'] || 2200, 集训队: CONTEST_REWARD['集训队'] || 20000 };
+
   /* ===== 标题页 ===== */
   function renderStartScreen() {
     if (!uiState.startScreen) return '';
@@ -3421,6 +3716,14 @@
   function render() {
     const app = document.getElementById('app');
     if (!app) return;
+    maybeAutoLive();
+    let liveOldRects = null;
+    if (liveSession && liveSession.stage === 'live' && app.querySelectorAll && typeof app.querySelectorAll === 'function') {
+      liveOldRects = {};
+      Array.prototype.forEach.call(app.querySelectorAll('.lp-card'), el => {
+        if (el.dataset && el.dataset.sid && el.getBoundingClientRect) liveOldRects[el.dataset.sid] = el.getBoundingClientRect();
+      });
+    }
 
     app.innerHTML = `
       ${renderAutoBanner()}
@@ -3476,6 +3779,7 @@
       ${renderAutoSummaryModal()}
       ${renderSeedModal()}
       ${renderPaletteModal()}
+      ${renderLiveOverlay()}
       ${renderClockSettings()}
       ${renderEventModal()}
       ${renderSchoolEventModal()}
@@ -3487,6 +3791,26 @@
     showAchievementToasts();
     showMilestoneToasts();
     renderTimeBar();
+    // 直播：日志滚到底 + 学生卡换位 FLIP
+    if (liveSession && liveSession.stage === 'live') {
+      const logEl = document.getElementById('liveLog');
+      if (logEl) logEl.scrollTop = logEl.scrollHeight;
+      if (liveOldRects && typeof document.querySelectorAll === 'function') {
+        Array.prototype.forEach.call(document.querySelectorAll('.lp-card'), el => {
+          const old = liveOldRects[el.dataset && el.dataset.sid];
+          if (!old || !el.getBoundingClientRect) return;
+          const now = el.getBoundingClientRect();
+          const dy = old.top - now.top;
+          if (Math.abs(dy) > 4) {
+            el.style.transition = 'none';
+            el.style.transform = 'translateY(' + dy + 'px)';
+            if (typeof requestAnimationFrame === 'function') {
+              requestAnimationFrame(() => { el.style.transition = 'transform .38s ease'; el.style.transform = ''; });
+            }
+          }
+        });
+      }
+    }
     const attBadge = document.getElementById('attentionBadge');
     if (attBadge) {
       const att = scheduleAttention();
@@ -3621,7 +3945,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
@@ -3654,7 +3978,7 @@
         const n = Number(input && input.value);
         if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) { setMsg('种子必须是 0~4294967295 的整数。', 'bad'); render(); return; }
         const yes = typeof confirm === 'function' ? confirm(`用种子 ${n} 重新开始？当前存档会被覆盖。`) : true;
-        if (yes) { uiState.seedModalOpen = false; resetGame({ seed: n }); setMsg(`已用种子 ${n} 开始新挑战。`, 'ok'); }
+        if (yes) { uiState.seedModalOpen = false; resetGame({ seed: n }); resetLive(); setMsg(`已用种子 ${n} 开始新挑战。`, 'ok'); }
         return;
       }
       if (el.dataset.clockToggle) {
@@ -3705,6 +4029,25 @@
       if (el.dataset.paletteOpen) { uiState.paletteOpen = true; render(); return; }
       if (el.dataset.paletteClose) { uiState.paletteOpen = false; render(); return; }
       if (el.dataset.paletteSet) { setPalette(el.dataset.paletteSet); render(); return; }
+      if (el.dataset.livePause) {
+        if (liveSession) { liveSession.playing = !liveSession.playing; if (liveSession.playing) startLiveTimer(); else stopLiveTimer(); render(); }
+        return;
+      }
+      if (el.dataset.liveSpeed) {
+        if (liveSession) { liveSession.speed = Number(el.dataset.liveSpeed) || 1; startLiveTimer(); render(); }
+        return;
+      }
+      if (el.dataset.liveSkip) { if (liveSession) { liveSession.tick = liveSession.replay.ticks - 1; finishLive(); } return; }
+      if (el.dataset.liveSkipall) { skipToReveal(); return; }
+      if (el.dataset.liveNever) { setLivePref(false); skipToReveal(); return; }
+      if (el.dataset.liveClose) { closeLive(); render(); return; }
+      if (el.dataset.liveAgain) { if (liveSession) { const cur = liveSession; openLive(cur.kind, cur.rec, cur.key); render(); } return; }
+      if (el.dataset.liveReplay) {
+        const found = findLiveRecord(el.dataset.liveReplay);
+        if (found && openLive(found.kind, found.rec, el.dataset.liveReplay)) render();
+        return;
+      }
+      if (el.dataset.liveAuto) { setLivePref(el.dataset.liveAuto === '1'); render(); return; }
       if (el.dataset.reformToggle) { uiState.reformOpen = !uiState.reformOpen; save(); render(); return; }
       if (el.dataset.actTab) {
         const tab = ACT_TABS.find(t => t.id === el.dataset.actTab);
@@ -3714,7 +4057,7 @@
         }
         save(); render(); return;
       }
-      if (el.dataset.restart) { resetGame(); return; }
+      if (el.dataset.restart) { resetGame(); resetLive(); return; }
       if (el.dataset.startOpen) {
         const m = document.querySelector && document.querySelector('.top-menu');
         if (m) m.open = false;
@@ -3723,7 +4066,7 @@
       if (el.dataset.startContinue) { uiState.startScreen = false; uiState.helpOpen = false; render(); return; }
       if (el.dataset.startNew) {
         const yes = typeof confirm === 'function' ? confirm('新开一局会覆盖当前存档，继续？') : true;
-        if (yes) { resetGame(); uiState.startScreen = false; render(); }
+        if (yes) { resetGame(); resetLive(); uiState.startScreen = false; render(); }
         return;
       }
       if (el.dataset.startHelp) { openHelp('quickstart'); return; }
@@ -4107,7 +4450,7 @@
       const yes = typeof confirm === 'function'
         ? confirm('确定要清空进度、重新开始吗？')
         : true;
-      if (yes) resetGame();
+      if (yes) { resetGame(); resetLive(); }
     }
   });
 
@@ -4219,7 +4562,7 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">考试成绩 <span class="kind-badge ${e.kind === 'mock' ? 'mock' : 'manual'}">${e.kind === 'mock' ? '模拟考' : '手动考试'}</span></span>
-          <span class="card-note">${esc(e.title)} · ${weekInfo(e.week).label}</span>
+          <span class="card-note">${esc(e.title)} · ${weekInfo(e.week).label}${(e.kind !== 'mock' && Array.isArray(e.entries) && e.entries.length && Array.isArray(e.paper) && e.paper.length && Engine.api.buildLiveReplay) ? ` <button class="link-btn" data-live-replay="${examLiveKey(e)}" type="button">回看过程</button>` : ''}</span>
         </div>
         <div class="exam-body">${body}</div>
       </div>
@@ -4241,6 +4584,7 @@
     closeHelp, helpNext, helpPrev, helpFinish, renderQuickstart,
     renderHelp, renderCoachProfileCard, renderEventModal, renderArtModal, openHistory,
     closeHistory, trendChart, openAlumni, closeAlumni, alumniCategory,
-    renderAlumniModal, renderHistoryModal, renderEvalModal, renderEnding, render, renderFoot, renderExamCard
+    renderAlumniModal, renderHistoryModal, renderEvalModal, renderEnding, render, renderFoot, renderExamCard,
+    markLiveSeen, resetLive
   };
 })(window.GameEngine);

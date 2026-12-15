@@ -66,6 +66,7 @@
   // 首次访问（没有存档、也不是挑战链接）：先显示标题页
   if (!loaded && !freshStarted && !deepHelp) uiState.startScreen = true;
   save();
+  if (typeof U.markLiveSeen === 'function') U.markLiveSeen();
   U.renderFoot();
   U.render();
 
