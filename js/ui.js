@@ -3139,6 +3139,7 @@
 
   /* ---------- 直播渲染 ---------- */
   const LIVE_FLASK = '<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true" style="vertical-align:-1px;margin-right:2px"><path fill="currentColor" d="M5 1h2v1H6v3l3 5v1H3v-1l3-5V2H5z"/></svg>';
+  const LIVE_BOOK = '<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true" style="vertical-align:-1px;margin-right:2px"><path fill="currentColor" d="M1 2h4v8H1zM7 2h4v8H7zM5 4h2v5H5zM2 3h2v1H2zM2 5h2v1H2zM8 3h2v1H8zM8 5h2v1H8z"/></svg>';
   function liveTimeStr(tick, plain) {
     if (!liveSession) return '00:00';
     const rs = liveSession.replay;
@@ -3206,17 +3207,26 @@
         else if (fr.attempted && fr.attempted[q.no]) { cls = 'zero'; txt = '0<small>/' + pts + '</small>'; }
         const isExp = expIdx >= 0;
         const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四', '五'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
-        return '<div class="lp-q ' + cls + (isExp ? ' exp' : '') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
+        return '<div class="lp-q ' + cls + (isExp ? ' exp' : ' th') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
       };
       const allQs = st.qs || [];
       const thList = allQs.filter(q => q.module !== expMod);
       const exList = allQs.filter(q => q.module === expMod);
+      const thPts = thList.reduce((n, q) => n + (q.points || 0), 0);
       const thCells = thList.map(q => buildCell(q, -1)).join('');
       const exCells = exList.map((q, i) => buildCell(q, i)).join('');
+      const thState = (expPhase || fr.done) ? '已结束' : '进行中';
+      const exState = expPhase ? (fr.done ? '已结束' : '进行中') : '待开始';
+      const thHtml = thList.length
+        ? '<div class="lp-sec lp-th' + (!expPhase && !fr.done ? ' now' : '') + '">'
+          + '<div class="lp-sec-head"><span class="lp-sec-tag th">' + LIVE_BOOK + '理论考试</span><span class="lp-sec-meta">' + thList.length + ' 题 · ' + thPts + ' 分 · 180 分钟</span><span class="lp-sec-state">' + thState + '</span></div>'
+          + '<div class="lp-sec-qs" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + thCells + '</div>'
+          + '</div>'
+        : '';
       const expHtml = exList.length
-        ? '<div class="lp-exp' + (expPhase ? ' now' : '') + '">'
-          + '<div class="lp-exp-head"><span class="lp-exp-tag">' + LIVE_FLASK + '实验考试</span><span class="lp-exp-meta">' + exList.length + ' 题 · 80 分 · 独立 60 分钟</span><span class="lp-exp-state">' + (expPhase ? '进行中' : '待开始') + '</span></div>'
-          + '<div class="lp-exp-qs" style="grid-template-columns:repeat(' + Math.min(3, exList.length) + ',minmax(0,1fr))">' + exCells + '</div>'
+        ? '<div class="lp-sec lp-exp' + (expPhase && !fr.done ? ' now' : '') + '">'
+          + '<div class="lp-sec-head"><span class="lp-sec-tag exp">' + LIVE_FLASK + '实验考试</span><span class="lp-sec-meta">' + exList.length + ' 题 · 80 分 · 独立 60 分钟</span><span class="lp-sec-state">' + exState + '</span></div>'
+          + '<div class="lp-sec-qs" style="grid-template-columns:repeat(' + Math.min(3, Math.max(1, exList.length)) + ',minmax(0,1fr))">' + exCells + '</div>'
           + '</div>'
         : '';
       const tals = (st.talents || []).map(id => {
@@ -3230,7 +3240,7 @@
       return '<div class="lp-card' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
         + '<div class="lp-top"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
         + '<div class="lp-now">' + curTxt + (thinkTxt ? '<span class="lp-think">' + thinkTxt + '</span>' : '') + '</div>'
-        + (thCells ? '<div class="lp-qs">' + thCells + '</div>' : '')
+        + thHtml
         + expHtml
         + (tals ? '<div class="lp-tals">' + tals + '</div>' : '')
         + '</div>';
@@ -3849,7 +3859,9 @@
             el.style.transition = 'none';
             el.style.transform = 'translateY(' + dy + 'px)';
             if (typeof requestAnimationFrame === 'function') {
-              requestAnimationFrame(() => { el.style.transition = 'transform .38s ease'; el.style.transform = ''; });
+              // 轮间隔很短时（实验 200ms / 周内考试 260ms）FLIP 也要跟着变短，避免卡片还没落位就进入下一轮
+              const dur = Math.max(80, Math.min(240, Math.round(liveTickMs() * 0.55)));
+              requestAnimationFrame(() => { el.style.transition = 'transform ' + dur + 'ms ease'; el.style.transform = ''; });
             }
           }
         });

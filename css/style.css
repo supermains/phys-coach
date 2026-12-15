@@ -2640,16 +2640,39 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 .lp-q.exp:not(.done):not(.part):not(.zero):not(.doing){background:#faf8ff;border-color:#e3ddf7}
 .lp-t{flex:0 0 46px}
 
-/* 实验题卡片：与学生卡里的理论题明显区分（紫色实验区 + 烧瓶标签） */
-.lp-exp{margin-top:7px;padding:6px 7px 7px;border:1px solid #d6cbff;border-radius:10px;background:#f8f5ff}
+/* 理论 / 实验两组题卡：结构、边框、留白完全对等，仅用主题色 + 图标区分 */
+.lp-sec{margin-top:7px;padding:6px 7px 7px;border:1px solid var(--line,#e6eaf1);border-radius:10px;background:var(--accent-soft-2,#fafbfe)}
+.lp-sec:first-of-type{margin-top:0}
+.lp-th{border-color:var(--accent-border,#d9e3f5);background:var(--accent-soft-2,#f8fbff)}
+.lp-exp{border-color:#d6cbff;background:#f8f5ff}
+.lp-sec.now{border-color:var(--accent-border-strong,#93b8ff);background:var(--accent-soft-2,#f6f9ff);box-shadow:0 0 0 2px var(--accent-soft,#eef3fe)}
 .lp-exp.now{border-color:#a48cf5;background:#f4efff;box-shadow:0 0 0 2px #ece5ff}
-.lp-exp-head{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:9px;color:#6b5a9c;min-width:0}
-.lp-exp-tag{display:inline-flex;align-items:center;gap:3px;background:#7c4dff;color:#fff;border-radius:5px;padding:1px 6px;font-weight:700;font-size:9px;white-space:nowrap;flex:none}
-.lp-exp-tag svg{color:#fff}
-.lp-exp-meta{color:#7a6ea9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lp-exp-state{margin-left:auto;color:#8a7fb0;font-weight:600;white-space:nowrap;flex:none}
-.lp-exp.now .lp-exp-state{color:#5b3fd6}
-.lp-exp-qs{display:grid;gap:5px}
+.lp-sec-head{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:9px;color:var(--muted,#7a6ea9);min-width:0}
+.lp-sec-tag{display:inline-flex;align-items:center;gap:3px;color:#fff;border-radius:5px;padding:1px 6px;font-weight:700;font-size:9px;white-space:nowrap;flex:none}
+.lp-sec-tag.th{background:var(--accent,#2f6fed)}
+.lp-sec-tag.exp{background:#7c4dff}
+.lp-sec-tag svg{color:#fff}
+.lp-sec-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-th .lp-sec-meta{color:var(--muted,#6b7c96)}
+.lp-exp .lp-sec-meta{color:#7a6ea9}
+.lp-sec-state{margin-left:auto;font-weight:600;white-space:nowrap;flex:none;color:var(--muted,#8a94a6)}
+.lp-th.now .lp-sec-state{color:var(--accent-ink,#1d4ed8)}
+.lp-exp.now .lp-sec-state{color:#5b3fd6}
+.lp-sec-qs{display:grid;gap:5px}
+/* 理论题卡：主题色左边条 + 主题色题号 */
+.lp-q.th{background:var(--accent-soft-2,#f8fbff);border-color:var(--accent-border,#d9e3f5);box-shadow:inset 3px 0 0 var(--accent-border-strong,#93b8ff)}
+.lp-q.th .lp-qn{color:var(--accent-ink,#1d4ed8);font-weight:700;font-size:9px}
+.lp-q.th .lp-qv{color:var(--ink,#0f172a);font-size:12.5px}
+.lp-q.th .lp-qv small{color:var(--muted,#94a3b8)}
+.lp-q.th.doing{border-color:var(--accent,#2f6fed);background:var(--accent-soft-2,#f3f7ff);box-shadow:0 0 0 1px var(--accent-border,#c7d7ff),inset 3px 0 0 var(--accent,#2f6fed)}
+.lp-q.th.doing::after{background:var(--accent,#2f6fed)}
+.lp-q.th.done{background:#f1fbf6;border-color:#a9dcc8;box-shadow:inset 3px 0 0 var(--accent-border-strong,#93b8ff)}
+.lp-q.th.done .lp-qv{color:#0b7a5b}
+.lp-q.th.part{background:#fff9ed;border-color:#eedbb0;box-shadow:inset 3px 0 0 var(--accent-border-strong,#93b8ff)}
+.lp-q.th.part .lp-qv{color:#a16207}
+.lp-q.th.zero{background:#fdf4f3;border-color:#f3d4cf;box-shadow:inset 3px 0 0 var(--accent-border-strong,#93b8ff)}
+.lp-q.th.zero .lp-qv{color:#c0392b}
+/* 实验题卡：紫色左边条 + 紫色题号/分数（结构与理论一致） */
 .lp-q.exp{background:#fcfbff;border-color:#d9cff7;box-shadow:inset 3px 0 0 #b9a8f0}
 .lp-q.exp .lp-qn{color:#5b3fd6;font-weight:700;font-size:9px}
 .lp-q.exp .lp-qv{color:#4a35b8;font-size:12.5px}
@@ -2663,6 +2686,9 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 .lp-q.exp.zero{background:#fdf4f3;border-color:#f3d4cf;box-shadow:inset 3px 0 0 #7c4dff}
 .lp-q.exp.zero .lp-qv{color:#c0392b}
 .qchip.exp{background:#f6f2ff;border-color:#cbbcf5;color:#5b3fd6}
+[data-theme="8bit"] .lp-sec{background:var(--card);border:2px solid var(--line)}
+[data-theme="8bit"] .lp-th{background:#f7f4ea}
 [data-theme="8bit"] .lp-exp{background:#f3efff;border-color:#7c4dff}
+[data-theme="8bit"] .lp-sec.now{box-shadow:inset 3px 0 0 var(--accent)}
 [data-theme="8bit"] .lp-exp.now{box-shadow:inset 3px 0 0 #7c4dff}
 [data-theme="8bit"] .qchip.exp{border-color:#7c4dff}
