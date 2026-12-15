@@ -1975,3 +1975,26 @@ body.auto-running .acts .act { pointer-events: none; }
   .row .mods{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px;row-gap:5px}
   .row .bar{max-width:none}
 }
+
+/* ============================== 学生卡信息行重排：天赋独立一行、压力条恢复宽度 ============================== */
+.row-main{display:grid;grid-template-columns:minmax(0,1fr) 104px 112px;gap:10px;align-items:center;flex-wrap:nowrap}
+.row-main .name{flex:none;max-width:none;min-width:0;overflow:hidden}
+.row-main .name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.row-main .stress{flex:none;width:104px;flex-direction:row;align-items:center;gap:6px;min-width:0}
+.row-main .stress .sv{font-size:11.5px;font-weight:700;min-width:20px;text-align:right;line-height:1;font-variant-numeric:tabular-nums}
+.row-main .stress .sbar{flex:1 1 auto;width:auto;max-width:none;height:6px;border-radius:0}
+.row-main .gcell{width:auto;flex:none}
+.row-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 1px;min-height:20px}
+.row-tags .tags-label{font-size:9.5px;color:var(--muted);letter-spacing:.06em;flex:none}
+.row-tags .talents{flex:1 1 auto;justify-content:flex-start;flex-wrap:wrap}
+.row-tags .talents.empty{color:var(--muted);font-size:10px}
+.row-tags .rcell{margin-left:auto;min-width:0;overflow:visible;text-align:right}
+.row-tags .risk{margin-left:0}
+@media (max-width:760px){
+  .row-main{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .row-main .name{grid-column:1 / -1}
+  .row-main .stress{width:auto;flex:1 1 auto;max-width:160px}
+  .row-main .gcell{width:100px}
+  .row-tags{margin-top:5px}
+  .row-tags .talents{flex-basis:auto}
+}

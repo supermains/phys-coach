@@ -1490,7 +1490,6 @@
           <div class="row-main">
           <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">${studentPoints(s)} 分 · 本周 ${acts} 次 · 熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
           ${renderStress(s)}
-          ${renderTalents(s)}<span class="rcell">${renderRetireRisk(s)}</span>
           <span class="gcell">
             <select class="gsel" data-move="${s.id}" ${(s.weekActs || 0) > 0 ? 'disabled' : ''}
                     title="${(s.weekActs || 0) > 0 ? `本周已参与 ${s.weekActs} 次，下周才能换组` : '调整分组'}"
@@ -1500,6 +1499,7 @@
 
           </span>
           </div>
+          <div class="row-tags"><span class="tags-label">天赋</span>${renderTalents(s)}<span class="rcell">${renderRetireRisk(s)}</span></div>
           <div class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</div>
         </div>
       `;
