@@ -2257,8 +2257,13 @@
       return { no: i + 1, module, style: pickStyle(module), points: p, tier: diff.tiers[Math.floor(Math.random() * diff.tiers.length)] };
     });
     if (expOn) {
-      const half = Math.floor(EXPERIMENT.points / 2);
-      [half, EXPERIMENT.points - half].forEach((pts) => {
+      // 实验考试：2~3 道题，总分固定 80 分（2 题 40+40；3 题 27+27+26）
+      const expCount = 2 + (Math.random() < 0.5 ? 1 : 0);
+      const basePts = Math.floor(EXPERIMENT.points / expCount);
+      const expPts = new Array(expCount).fill(basePts);
+      let expRest = EXPERIMENT.points - basePts * expCount;
+      for (let i = 0; expRest > 0; i++, expRest--) expPts[i] += 1;
+      expPts.forEach((pts) => {
         qs.push({ no: qs.length + 1, module: EXPERIMENT.module, style: null, points: pts, tier: diff.tiers[Math.floor(Math.random() * diff.tiers.length)], special: 'experiment' });
       });
     }
@@ -5645,15 +5650,17 @@
 
 
   /* ============================== 赛事实时回放（纯展示：结果先定、过程后演） ============================== */
-  /** 考试时长（分钟）：所有正式比赛与周内考试统一 3 小时（180 分钟） */
+  /** 理论考试统一 3 小时；若卷面含实验题，另有独立实验考试 1 小时（见 buildLiveReplay.sessions） */
   function liveDurationOf(kind, rec) {
     return 180;
   }
+  const LIVE_EXP_MIN = 60;   // 实验考试独立 1 小时（2~3 题 / 80 分）
 
   /**
    * 生成考试过程回放（纯函数、确定性、不参与计分）。
    * - 结果先定：每题得分严格等于 en.qs[].score，最终总分严格等于 en.total（差额用「最终核算」事件对齐）
-   * - 过程后演：选题顺序按预期得分率；时间片 5 分钟、总时长 180 分钟；状态类天赋只影响顺序/跳题/快慢，不改分数
+   * - 过程后演：理论 180 分钟（36 轮 × 5 分钟）+ 有实验题时独立实验 60 分钟（12 轮）；
+   *   理论题按预期得分率排序，实验题按卷面顺序（不跳过）；状态类天赋只影响顺序/跳题/快慢，不改分数
    * @param {string} kind 'contest' | 'exam'
    * @param {object} rec  lastContest / contestHistory 项，或 lastExam
    * @param {object} [opts] { title }
@@ -5663,8 +5670,16 @@
     const paper = Array.isArray(rec && rec.paper) ? rec.paper : [];
     const entries = ((kind === 'exam' ? (rec && rec.entries) : (rec && rec.results)) || []).slice();
     const tickMin = 5;
-    const durationMin = liveDurationOf(kind, rec);
-    const ticks = Math.max(6, Math.round(durationMin / tickMin));
+    const THEORY_MIN = 180;
+    const expModule = (typeof EXPERIMENT !== 'undefined' && EXPERIMENT && EXPERIMENT.module) || '实验操作';
+    const isExpQ = q => !!(q && (q.special === 'experiment' || q.module === expModule));
+    const hasExp = entries.some(en => (en.qs || []).some(isExpQ)) || paper.some(isExpQ);
+    const theoryTicks = Math.round(THEORY_MIN / tickMin);                 // 36
+    const expTicks = hasExp ? Math.round(LIVE_EXP_MIN / tickMin) : 0;     // 12
+    const totalTicks = theoryTicks + expTicks;
+    const sessions = [{ kind: 'theory', name: '理论考试', durationMin: THEORY_MIN, tickMin, ticks: theoryTicks, startTick: 0, endTick: theoryTicks }];
+    if (hasExp) sessions.push({ kind: 'experiment', name: '实验考试', durationMin: LIVE_EXP_MIN, tickMin, ticks: expTicks, startTick: theoryTicks, endTick: totalTicks });
+    const durationMin = THEORY_MIN + (hasExp ? LIVE_EXP_MIN : 0);
     const title = o.title || (rec && (rec.title || rec.name)) || '考试';
     const styleShort = (id) => { const st = (typeof STYLE_DEFS !== 'undefined' ? STYLE_DEFS : []).find(x => x.id === id); return st ? st.short : ''; };
     const students = [];
@@ -5677,44 +5692,63 @@
       const stress = typeof en.stressNow === 'number' ? en.stressNow : 0;
       const blanks = new Set(Array.isArray(marks.blanks) ? marks.blanks : []);
       const ev = [];
-      const clampT = t => Math.max(0, Math.min(ticks - 1, Math.round(t)));
+      const clampT = t => Math.max(0, Math.min(totalTicks - 1, Math.round(t)));
       const add = (tick, type, text, extra) => ev.push(Object.assign({ tick: clampT(tick), type, text }, extra || {}));
-      const qinfo = qs.map(q => {
+      const annotate = q => {
         const pts = Math.max(1, q.points || 1);
         const exp = typeof q.exp === 'number' ? q.exp : (q.score || 0);
         return Object.assign({}, q, { pts, exp, rate: Math.max(0.05, Math.min(1, exp / pts)) });
-      });
+      };
+      const thInfo = qs.filter(q => !isExpQ(q)).map(annotate);
+      const exInfo = qs.filter(isExpQ).map(annotate);
       // 状态类天赋只影响过程表现（顺序 / 跳题 / 快慢），不改任何得分
       const fast = has('genius');
       const slowStart = has('night_owl');
       const sluggish = has('depression') && stress >= 60;
       const shaky = has('daiyu');
       const calm = (has('tough') && stress >= 60) || (has('optimist') && stress <= 60);
-      const order = qinfo.slice().sort((a, b) => (b.rate - a.rate) || ((a.no || 0) - (b.no || 0)));
-      const skipZero = !calm && !fast && (shaky || sluggish || stress >= 70);
-      const weights = order.map(q => Math.max(1, q.pts * (0.6 + (1 - q.rate) * 1.1) + (q.rate < 0.4 ? 1.5 : 0)));
-      const wsum = weights.reduce((a, b) => a + b, 0) || 1;
-      const budget = Math.max(4, Math.round(ticks * (fast ? 0.78 : (sluggish ? 0.86 : 0.92))));
+      const skipZero = !fast && !calm && (shaky || sluggish || stress >= 70);
+      const theoryOrder = thInfo.slice().sort((a, b) => (b.rate - a.rate) || ((a.no || 0) - (b.no || 0)));
       const blocks = [];
-      let cursor = 0;
-      for (let i = 0; i < order.length; i++) {
-        const q = order[i];
-        const zero = (q.score || 0) <= 0;
-        const blank = blanks.has(q.no);
-        if (zero && !blank && skipZero && i >= 1 && cursor < budget - 2) {
-          add(cursor, 'skip', `看了一眼 T${q.no} ${q.module}，先跳过`, { no: q.no });
-          blocks.push({ q, start: null, end: null, skipped: true });
-          continue;
-        }
-        let len = Math.max(1, Math.round(budget * weights[i] / wsum));
-        if (slowStart && i === 0) len += 1;
-        const start = Math.min(cursor, Math.max(0, ticks - 2));
-        const end = Math.min(ticks - 2, start + len - 1);
-        cursor = end + 1;
-        blocks.push({ q, start, end, skipped: false });
+      // ---- 理论考试：0 ~ 36 轮 ----
+      {
+        const weights = theoryOrder.map(q => Math.max(1, q.pts * (0.6 + (1 - q.rate) * 1.1) + (q.rate < 0.4 ? 1.5 : 0)));
+        const wsum = weights.reduce((a, b) => a + b, 0) || 1;
+        const budget = Math.max(4, Math.min(theoryTicks - 1, Math.round(theoryTicks * (fast ? 0.78 : (sluggish ? 0.86 : 0.92)))));
+        let cursor = 0;
+        theoryOrder.forEach((q, i) => {
+          const zero = (q.score || 0) <= 0;
+          const blank = blanks.has(q.no);
+          if (zero && !blank && skipZero && i >= 1 && cursor < budget - 2) {
+            add(cursor, 'skip', `看了一眼 T${q.no} ${q.module}，先跳过`, { no: q.no });
+            blocks.push({ q, start: null, end: null, skipped: true, session: 'theory' });
+            return;
+          }
+          let len = Math.max(1, Math.round(budget * weights[i] / wsum));
+          if (slowStart && i === 0) len += 1;
+          const start = Math.min(cursor, Math.max(0, theoryTicks - 2));
+          const end = Math.min(theoryTicks - 2, start + len - 1);
+          cursor = end + 1;
+          blocks.push({ q, start, end, skipped: false, session: 'theory' });
+        });
       }
+      // ---- 实验考试：独立 60 分钟（第 36 ~ 48 轮），按卷面顺序、不跳过 ----
+      if (exInfo.length) {
+        const wts = exInfo.map(q => Math.max(1, q.pts * (0.7 + (1 - q.rate) * 0.8)));
+        const wsum = wts.reduce((a, b) => a + b, 0) || 1;
+        const budget = Math.max(exInfo.length, Math.min(expTicks - 1, Math.round(expTicks * (fast ? 0.82 : 0.92))));
+        let cursor = theoryTicks;
+        exInfo.forEach((q, i) => {
+          const len = Math.max(1, Math.round(budget * wts[i] / wsum));
+          const start = Math.min(cursor, theoryTicks + Math.max(0, expTicks - 2));
+          const end = Math.min(totalTicks - 2, start + len - 1);
+          cursor = end + 1;
+          blocks.push({ q, start, end, skipped: false, session: 'experiment' });
+        });
+      }
+      // ---- 得分/事件 ----
       blocks.forEach(b => {
-        const q = b.q, no = q.no, pts = q.pts, total = q.score || 0;
+        const q = b.q, no = q.no, pts = b.q.pts, total = q.score || 0;
         if (b.skipped) return;
         const s = b.start, e = b.end;
         add(s, 'select', `开始 T${no} ${q.module}${q.style && styleShort(q.style) ? ' · ' + styleShort(q.style) : ''}`, { no });
@@ -5723,7 +5757,7 @@
           return;
         }
         if (total <= 0) {
-          add(e, 'info', `T${no} 卡住了，没拿到分${q.tag === 'down' ? '（发挥失常）' : ''}`, { no });
+          add(e, 'info', `T${no} ${q.module} 卡住了，没拿到分${q.tag === 'down' ? '（发挥失常）' : ''}`, { no });
           return;
         }
         const parts = [];
@@ -5753,7 +5787,7 @@
       });
       // 状态类天赋（过程风味；不影响分数）
       if (slowStart) add(0, 'state', '习惯性熬夜：打了个哈欠，开局有点慢热');
-      if (fast) add(1, 'talent', `归纳领域大神：一眼看出 T${order[0] ? order[0].no : 1} 的关键关系，做得更快`);
+      if (fast) add(1, 'talent', `归纳领域大神：一眼看出 T${theoryOrder[0] ? theoryOrder[0].no : 1} 的关键关系，做得更快`);
       if (has('tough') && stress >= 60) add(1, 'state', '抗压狂魔：越难越稳，心态没崩');
       if (has('optimist') && stress <= 60) add(1, 'state', '乐天派：笑着抖腿，手一点不抖');
       if (shaky && stress >= 60) add(0, 'state', '林黛玉：脸色发白，遇到难题容易先跳过');
@@ -5764,14 +5798,15 @@
         else add(0, 'state', '怯场者：有点紧张，深呼吸稳住');
       }
       if (marks.adrenaline && marks.adrenaline > 1.001) {
-        add(Math.round(ticks * 0.35), 'talent', `肾上腺素使用者 激发！进入状态，越做越顺（后续发挥 ×${marks.adrenaline.toFixed(2)}）`);
+        add(Math.round(theoryTicks * 0.35), 'talent', `肾上腺素使用者 激发！进入状态，越做越顺（后续发挥 ×${marks.adrenaline.toFixed(2)}）`);
       }
       if (marks.highStress) add(1, 'state', '压力偏高：思路有点发紧');
-      // 做完所有题目后继续检查到考试结束（不存在“提前交卷”）
-      const lastEnd = blocks.reduce((m, b) => Math.max(m, b.skipped ? 0 : (b.end || 0)), 0);
-      const checkStart = Math.min(ticks - 2, lastEnd + 1);
-      if (lastEnd <= ticks - 3) {
-        add(checkStart, 'sys', `做完所有题目，开始检查（剩余 ${Math.max(0, durationMin - checkStart * tickMin)} 分钟）`);
+      // 做完后的检查时段（不提前交卷）
+      const thEnd = blocks.reduce((m, b) => b.session === 'theory' && !b.skipped ? Math.max(m, b.end || 0) : m, 0);
+      if (theoryOrder.length && thEnd <= theoryTicks - 2) add(Math.min(theoryTicks - 2, thEnd + 1), 'sys', hasExp ? '做完理论题，开始检查' : '做完所有题目，开始检查');
+      if (exInfo.length) {
+        const exEnd = blocks.reduce((m, b) => b.session === 'experiment' && !b.skipped ? Math.max(m, b.end || 0) : m, 0);
+        if (exEnd <= totalTicks - 3) add(Math.min(totalTicks - 2, exEnd + 1), 'sys', '做完实验题，开始检查');
       }
       // 最终核算：直播总分严格等于真实总分（路线 / 怯场 / 取整）
       const sumQ = qs.reduce((n, q) => n + (q.score || 0), 0);
@@ -5781,14 +5816,14 @@
         if (typeof marks.route === 'number' && Math.abs(marks.route - 1) > 0.001) reasons.push(`路线修正 ×${marks.route.toFixed(2)}`);
         if (typeof marks.stageFright === 'number' && marks.stageFright < 0.999) reasons.push(`怯场修正 ×${marks.stageFright.toFixed(2)}`);
         if (!reasons.length) reasons.push('卷面核算');
-        add(ticks - 1, 'adjust', `最终核算：${reasons.join(' · ')} ${delta > 0 ? '+' : ''}${delta} 分`, { score: delta });
+        add(totalTicks - 1, 'adjust', `最终核算：${reasons.join(' · ')} ${delta > 0 ? '+' : ''}${delta} 分`, { score: delta });
       }
       // 生成逐 tick 快照
       ev.sort((a, b) => (a.tick - b.tick) || ((a.no || 0) - (b.no || 0)));
       const frames = [];
       let acc = 0;
       const qNow = {}, attempted = {}, skipped = {};
-      for (let t = 0; t < ticks; t++) {
+      for (let t = 0; t < totalTicks; t++) {
         ev.forEach(e => {
           if (e.tick !== t) return;
           if (e.type === 'select') attempted[e.no] = true;
@@ -5798,20 +5833,28 @@
         });
         let cur = null, curStart = 0;
         blocks.forEach(b => { if (!b.skipped && t >= b.start && t <= b.end) { cur = b.q.no; curStart = b.start; } });
-        const checking = cur === null && t > lastEnd && t < ticks - 1;
-        frames.push({ score: acc, cur, curStart, checking, qScores: Object.assign({}, qNow), attempted: Object.assign({}, attempted), skipped: Object.assign({}, skipped), done: t >= ticks - 1 });
+        const checking = cur === null && t < totalTicks - 1;
+        frames.push({ score: acc, cur, curStart, checking, qScores: Object.assign({}, qNow), attempted: Object.assign({}, attempted), skipped: Object.assign({}, skipped), done: t >= totalTicks - 1 });
       }
-      // 兜底：最终帧分数对齐真实总分（正常情况下已由 adjust 对齐）
       if (frames.length) frames[frames.length - 1].score = en.total || 0;
       const sid = en.sid || ('s' + enIdx);
       const name = en.name || ('学生' + (enIdx + 1));
-      students.push({ sid, name, total: en.total || 0, qs, talents, marks, frames, events: ev, order: order.map(q => q.no) });
+      students.push({ sid, name, total: en.total || 0, qs, talents, marks, frames, events: ev, order: theoryOrder.map(q => q.no), expOrder: exInfo.map(q => q.no) });
       ev.forEach(e => allLogs.push({ tick: e.tick, sid, name, type: e.type, text: e.text, order: enIdx }));
     });
     allLogs.sort((a, b) => (a.tick - b.tick) || (a.order - b.order));
-    allLogs.unshift({ tick: 0, type: 'sys', text: `开考：${students.length} 名考生进入考场，试卷 ${paper.length} 题 / ${EXAM_MAX} 分`, order: -1 });
-    allLogs.push({ tick: ticks - 1, type: 'sys', text: '考试结束，等待阅卷', order: 999 });
-    return { kind, id: rec && rec.id, week: rec && rec.week, title, durationMin, tickMin, ticks, students, logs: allLogs, lines: (rec && rec.lines) || [] };
+    const totalQ = paper.length || (students[0] ? students[0].qs.length : 0);
+    const firstQs = entries[0] && Array.isArray(entries[0].qs) ? entries[0].qs : [];
+    const expN = firstQs.filter(isExpQ).length;
+    const thN = firstQs.length - expN;
+    const intro = hasExp
+      ? `开考：${students.length} 名考生进入考场；理论考试 180 分钟（${thN} 题 / 240 分）+ 实验考试 60 分钟（${expN} 题 / 80 分）`
+      : `开考：${students.length} 名考生进入考场，试卷 ${totalQ} 题 / ${EXAM_MAX} 分`;
+    allLogs.unshift({ tick: 0, type: 'sys', text: intro, order: -1 });
+    if (hasExp) allLogs.push({ tick: theoryTicks, type: 'sys', text: `理论考试结束，进入实验考试（${LIVE_EXP_MIN} 分钟 / 80 分）`, order: -1 });
+    allLogs.push({ tick: totalTicks - 1, type: 'sys', text: '考试结束，等待阅卷', order: 999 });
+    allLogs.sort((a, b) => (a.tick - b.tick) || (a.order - b.order));
+    return { kind, id: rec && rec.id, week: rec && rec.week, title, durationMin, tickMin, ticks: totalTicks, theoryTicks, expTicks, hasExperiment: hasExp, sessions, students, logs: allLogs, lines: (rec && rec.lines) || [] };
   }
 
   window.GameEngine = {

@@ -3046,10 +3046,23 @@
     }
     return null;
   }
+  function liveSessionAt(tick) {
+    const rs = liveSession.replay;
+    const list = rs.sessions || [{ kind: 'theory', name: '理论考试', durationMin: rs.durationMin, tickMin: rs.tickMin, ticks: rs.ticks, startTick: 0, endTick: rs.ticks }];
+    const t = Math.max(0, Math.min(tick, rs.ticks - 1));
+    for (let i = 0; i < list.length; i++) if (t >= list[i].startTick && t < list[i].endTick) return { ses: list[i], idx: i, localTick: t - list[i].startTick };
+    const last = list[list.length - 1];
+    return { ses: last, idx: list.length - 1, localTick: Math.max(0, t - last.startTick) };
+  }
   function liveTickMs() {
     if (!liveSession) return 900;
-    // 统一 3 小时（36 轮 × 5 分钟）：省/全国完整直播约 32 秒，市预赛与周内考试轻量回放更快
-    const base = liveSession.kind === 'contest' ? (liveSession.rec.id === 'city' ? 360 : 900) : 260;
+    // 理论 180 分钟（36 轮）+ 有实验时独立实验 60 分钟（12 轮）；轻量回放用更快的轮间隔
+    const rs = liveSession.replay;
+    const info = liveSessionAt(Math.min(liveSession.tick, rs.ticks - 1));
+    const exp = info.ses && info.ses.kind === 'experiment';
+    const base = liveSession.kind === 'contest'
+      ? (liveSession.rec.id === 'city' ? 360 : (exp ? 420 : 900))
+      : (exp ? 200 : 260);
     return Math.max(80, Math.round(base / (liveSession.speed || 1)));
   }
   function stopLiveTimer() { if (liveSession && liveSession.timer) { clearInterval(liveSession.timer); liveSession.timer = null; } }
@@ -3062,8 +3075,13 @@
   function liveStep() {
     if (!liveSession || liveSession.stage !== 'live') { stopLiveTimer(); return; }
     if (!liveSession.playing) return;
-    if (liveSession.tick < liveSession.replay.ticks - 1) { liveSession.tick += 1; render(); }
-    else finishLive();
+    if (liveSession.tick < liveSession.replay.ticks - 1) {
+      const before = liveSessionAt(liveSession.tick).idx;
+      liveSession.tick += 1;
+      const after = liveSessionAt(liveSession.tick).idx;
+      render();
+      if (after !== before) startLiveTimer();   // 进入实验考试：切换轮间隔
+    } else finishLive();
   }
   function openLive(kind, rec, key) {
     if (!rec || !Engine.api.buildLiveReplay) return false;
@@ -3120,9 +3138,15 @@
   }
 
   /* ---------- 直播渲染 ---------- */
-  function liveTimeStr(tick) {
-    const min = Math.round((tick || 0) * ((liveSession && liveSession.replay.tickMin) || 5));
-    return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+  function liveTimeStr(tick, plain) {
+    if (!liveSession) return '00:00';
+    const rs = liveSession.replay;
+    const info = liveSessionAt(tick || 0);
+    const min = Math.round(info.localTick * (rs.tickMin || 5));
+    const mmss = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+    const multi = (rs.sessions || []).length > 1;
+    if (plain || !multi) return mmss;
+    return (info.ses.kind === 'experiment' ? '实' : '理') + mmss;
   }
   function liveSnapshot() {
     const rs = liveSession.replay;
@@ -3155,13 +3179,14 @@
     const rs = liveSession.replay, rec = liveSession.rec;
     const t = Math.min(liveSession.tick, rs.ticks - 1);
     const rows = liveSnapshot();
-    const elapsed = t * rs.tickMin;
-    const progress = Math.min(100, Math.round((t + 1) / rs.ticks * 100));
+    const sinfo = liveSessionAt(t);
+    const ses = sinfo.ses, sessTick = sinfo.localTick;
+    const progress = Math.min(100, Math.round((sessTick + 1) / ses.ticks * 100));
     const kindLabel = liveSession.kind === 'contest' ? '赛场直播' : '考试回看';
     const subParts = [weekInfo(rec.week).label];
     if (liveSession.kind === 'contest') subParts.push(rec.id === 'nation' ? '全国决赛' : rec.id === 'prov' ? '省复赛' : rec.id === 'city' ? '市预赛' : '正式比赛');
     else subParts.push(esc(rec.title || '考试'));
-    subParts.push(rs.durationMin + ' 分钟');
+    subParts.push((rs.sessions || []).length > 1 ? rs.sessions.map(x => x.name + ' ' + x.durationMin + ' 分钟').join(' + ') : rs.durationMin + ' 分钟');
     const cards = rows.map(({ st, rank, fr }) => {
       const cur = fr.cur ? (st.qs || []).find(q => q.no === fr.cur) : null;
       const curTxt = fr.done ? '<span class="lp-done">考试结束</span>'
@@ -3176,7 +3201,8 @@
         else if (got > 0) { cls = 'part'; txt = got + '<small>/' + pts + '</small>'; }
         else if (fr.skipped && fr.skipped[q.no]) { cls = 'skip'; txt = '跳过'; }
         else if (fr.attempted && fr.attempted[q.no]) { cls = 'zero'; txt = '0<small>/' + pts + '</small>'; }
-        return '<div class="lp-q ' + cls + '"><div class="lp-qn">T' + q.no + ' ' + esc(q.module) + '</div><div class="lp-qv">' + txt + '</div></div>';
+        const expQ = q.module === ((typeof EXPERIMENT !== 'undefined' && EXPERIMENT && EXPERIMENT.module) || '实验操作');
+        return '<div class="lp-q ' + cls + (expQ ? ' exp' : '') + '"><div class="lp-qn">T' + q.no + ' ' + (expQ ? '实验' : esc(q.module)) + '</div><div class="lp-qv">' + txt + '</div></div>';
       }).join('');
       const tals = (st.talents || []).map(id => {
         const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
@@ -3203,16 +3229,17 @@
       + '<div class="live-panel" role="dialog" aria-modal="true" aria-label="' + esc(rs.title) + ' 直播">'
       + '<div class="live-head">'
       + '<span class="live-badge"><i></i>直播中</span>'
+      + '<span class="live-phase' + (ses.kind === 'experiment' ? ' exp' : '') + '">' + esc(ses.name) + '</span>'
       + '<div class="live-titlebox"><div class="live-title">' + esc(rs.title) + ' · ' + kindLabel + '</div><div class="live-sub">' + subParts.join(' · ') + '</div></div>'
       + '<div class="live-head-right">'
-      + '<span class="live-clock">已考 ' + liveTimeStr(t) + '</span>'
+      + '<span class="live-clock">已考 ' + liveTimeStr(t, true) + '</span>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-pause="1">' + (liveSession.playing ? '暂停' : '继续') + '</button>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-speed="' + (liveSession.speed === 1 ? 2 : liveSession.speed === 2 ? 4 : 1) + '" title="切换直播速度">' + liveSession.speed + '×</button>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button>'
       + '</div></div>'
-      + '<div class="live-progress"><div class="live-bar"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(rs.durationMin / 2) + ' 分</span><span>' + rs.durationMin + ' 分</span></div></div>'
+      + '<div class="live-progress"><div class="live-bar' + (ses.kind === 'experiment' ? ' exp' : '') + '"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(ses.durationMin / 2) + ' 分</span><span>' + ses.durationMin + ' 分</span></div></div>'
       + '<div class="live-body">'
-      + '<div class="live-left"><div class="live-sec">' + (liveSession.kind === 'contest' ? '本校考生' : '本场考生') + ' · 实时得分 <span>第 ' + (t + 1) + ' / ' + rs.ticks + ' 轮 · 每轮 ' + rs.tickMin + ' 分钟</span></div><div class="live-cards">' + cards + '</div></div>'
+      + '<div class="live-left"><div class="live-sec">' + (liveSession.kind === 'contest' ? '本校考生' : '本场考生') + ' · 实时得分 <span>' + esc(ses.name) + ' 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮 · 每轮 ' + rs.tickMin + ' 分钟</span></div><div class="live-cards">' + cards + '</div></div>'
       + '<div class="live-right"><div class="live-sec">' + (liveSession.kind === 'contest' ? '赛场日志' : '考试日志') + '</div><div class="live-log" id="liveLog">' + logs + '</div></div>'
       + '</div>'
       + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩；可随时暂停 / 快进 / 跳过。</span>'
@@ -3292,7 +3319,7 @@
       + '<div class="live-sec">奖金结算</div>'
       + '<div class="rv-money">' + (moneyRows || '<div><span>本场无奖金</span><b>+¥0</b></div>') + '<div class="rv-sum"><span>本场合计（含 ×1.25 结算）</span><b>+¥' + (rec.reward || 0) + '</b></div></div>'
       + (artHtml ? '<div class="live-sec">里程碑</div>' + artHtml : '')
-      + '<div class="rv-note">' + (isNation ? '全国决赛放榜：金牌 / 银牌 / 铜牌线 + 集训队名单，并播放对应的里程碑插画。' : '省复赛放榜：省一 / 省二 / 省队线；晋级者进入全国决赛。') + '</div>'
+      + '<div class="rv-note">' + (isNation ? '全国决赛放榜：金牌 / 银牌 / 铜牌线 + 集训队名单，并播放对应的里程碑插画。' : '省复赛放榜：省一 / 省二 / 省队线；晋级者进入全国决赛。') + ((rec.paper || []).some(q => q && (q.special === 'experiment' || q.module === '实验操作')) ? '<br>卷面含实验操作 80 分：理论 240 分（3 小时）+ 实验 80 分（独立 1 小时，2~3 题）。' : '') + '</div>'
       + '</div></div>'
       + '<div class="live-foot"><span class="live-hint">放榜结束后可回看直播过程，或进入成绩单继续游戏。</span>'
       + '<button class="btn-ghost" type="button" data-live-again="1">回看直播</button>'

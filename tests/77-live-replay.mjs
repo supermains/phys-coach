@@ -163,8 +163,94 @@ G.reset({ neutral: true });
   if (withFright) check(withFright.marks.stageFright < 1 && withFright.marks.stageFright >= 0.9, `怯场倍率异常：${withFright.marks.stageFright}`);
 }
 
+
+/* ---------- 实验考试：理论 3 小时 + 实验独立 1 小时（2~3 题 / 80 分） ---------- */
+{
+  const expMod = (G.constants && G.constants.EXPERIMENT && G.constants.EXPERIMENT.module) || '实验操作';
+  const paperE = [
+    { no: 1, module: '力学', style: 'est', tier: 'B', points: 120 },
+    { no: 2, module: '电磁学', style: 'sym', tier: 'B', points: 120 },
+    { no: 3, module: expMod, style: null, tier: 'B', points: 27, special: 'experiment' },
+    { no: 4, module: expMod, style: null, tier: 'B', points: 27, special: 'experiment' },
+    { no: 5, module: expMod, style: null, tier: 'C', points: 26, special: 'experiment' }
+  ];
+  const qOf = (q, sc, ex, tg) => ({ no: q.no, module: q.module, style: q.style, tier: q.tier, points: q.points, score: sc, exp: ex, tag: tg || '' });
+  const expRec = {
+    id: 'prov', name: '省复赛', week: 102, paper: paperE,
+    results: [
+      // 实验生：理论 80+100，实验 20+20+0；实验题 3 不跳过（即使 0 分）
+      mkRes('e1', '实验生', [qOf(paperE[0], 80, 70), qOf(paperE[1], 100, 90), qOf(paperE[2], 20, 18), qOf(paperE[3], 20, 18), qOf(paperE[4], 0, 10, 'down')], 220,
+        { talents: ['daiyu'], stressNow: 80, marks: { blanks: [], stageFright: 1, adrenaline: 1, route: 1, highStress: true } }),
+      mkRes('e2', '理论生', [qOf(paperE[0], 100, 90), qOf(paperE[1], 100, 90), qOf(paperE[2], 10, 10), qOf(paperE[3], 0, 0, 'down'), qOf(paperE[4], 5, 5)], 215,
+        { talents: ['tough'], stressNow: 50, marks: { blanks: [4], stageFright: 1, adrenaline: 1, route: 1, highStress: false } })
+    ]
+  };
+  const er2 = E.buildLiveReplay('contest', expRec, {});
+  check(er2.durationMin === 240 && er2.ticks === 48, `含实验的考试总时长/轮数不对：${er2.durationMin} 分 / ${er2.ticks} 轮`);
+  check(er2.sessions.length === 2 && er2.sessions[0].name === '理论考试' && er2.sessions[0].durationMin === 180 && er2.sessions[0].ticks === 36, '理论考试分段不对（应 180 分 / 36 轮）');
+  check(er2.sessions[1].name === '实验考试' && er2.sessions[1].durationMin === 60 && er2.sessions[1].ticks === 12 && er2.sessions[1].startTick === 36, '实验考试分段不对（应独立 60 分 / 12 轮，从第 36 轮开始）');
+  const e1 = er2.students.find(x => x.sid === 'e1');
+  check(e1.frames.length === 48, '含实验回放帧数不等于总轮数 48');
+  check(e1.frames[35].qScores[3] === undefined && !e1.frames[35].attempted[3], '理论考试阶段不应开始做实验题');
+  check(e1.frames[47].score === 220, '含实验回放最终总分未对齐 220');
+  check(e1.events.filter(e => e.type === 'select' && e.no >= 3).every(e => e.tick >= 36), '实验题不应在理论阶段开始');
+  check(e1.events.filter(e => e.type === 'select' && e.no <= 2).every(e => e.tick < 36), '理论题不应排到实验阶段');
+  check(!e1.events.some(e => e.type === 'skip' && e.no >= 3), '实验题不应被跳过（即使 0 分/林黛玉+高压）');
+  check(e1.events.some(e => e.type === 'select' && e.no === 5) && e1.events.some(e => e.type === 'info' && e.no === 5), '实验 0 分题也应体现“做了但没拿到分”');
+  check(er2.logs.some(l => /理论考试结束，进入实验考试/.test(l.text) && l.tick === 36), '缺少理论→实验的转场日志');
+  check(er2.logs.some(l => /实验考试 60 分钟/.test(l.text)), '开考日志没有说明实验考试 60 分钟');
+  check(!er2.logs.some(l => /提前交卷/.test(l.text)), '含实验回放不应出现提前交卷');
+  // 实验 2 题（40+40）也能回放
+  const paperE2 = [paperE[0], { no: 2, module: expMod, style: null, tier: 'B', points: 40, special: 'experiment' }, { no: 3, module: expMod, style: null, tier: 'B', points: 40, special: 'experiment' }];
+  const er3 = E.buildLiveReplay('contest', { id: 'prov', name: '省复赛', week: 102, paper: paperE2, results: [mkRes('z', '两题生', [qOf(paperE2[0], 120, 110), qOf(paperE2[1], 40, 40), qOf(paperE2[2], 20, 20)], 180)] }, {});
+  check(er3.sessions.length === 2 && er3.ticks === 48 && er3.students[0].frames[47].score === 180, '实验 2 题（40+40）回放不一致');
+}
+
+/* ---------- 引擎：实验题 2~3 题、总分 80；理论 240 + 实验 80 = 320；周内考试含实验时回放分两段 ---------- */
+{
+  const API = E;
+  G.reset({ neutral: true });
+  const st = G.getState();
+  const y5 = API.effectiveWeekOfGen(2) + 1;
+  st.week = y5;
+  let counts = { 2: 0, 3: 0 }, badSum = 0, badTheory = 0, badTotal = 0;
+  const MODS = ['力学', '电磁学', '热学', '光学', '近代物理'];
+  for (let i = 0; i < 24; i++) {
+    const p = API.makePaper(MODS.slice(), 'semi', {});
+    const expQ = p.filter(q => q.special === 'experiment');
+    const thQ = p.filter(q => q.special !== 'experiment');
+    counts[expQ.length] = (counts[expQ.length] || 0) + 1;
+    if (expQ.reduce((n, q) => n + q.points, 0) !== 80) badSum++;
+    if (thQ.reduce((n, q) => n + q.points, 0) !== 240) badTheory++;
+    if (p.reduce((n, q) => n + q.points, 0) !== 320) badTotal++;
+    if (!expQ.every(q => q.points > 0 && q.style == null && q.module === (G.constants.EXPERIMENT.module || '实验操作'))) badSum++;
+  }
+  check(counts[2] > 0 && counts[3] > 0, `实验题应为 2~3 题随机：2 题 ${counts[2]} 次，3 题 ${counts[3]} 次`);
+  check(Object.keys(counts).every(k => k === '2' || k === '3'), '出现了非 2~3 题的实验题数量：' + JSON.stringify(counts));
+  check(badSum === 0, '实验题总分不是 80 / 题目字段不对');
+  check(badTheory === 0, '含实验时理论题总分不是 240');
+  check(badTotal === 0, '整卷总分不是 320');
+
+  // 周内综合考试（复赛难度，改革后）也含实验题 → 回放两段
+  const st2 = G.getState();
+  st2.week = y5;
+  st2.money = 9000; st2.stamina = 3;
+  st2.ui.diff = 'semi';
+  st2.students.forEach(s => { s.sick = false; s.stress = 5; s.weekActs = 7; s.talents = []; s.xp = { 力学: 500, 电磁学: 500, 热学: 500, 光学: 500, 近代物理: 500 }; s.prof = { 力学: 60, 电磁学: 60, 热学: 60, 光学: 60, 近代物理: 60, [G.constants.EXPERIMENT.module || '实验操作']: 40 }; });
+  G.act('fullExam', '力学', st2.students[0].id);
+  const ex = G.getState().lastExam;
+  const exExp = (ex.paper || []).filter(q => q.special === 'experiment');
+  check(exExp.length >= 2 && exExp.length <= 3 && exExp.reduce((n, q) => n + q.points, 0) === 80, '周内综合考试实验题配置不对');
+  const exRep = E.buildLiveReplay('exam', ex, {});
+  check(exRep.sessions.length === 2 && exRep.ticks === 48 && exRep.durationMin === 240, '含实验的周内考试回放没有分两段（理论 180 + 实验 60）');
+  for (const en of ex.entries) {
+    const rs = exRep.students.find(x => x.sid === en.sid);
+    check(rs && rs.frames[rs.frames.length - 1].score === en.total, `${en.name} 含实验考试回放总分不一致`);
+  }
+}
+
 if (fail.length) {
   console.error('FAIL 赛事实时回放：\n - ' + fail.join('\n - '));
   process.exit(1);
 }
-console.log('PASS 赛事实时回放：marks / 分数线 / 回放一致性 / 状态类天赋过程影响 全部通过');
+console.log('PASS 赛事实时回放：marks / 分数线 / 回放一致性 / 状态类天赋过程影响 / 实验考试（理论 3h + 实验 1h）全部通过');

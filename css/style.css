@@ -2631,3 +2631,11 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
   .rv-stamp.none{font-size:10px}
   .rv-steps{display:none}
 }
+
+/* 实验考试阶段（理论 3h + 实验 1h） */
+.live-phase{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:var(--accent-soft,#eef3fe);color:var(--accent-ink,#1d4ed8);border:1px solid var(--accent-border,#c7d7ff);font-size:10.5px;font-weight:700;white-space:nowrap}
+.live-phase.exp{background:#f3efff;color:#5b3fd6;border-color:#d6cbff}
+.live-bar.exp i{background:#7c4dff}
+.lp-q.exp .lp-qn{color:#6d5bd0}
+.lp-q.exp:not(.done):not(.part):not(.zero):not(.doing){background:#faf8ff;border-color:#e3ddf7}
+.lp-t{flex:0 0 46px}
