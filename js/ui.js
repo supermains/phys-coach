@@ -1253,6 +1253,7 @@
   }
 
   function showAchievementToasts() {
+    if (uiState.startScreen) return;
     if (typeof document === 'undefined' || !document.body || !document.createElement) return;
     const list = takeAchievementToasts();
     list.forEach((a, i) => {
@@ -2897,8 +2898,34 @@
         <button class="btn-ghost" data-help-skip="1" type="button">跳过</button>
       </div>`;
   }
+  /* ===== 标题页 ===== */
+  function renderStartScreen() {
+    if (!uiState.startScreen) return '';
+    const hasSave = !!(state && state.week > 1);
+    return `<div class="start-overlay" role="dialog" aria-modal="true" aria-label="标题页">
+      <div class="start-panel">
+        <div class="start-art-wrap">
+          <img class="start-art" src="assets/art/title-scene.png" alt="晚自习的物理竞赛教室：教练在黑板前讲课，学生在课桌前做题" draggable="false">
+          <div class="start-badge">8-BIT · 物理竞赛经营</div>
+        </div>
+        <div class="start-body">
+          <div class="start-kicker">PHYSICS OLYMPIAD COACH</div>
+          <h1 class="start-title">物理竞赛教练模拟器</h1>
+          <p class="start-tagline">从县中起步，用三年带出一支省队。<br>每周 3 点体力，训练、考试、比赛、招生，全由你决定。</p>
+          <div class="start-actions">
+            <button class="start-btn primary" type="button" data-start-continue="1">${hasSave ? '继续游戏' : '进入游戏'}</button>
+            <button class="start-btn" type="button" data-start-new="1">新开一局</button>
+            <button class="start-btn" type="button" data-seed-open="1">挑战种子</button>
+            <button class="start-btn ghost" type="button" data-start-help="1">快速开始</button>
+          </div>
+          <div class="start-foot">进度保存在本机浏览器 · 建议桌面横屏游玩 · 每局约 20~40 分钟</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
   function renderHelp() {
-    const autoTutorial = !state.tutorialDone && state.week === 1;
+    const autoTutorial = !state.tutorialDone && state.week === 1 && !uiState.startScreen;
     if (!uiState.helpOpen && !autoTutorial) return '';
     const sections = helpSections();
     if (!sections.length) return '';
@@ -3251,7 +3278,7 @@
     return `
       <div class="card reform-banner${preview ? ' is-preview' : ''}">
         <div class="card-head">
-          <span class="card-title">📜 考纲改革 · 第 ${gen} 代</span>
+          <span class="card-title">考纲改革 · 第 ${gen} 代</span>
           <span class="card-note">${countdown}</span>
         </div>
         <div class="reform-body">
@@ -3264,6 +3291,7 @@
   }
 
   function showMilestoneToasts() {
+    if (uiState.startScreen) return;
     if (typeof document === 'undefined' || !document.body || !document.createElement) return;
     takeMilestoneToasts().forEach((m, i) => {
       const el = document.createElement('div');
@@ -3372,6 +3400,7 @@
       ${renderEventModal()}
       ${renderSchoolEventModal()}
       ${renderProfileModal()}
+      ${renderStartScreen()}
       ${renderHelp()}
     `;
 
@@ -3512,7 +3541,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-sfx-toggle],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
@@ -3602,6 +3631,18 @@
       }
       if (el.dataset.autoSummaryOpen) { uiState.autoSummaryOpen = true; render(); return; }
       if (el.dataset.restart) { resetGame(); return; }
+      if (el.dataset.startOpen) {
+        const m = document.querySelector && document.querySelector('.top-menu');
+        if (m) m.open = false;
+        uiState.startScreen = true; uiState.helpOpen = false; render(); return;
+      }
+      if (el.dataset.startContinue) { uiState.startScreen = false; uiState.helpOpen = false; render(); return; }
+      if (el.dataset.startNew) {
+        const yes = typeof confirm === 'function' ? confirm('新开一局会覆盖当前存档，继续？') : true;
+        if (yes) { resetGame(); uiState.startScreen = false; render(); }
+        return;
+      }
+      if (el.dataset.startHelp) { openHelp('quickstart'); return; }
       if (el.dataset.helpOpen) { openHelp('quickstart'); return; }
       if (el.dataset.helpClose) { closeHelp(); return; }
       if (el.dataset.helpSection) { openHelp(el.dataset.helpSection); return; }

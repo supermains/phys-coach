@@ -54,6 +54,8 @@
     uiState.helpSection = deepHelp;
     state.tutorialDone = true;
   }
+  // 首次访问（没有存档、也不是挑战链接）：先显示标题页
+  if (!loaded && !freshStarted && !deepHelp) uiState.startScreen = true;
   save();
   U.renderFoot();
   U.render();

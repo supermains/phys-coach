@@ -8,3 +8,6 @@ deploy/config.env
 # coscli 运行产物
 coscli.log
 coscli_output/
+
+# 像素画生成中间产物
+pixel-art/
