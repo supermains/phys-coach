@@ -5645,17 +5645,15 @@
 
 
   /* ============================== 赛事实时回放（纯展示：结果先定、过程后演） ============================== */
-  /** 比赛时长（分钟）：市预赛 120、省复赛/全国决赛 180；周内考试按难度 90/120/150 */
+  /** 考试时长（分钟）：所有正式比赛与周内考试统一 3 小时（180 分钟） */
   function liveDurationOf(kind, rec) {
-    if (kind === 'exam') return ({ prelim: 90, semi: 120, final: 150 })[rec && rec.diff] || 120;
-    if (rec && rec.id === 'city') return 120;
     return 180;
   }
 
   /**
    * 生成考试过程回放（纯函数、确定性、不参与计分）。
    * - 结果先定：每题得分严格等于 en.qs[].score，最终总分严格等于 en.total（差额用「最终核算」事件对齐）
-   * - 过程后演：选题顺序按预期得分率；时间片 5 分钟；状态类天赋只影响顺序/跳题/快慢，不改分数
+   * - 过程后演：选题顺序按预期得分率；时间片 5 分钟、总时长 180 分钟；状态类天赋只影响顺序/跳题/快慢，不改分数
    * @param {string} kind 'contest' | 'exam'
    * @param {object} rec  lastContest / contestHistory 项，或 lastExam
    * @param {object} [opts] { title }
@@ -5769,11 +5767,11 @@
         add(Math.round(ticks * 0.35), 'talent', `肾上腺素使用者 激发！进入状态，越做越顺（后续发挥 ×${marks.adrenaline.toFixed(2)}）`);
       }
       if (marks.highStress) add(1, 'state', '压力偏高：思路有点发紧');
-      // 提前交卷
+      // 做完所有题目后继续检查到考试结束（不存在“提前交卷”）
       const lastEnd = blocks.reduce((m, b) => Math.max(m, b.skipped ? 0 : (b.end || 0)), 0);
-      if (fast || lastEnd <= ticks - 5) {
-        const ef = Math.min(ticks - 2, Math.max(lastEnd + 1, Math.round(ticks * 0.8)));
-        add(ef, 'sys', `做完所有题目，提前交卷（剩余 ${Math.max(0, durationMin - ef * tickMin)} 分钟）`);
+      const checkStart = Math.min(ticks - 2, lastEnd + 1);
+      if (lastEnd <= ticks - 3) {
+        add(checkStart, 'sys', `做完所有题目，开始检查（剩余 ${Math.max(0, durationMin - checkStart * tickMin)} 分钟）`);
       }
       // 最终核算：直播总分严格等于真实总分（路线 / 怯场 / 取整）
       const sumQ = qs.reduce((n, q) => n + (q.score || 0), 0);
@@ -5800,7 +5798,8 @@
         });
         let cur = null, curStart = 0;
         blocks.forEach(b => { if (!b.skipped && t >= b.start && t <= b.end) { cur = b.q.no; curStart = b.start; } });
-        frames.push({ score: acc, cur, curStart, qScores: Object.assign({}, qNow), attempted: Object.assign({}, attempted), skipped: Object.assign({}, skipped), done: t >= ticks - 1 });
+        const checking = cur === null && t > lastEnd && t < ticks - 1;
+        frames.push({ score: acc, cur, curStart, checking, qScores: Object.assign({}, qNow), attempted: Object.assign({}, attempted), skipped: Object.assign({}, skipped), done: t >= ticks - 1 });
       }
       // 兜底：最终帧分数对齐真实总分（正常情况下已由 adjust 对齐）
       if (frames.length) frames[frames.length - 1].score = en.total || 0;

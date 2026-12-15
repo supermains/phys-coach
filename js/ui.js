@@ -3048,7 +3048,8 @@
   }
   function liveTickMs() {
     if (!liveSession) return 900;
-    const base = liveSession.kind === 'contest' ? (liveSession.rec.id === 'city' ? 520 : 900) : 360;
+    // 统一 3 小时（36 轮 × 5 分钟）：省/全国完整直播约 32 秒，市预赛与周内考试轻量回放更快
+    const base = liveSession.kind === 'contest' ? (liveSession.rec.id === 'city' ? 360 : 900) : 260;
     return Math.max(80, Math.round(base / (liveSession.speed || 1)));
   }
   function stopLiveTimer() { if (liveSession && liveSession.timer) { clearInterval(liveSession.timer); liveSession.timer = null; } }
@@ -3163,8 +3164,8 @@
     subParts.push(rs.durationMin + ' 分钟');
     const cards = rows.map(({ st, rank, fr }) => {
       const cur = fr.cur ? (st.qs || []).find(q => q.no === fr.cur) : null;
-      const curTxt = fr.done ? '<span class="lp-done">已交卷</span>'
-        : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : '<span class="lp-wait">审题中…</span>');
+      const curTxt = fr.done ? '<span class="lp-done">考试结束</span>'
+        : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查试卷中…</span>' : '<span class="lp-wait">审题中…</span>'));
       const thinkTxt = (!fr.done && cur) ? ('已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分') : '';
       const cells = (st.qs || []).map(q => {
         const got = fr.qScores[q.no] || 0;

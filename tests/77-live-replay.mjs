@@ -39,7 +39,7 @@ const baseRec = {
 const r1 = E.buildLiveReplay('contest', baseRec, {});
 const r2 = E.buildLiveReplay('contest', baseRec, {});
 check(JSON.stringify(r1) === JSON.stringify(r2), '回放不是确定性的（两次生成不一致）');
-check(r1.ticks === 24 && r1.durationMin === 120, `市预赛时长/轮数不对：${r1.durationMin} 分 / ${r1.ticks} 轮`);
+check(r1.ticks === 36 && r1.durationMin === 180, `市预赛时长/轮数不对（应统一 3 小时）：${r1.durationMin} 分 / ${r1.ticks} 轮`);
 check(r1.students.length === 4, '回放学生数与参赛人数不一致');
 for (const st of r1.students) {
   const en = baseRec.results.find(x => x.sid === st.sid);
@@ -74,8 +74,10 @@ check(txt(evB).includes('林黛玉') && txt(evB).includes('压力偏高'), '状�
 check(txt(evC).includes('习惯性熬夜') && txt(evC).includes('乐天派'), '状态类天赋事件缺失（丙）');
 const evD = evOf('d');
 check(txt(evD).includes('抗压狂魔') && !evD.some(e => e.type === 'skip'), '抗压狂魔应稳住心态、不跳题');
-// 甲：大神 → 提前交卷
-check(txt(evOf('a')).includes('归纳领域大神') && txt(evOf('a')).includes('提前交卷'), '大神没有体现更快的做题节奏');
+// 甲：大神 → 更早做完并进入检查；不存在“提前交卷”
+check(txt(evOf('a')).includes('归纳领域大神') && txt(evOf('a')).includes('开始检查'), '大神没有体现更快的做题节奏（应更早进入检查）');
+check(!r1.logs.some(l => /提前交卷/.test(l.text)) && !r1.students.some(st => st.events.some(e => /提前交卷/.test(e.text))), '回放里不应出现“提前交卷”');
+check(!r1.students.some(st => st.frames.some(f => f.done && f.cur)), '最后一轮不应仍在做题');
 // 最终核算：总分对齐（甲：sum=92 vs total=92，路线 +4% 已计入 qs；delta=0 时不应出现核算行；乙/丙同理）
 for (const st of r1.students) {
   const en = baseRec.results.find(x => x.sid === st.sid);
@@ -98,7 +100,7 @@ const examRec = {
   ]
 };
 const er = E.buildLiveReplay('exam', examRec, {});
-check(er.durationMin === 90 && er.ticks === 18, `周内考试时长不对：${er.durationMin} 分 / ${er.ticks} 轮`);
+check(er.durationMin === 180 && er.ticks === 36, `周内考试时长不对（应统一 3 小时）：${er.durationMin} 分 / ${er.ticks} 轮`);
 const ex = er.students.find(s => s.sid === 'x');
 check(ex.frames[ex.frames.length - 1].score === 56, '怯场考试最终分未对齐真实总分 56');
 check(txt(ex.events).includes('怯场者 发作') && txt(ex.events).includes('怯场修正 ×0.93'), '考试怯场发作/修正事件缺失');
