@@ -109,15 +109,33 @@ const fundingOf = st => (st.log || []).filter(l => /教育局拨款/.test(l.text
   html = render();
   check(html.includes('is-deficit danger'), '赤字达到 6 周时没有危险高亮');
 
-  // 触发真实撤并：学年末（第 25 周）检查 deficits>=8
+  // 黄牌整改：首次一学年赤字 8 周 → 学年末黄牌警告（不撤并）；整改期内再犯 → 撤并
   reset();
   const st2 = G.getState();
   st2.week = 24;                // 推进第 24 周后进入学年末结算
   st2.money = 50000;
   st2.yearEval.deficits = 8;
   G.advance();
-  check(!!st2.ended, '一学年赤字 8 周后学年末没有撤并');
-  check(/8 周/.test(st2.ended.reason || ''), '撤并原因没有写明 8 周：' + (st2.ended && st2.ended.reason));
+  check(!st2.ended, '首次一学年赤字 8 周不应直接撤并（应先黄牌）');
+  check(!!st2.deficitWarn, '首次达 8 周后没有记录黄牌');
+  check((st2.log || []).some(l => /黄牌整改/.test(l.text)), '黄牌没有写入日志');
+  html = render();
+  check(html.includes('黄牌整改'), '顶部信息条/页面没有显示黄牌整改');
+  // 整改年回到 <8 周 → 解除黄牌
+  st2.week = 48;
+  st2.yearEval.deficits = 3;
+  G.advance();
+  check(!st2.ended && !st2.deficitWarn, '整改年赤字 <8 周应解除黄牌');
+  // 再次达 8 周（无黄牌在身）→ 仍是首次黄牌；再连续一年 8 周 → 撤并
+  st2.week = 72;
+  st2.yearEval.deficits = 8;
+  G.advance();
+  check(!st2.ended && !!st2.deficitWarn, '再次出现首犯应重新黄牌而非撤并');
+  st2.week = 96;
+  st2.yearEval.deficits = 8;
+  G.advance();
+  check(!!st2.ended, '整改期内再次一学年赤字 8 周后学年末没有撤并');
+  check(/8 周/.test(st2.ended.reason || '') && /整改/.test(st2.ended.reason || ''), '撤并原因没有写明 8 周/整改：' + (st2.ended && st2.ended.reason));
   html = render();
   check(html.includes('ending-tip') && /本学年赤字/.test(html), '撤并结局没有给出赤字提示');
 

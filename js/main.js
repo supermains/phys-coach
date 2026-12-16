@@ -89,6 +89,8 @@
     pauseClock: (reason) => { state.clock.suspended = true; state.clock.lastPause = reason || { key: 'manual', text: '手动暂停' }; save(); uiRender(); return true; },
     setPauseSetting: (k, v) => { if (!(k in CLOCK.pauseDefaults)) return false; state.clock.pauseSettings[k] = !!v; save(); uiRender(); return true; },
     upgradeLab: () => upgradeLab(),
+    downgradeLab: () => downgradeLab(),
+    downgradeFacility: id => downgradeFacilityLevel(id),
     reformInfo: () => reformInfo(),
     labLevel: () => labLevel(),
     reset: opts => resetGame(opts),

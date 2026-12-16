@@ -14,7 +14,7 @@
     profOf, styleProfOf, unlockedStyles, affinityOf, affinityPracticeOf, affinityKnown, bestDrillStyle, rotatingStyleFor, rotatingModuleFor, memLevelOf,
     coachBonus, bankBonus,
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
-    labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul,
+    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
@@ -191,7 +191,7 @@
     switch (lp.key) {
       case 'stress':
       case 'retire': return btn('data-tab="coach"', '去处理');
-      case 'money': return btn('data-tab="admin"', '去行政楼');
+      case 'money': return btn('data-tab="admin" data-admin-tab="facility"', '去降级/解雇止损');
       case 'recruit': return btn('data-tab="admin"', '去招生');
       case 'summary': return btn('data-auto-summary-open="1"', '查看小结');
       case 'contest':
@@ -542,7 +542,8 @@
       <div class="is-item${moneyCls}" title="${esc(moneyTitle)}">
         <span class="is-label">经费</span><span class="is-val">¥${state.money.toLocaleString('zh-CN')}</span>
       </div>
-      ${dz > 0 ? `<div class="is-item is-deficit${dz >= 5 ? ' danger' : ''}" title="一学年内累计赤字达到 8 周，学年末会被教育局撤并；每次周结算缺口记 1 周，可在帮助 → 办学评估查看"><span class="is-label">本学年赤字</span><span class="is-val">${dz}<small>/8 周</small></span></div>` : ''}
+      ${state.deficitWarn ? `<div class="is-item is-warn danger" title="上一学年累计赤字达 8 周，已发黄牌；本学年再达 8 周学年末撤并，回到 8 周以下则解除黄牌"><span class="is-label">黄牌整改</span><span class="is-val">再满 8 周撤并</span></div>` : ''}
+      ${dz > 0 ? `<div class="is-item is-deficit${dz >= 5 ? ' danger' : ''}" title="一学年内累计赤字达到 8 周会先黄牌整改；整改期内再达 8 周学年末撤并；每次周结算缺口记 1 周，可在帮助 → 办学评估查看"><span class="is-label">本学年赤字</span><span class="is-val">${dz}<small>/8 周</small></span></div>` : ''}
       <div class="is-item" title="${esc(bestTitle)}">
         <span class="is-label">最强学生</span><span class="is-val is-name">${best}</span>
       </div>
@@ -1086,6 +1087,11 @@
       const maint = maintenanceOf(key, lv);
       const repCost = repCostOf(key, lv + 1);
       const canBuy = state.money >= (next ? next.cost : 0) && (!repCost || state.reputation >= repCost);
+      const nextMaint = next ? maintenanceOf(key, lv + 1) : maint;
+      const upHint = next ? cashHint(nextMaint - maint, next.cost) : null;
+      const downMaint = lv >= 1 ? maintenanceOf(key, lv - 1) : 0;
+      const canDown = lv >= 1 && (maint - downMaint) > 0;
+      const downRep = canDown ? repCostOf(key, lv) : 0;
       cards.push(`
         <div class="fac">
           <div class="fac-info">
@@ -1095,9 +1101,11 @@
           </div>
           <div class="fac-action">
             ${next
-              ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost}${repCost ? ` · 关系点 ${repCost}` : ''}</button>`
-              : '<span class="fac-max">已满级</span>'}
+              ? `<div class="fac-btns"><button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost}${repCost ? ` · 关系点 ${repCost}` : ''}</button>${canDown ? `<button class="btn-ghost fac-down" data-facility-down="${key}" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${f.levels[lv].cost.toLocaleString('zh-CN')}${downRep ? ` + 关系点 ${downRep}` : ''}">临时降级 Lv.${lv - 1} · 省 ¥${maint - downMaint}/周</button>` : ''}</div>`
+              : (canDown ? `<div class="fac-btns"><span class="fac-max">已满级</span><button class="btn-ghost fac-down" data-facility-down="${key}" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${f.levels[lv].cost.toLocaleString('zh-CN')}${downRep ? ` + 关系点 ${downRep}` : ''}">临时降级 Lv.${lv - 1} · 省 ¥${maint - downMaint}/周</button></div>` : '<span class="fac-max">已满级</span>')}
             ${next && !canBuy ? `<div class="fac-maint bad">${shortfallText(next.cost, repCost)}</div>` : ''}
+            ${next && upHint ? `<div class="fac-cash${upHint.risk ? ' bad' : ''}">${upHint.risk ? '⚠ ' : ''}${cashHintText(upHint, nextMaint - maint)}</div>` : ''}
+            ${canDown ? `<div class="fac-cash">临时降级：省 ¥${maint - downMaint}/周 · 恢复 Lv.${lv} 需再付 ¥${f.levels[lv].cost.toLocaleString('zh-CN')}${downRep ? ` + 关系点 ${downRep}` : ''}</div>` : ''}
             <div class="fac-now">当前：${f.effect(cur)}</div>
             <div class="fac-maint">维护 ${maint ? '¥' + maint + '/周' : '无'}${lv >= 3 ? ' · 关系点 1 / 4 回合' : ''}</div>
             ${lv >= 3 ? (state.degraded && state.degraded[key] ? '<div class="fac-maint bad">关系点不足 · 效果降档中</div>' : '') : ''}
@@ -1147,6 +1155,11 @@
         const d = LAB_FACILITY.levels[i];
         return `<span class="fac-step ${lv >= i ? 'on' : ''}">Lv.${i} 知识 ${d.knowledgeCap} · 熟练 ${d.profCap}</span>`;
       }).join('');
+      const curLabMaint = lv > 0 ? labMaintenance() : 0;
+      const nextLabMaint = next ? (LAB_FACILITY.maintenance[lv + 1] || 0) : curLabMaint;
+      const labHint = next ? cashHint(nextLabMaint - curLabMaint, next.cost) : null;
+      const downLabMaint = lv >= 1 ? (LAB_FACILITY.maintenance[lv - 1] || 0) : 0;
+      const labSaved = curLabMaint - downLabMaint;
       cards.push(`
         <div class="fac lab-fac">
           <div class="fac-info">
@@ -1156,9 +1169,11 @@
           </div>
           <div class="fac-action">
             ${next
-              ? `<button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost.toLocaleString('zh-CN')} · 关系点 ${repCost}</button>`
-              : '<span class="fac-max">已满级</span>'}
+              ? `<div class="fac-btns"><button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost.toLocaleString('zh-CN')} · 关系点 ${repCost}</button>${lv >= 1 ? `<button class="btn-ghost fac-down" data-lab-down="1" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${next.cost.toLocaleString('zh-CN')} + 关系点 ${repCost}">临时降级 Lv.${lv - 1} · 省 ¥${labSaved}/周</button>` : ''}</div>`
+              : (lv >= 1 ? `<div class="fac-btns"><span class="fac-max">已满级</span><button class="btn-ghost fac-down" data-lab-down="1" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${LAB_FACILITY.levels[lv].cost.toLocaleString('zh-CN')} + 关系点 ${LAB_FACILITY.levels[lv].rep}">临时降级 Lv.${lv - 1} · 省 ¥${labSaved}/周</button></div>` : '<span class="fac-max">已满级</span>')}
             ${next && !canBuy ? `<div class="fac-maint bad">${shortfallText(next.cost, repCost)}</div>` : ''}
+            ${next && labHint ? `<div class="fac-cash${labHint.risk ? ' bad' : ''}">${labHint.risk ? '⚠ ' : ''}${cashHintText(labHint, nextLabMaint - curLabMaint)}</div>` : ''}
+            ${lv >= 1 ? `<div class="fac-cash">临时降级：省 ¥${labSaved}/周 · 恢复 Lv.${lv} 需再付 ¥${LAB_FACILITY.levels[lv].cost.toLocaleString('zh-CN')} + 关系点 ${LAB_FACILITY.levels[lv].rep}</div>` : ''}
             <div class="fac-now">当前：${lv > 0 ? `实验知识上限 ${def.knowledgeCap} · 熟练上限 ${def.profCap}` : '未建设，实验课不可用'}</div>
             <div class="fac-maint">维护 ${lv > 0 ? '¥' + labMaintenance() + '/周' : '无'}${expOk ? '' : ' · 第 1 次考纲改革预告后可训练实验'}</div>
             ${expOk ? (lv > 0 ? '<div class="fac-maint ok">实验课已开放</div>' : '<div class="fac-maint">建好后即可排实验课，或直接去外培练实验</div>')
@@ -1407,7 +1422,7 @@
         <div class="ending-title">学校被撤并</div>
         <div class="ending-text">${esc(state.ended.reason)}</div>
         <div class="ending-stats">执掌 ${state.ended.season} 学年 · 名声 ${state.fame} · 校友 ${(state.alumni || []).length} 人</div>
-        <div class="ending-tip">下次留意顶部「本学年赤字 X/8 周」：升级设施、聘请教练前先看每周结余；现金见底时先解雇教练、减少高支出安排，别让缺口拖满 8 周。</div>
+        <div class="ending-tip">下次留意顶部「本学年赤字 X/8 周」：首次满 8 周会先黄牌整改，整改期内再满 8 周才撤并；升级前先看卡片上的「升级后周结余/可撑周数」，现金见底时可到行政楼「临时降级」设施或实验室（只减维护费，恢复需再付升级费），或解雇教练止损。</div>
         <button class="btn-primary ending-restart" data-restart="1" type="button">重新开始</button>
       </div>
     </div>`;
@@ -1429,7 +1444,7 @@
       <div class="card-head"><span class="card-title">办学评估</span><span class="card-note">${eduRating().name} → ${req.rating.name}</span></div>
       <div class="upg-body">
         <div class="upg-row">实力：<b>${Math.round(playerStrengthOf())}</b> / 需要 <b>${req.strengthNeed}</b>${left > 0 ? `（还差 ${left}）` : ' ✓'}</div>
-        <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 <b class="${(state.yearEval && state.yearEval.deficits) ? 'bad' : ''}">${(state.yearEval && state.yearEval.deficits) || 0}/8 周</b>（评估需 0 周；满 8 周学年末撤并）</div>
+        <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 <b class="${(state.yearEval && state.yearEval.deficits) ? 'bad' : ''}">${(state.yearEval && state.yearEval.deficits) || 0}/8 周</b>（评估需 0 周；满 8 周先黄牌，整改期内再满 8 周撤并）</div>
         ${cd > 0 ? `<div class="upg-row bad">冷却中：还需 ${cd} 周</div>` : ''}
         <button class="btn-primary upg-btn" type="button" data-upgrade-apply="1" ${can ? '' : 'disabled'}>申请评估</button>
         <div class="upg-note">通过后评级 +1，可进入更大的拨款池；失败半年后可再申请。</div>
@@ -1470,8 +1485,49 @@
   }
 
   function upgradeFacility(id) {
+    const f = FACILITIES[id];
+    const lv = state.facilities[id] || 0;
+    const next = f && f.levels[lv + 1];
+    if (next && typeof confirm === 'function') {
+      const mt = maintenanceOf(id, lv), nm = maintenanceOf(id, lv + 1);
+      const h = cashHint(nm - mt, next.cost);
+      if (h.risk) {
+        const yes = confirm(`升级后每周预计缺口 ¥${h.gap}，现金约 ${h.runway} 周后见底（一学年赤字 8 周会黄牌/撤并）；升级后仍可「临时降级」止损。确定升级？`);
+        if (!yes) return;
+      }
+    }
     const r = upgradeFacilityLevel(id);
     setMsg(r.ok ? '' : r.msg, r.ok ? '' : 'bad');
+    render();
+  }
+  function downgradeFacility(id) {
+    const f = FACILITIES[id];
+    const lv = state.facilities[id] || 0;
+    if (!f || lv < 1) return;
+    const saved = maintenanceOf(id, lv) - maintenanceOf(id, lv - 1);
+    const curCost = f.levels[lv].cost;
+    const curRep = repCostOf(id, lv);
+    const yes = typeof confirm === 'function'
+      ? confirm(`临时降级 ${f.name} Lv.${lv} → Lv.${lv - 1}：\n· 维护费 -¥${saved}/周；效果/上限按 Lv.${lv - 1} 生效\n· 不返还已付经费/关系点\n· 恢复 Lv.${lv} 需重新支付 ¥${curCost}${curRep ? ` + 关系点 ${curRep}` : ''}\n确定降级？`)
+      : true;
+    if (!yes) return;
+    const r = downgradeFacilityLevel(id);
+    if (r.ok) setMsg(`已临时降级 ${f.name} 到 Lv.${r.level}，维护费 -¥${r.saved}/周；恢复需重新付升级费。`, 'ok');
+    else setMsg(r.msg || '无法降级。', 'bad');
+    render();
+  }
+  function downgradeLabUI() {
+    const lv = labLevel();
+    if (lv < 1) return;
+    const saved = (LAB_FACILITY.maintenance[lv] || 0) - (LAB_FACILITY.maintenance[lv - 1] || 0);
+    const cur = LAB_FACILITY.levels[lv];
+    const yes = typeof confirm === 'function'
+      ? confirm(`临时降级 实验室 Lv.${lv} → Lv.${lv - 1}：\n· 维护费 -¥${saved}/周；实验上限降低（已有知识保留）\n· 不返还已付经费/关系点\n· 恢复 Lv.${lv} 需重新支付 ¥${cur.cost.toLocaleString('zh-CN')} + 关系点 ${cur.rep}\n确定降级？`)
+      : true;
+    if (!yes) return;
+    const r = downgradeLab();
+    if (r.ok) setMsg(`已临时降级实验室到 Lv.${r.level}，维护费 -¥${r.saved}/周；恢复需重新付升级费与关系点。`, 'ok');
+    else setMsg(r.msg || '无法降级。', 'bad');
     render();
   }
 
@@ -2915,6 +2971,30 @@
     return 0;
   }
 
+  /** 当前一周预测（补贴 + 本周将到账拨款 − 周固定支出） */
+  function cashNow() {
+    const inc = weeklyIncome(state);
+    const fund = (state.week > 1 && state.week % 2 === 1) ? (monthlyFundingQuote ? monthlyFundingQuote().total : 0) : 0;
+    const cost = weeklyCost();
+    return { inc, fund, cost, net: inc + fund - cost };
+  }
+  /** 升级/追加周支出后的现金流预检：extraMaint=周支出增量，spend=一次性支出 */
+  function cashHint(extraMaint, spend) {
+    const cf = cashNow();
+    const netAfter = cf.net - (extraMaint || 0);
+    const cashAfter = state.money - (spend || 0);
+    const runway = netAfter < 0 ? Math.max(0, Math.floor(cashAfter / -netAfter)) : Infinity;
+    return { net: cf.net, netAfter, cashAfter, runway, gap: Math.max(0, -netAfter), risk: netAfter < 0 && runway < 8 };
+  }
+  function cashHintText(h, extraMaint) {
+    if (!h) return '';
+    let t = extraMaint
+      ? `升级后：周维护 +¥${extraMaint}/周 · 周结余 ¥${h.net} → ¥${h.netAfter}`
+      : `升级后：无维护费 · 周结余 ¥${h.net}`;
+    if (h.netAfter < 0) t += ` · 现金约 ${h.runway} 周见底`;
+    return t;
+  }
+
 
   /* ============================== 帮助 / 教程 ============================== */
   function helpSections() {
@@ -4027,7 +4107,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
@@ -4169,7 +4249,7 @@
       if (el.dataset.schoolClass) { if (!upgradeSchoolClass()) { setMsg('升级条件不足。', 'bad'); render(); } return; }
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
-      if (el.dataset.adminTab) { uiState.adminTab = el.dataset.adminTab; save(); render(); return; }
+      if (el.dataset.adminTab) { if (el.dataset.tab) uiState.tab = el.dataset.tab; uiState.adminTab = el.dataset.adminTab; save(); render(); return; }
       if (el.dataset.achOpen) { uiState.achOpen = true; save(); render(); return; }
       if (el.dataset.achClose) { uiState.achOpen = false; save(); render(); return; }
       if (el.dataset.evalClose) { state.evalPopup = null; save(); render(); return; }
@@ -4181,6 +4261,7 @@
         return;
       }
       if (el.dataset.facility) { upgradeFacility(el.dataset.facility); return; }
+      if (el.dataset.facilityDown) { downgradeFacility(el.dataset.facilityDown); return; }
       if (el.dataset.classroom) { upgradeClassroom(); return; }
       if (el.dataset.contestView !== undefined) {
         uiState.contestView = Number(el.dataset.contestView);
@@ -4267,11 +4348,21 @@
         return;
       }
       if (el.dataset.labUpgrade) {
+        const lv = labLevel();
+        const next = LAB_FACILITY.levels[lv + 1];
+        if (next && typeof confirm === 'function') {
+          const h = cashHint((LAB_FACILITY.maintenance[lv + 1] || 0) - (LAB_FACILITY.maintenance[lv] || 0), next.cost);
+          if (h.risk) {
+            const yes = confirm(`升级后每周预计缺口 ¥${h.gap}，现金约 ${h.runway} 周后见底（一学年赤字 8 周会黄牌/撤并）；升级后仍可「临时降级」止损。确定升级？`);
+            if (!yes) return;
+          }
+        }
         const r = upgradeLab();
         setMsg(r.ok ? '实验室已升级。' : r.msg, r.ok ? 'ok' : 'bad');
         render();
         return;
       }
+      if (el.dataset.labDown) { downgradeLabUI(); return; }
       if (el.dataset.contract) { signContractor(el.dataset.contract); return; }
       if (el.dataset.contractTerminate) {
         const ct = currentContractor();

@@ -2704,3 +2704,15 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 [data-theme="8bit"] .info-strip .is-item.is-deficit{background:#ffe9e5;border-color:#c0392b}
 .ending-tip{margin:10px 0 4px;padding:8px 10px;border-radius:8px;background:#fff8ed;border:1px solid #f3e0c0;color:#8a5a16;font-size:11.5px;line-height:1.7;text-align:left}
 [data-theme="8bit"] .ending-tip{background:#f7f0e0;border-color:#d8c9a8}
+
+/* A/B/C：临时降级、升级前现金流预检、黄牌整改 */
+.fac-btns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fac-btns .btn-primary,.fac-btns .btn-ghost{width:auto;flex:none;margin:0}
+.fac-down{border-color:#e3c6a0;color:#8a5a16;background:#fff8ed}
+.fac-down:hover{background:#fff2dd}
+.fac-cash{font-size:10px;line-height:1.55;color:#6b7c96;margin-top:2px}
+.fac-cash.bad{color:#b42318;font-weight:600}
+.info-strip .is-item.is-warn{padding:1px 7px;border-radius:6px;background:#fff6e5;border:1px solid #f0d49a;color:#8a5a16}
+.info-strip .is-item.is-warn .is-label,.info-strip .is-item.is-warn .is-val{color:#8a5a16}
+[data-theme="8bit"] .fac-down{background:#f7f0e0;border-color:#d8c9a8}
+[data-theme="8bit"] .fac-cash{font-size:9.5px}

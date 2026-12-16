@@ -1920,6 +1920,7 @@
       ratingLow: false,
       wasBroke: false,
       yearEval: { provFirst: 0, deficits: 0 },
+      deficitWarn: null,   // 黄牌整改：上一学年赤字达 8 周后记录；下一学年再达 8 周才撤并
       stats: { provFirst: 0, team: 0, natGold: 0, camp: 0 },
       ratingLow: false,
       wasBroke: false,
@@ -2024,14 +2025,18 @@
     return members.find(s => s.id === id) || members[0] || null;
   }
 
+  /** 单项设施在指定等级的周维护费（宿舍无维护；教室设施按人数） */
+  function facilityMaintAt(id, lv) {
+    if (id === 'bank') return MAINTENANCE.bank[lv || 0] || 0;
+    if (id === 'room') return (MAINTENANCE.room[lv || 0] || 0) * state.students.length;
+    return 0;
+  }
+  function labMaintAt(lv) { return LAB_FACILITY.maintenance[lv || 0] || 0; }
+
   /** 每周固定支出（含助理教练薪资） */
   function facilityMaintenance() {
     const f = state.facilities;
-    let sum = 0;
-    sum += MAINTENANCE.bank[f.bank || 0] || 0;
-    sum += (MAINTENANCE.room[f.room || 0] || 0) * state.students.length;
-    sum += LAB_FACILITY.maintenance[labLevel()] || 0;
-    return sum;
+    return facilityMaintAt('bank', f.bank || 0) + facilityMaintAt('room', f.room || 0) + labMaintAt(labLevel());
   }
 
   function coachSalary() {
@@ -4215,7 +4220,7 @@
     return {
       key: 'eval',
       text: `学年结算：第 ${ev.season} 学年结束（评级 ${ev.rating}）`,
-      detail: '查看年度报告；一学年内累计赤字达 8 周，学年末会触发撤并。'
+      detail: '查看年度报告；一学年累计赤字 8 周会先黄牌整改，整改期内再犯才撤并。'
     };
   }
   function pauseReform(before) {
@@ -4720,9 +4725,19 @@
       const sn = seasonOf(state.week - 1);
       recordYearReport(sn);
       updateSchoolsYearly();
-      // 学年结束：重置年度统计；长期赤字 → 撤并结局
-      if ((state.yearEval && state.yearEval.deficits || 0) >= 8) {
-        state.ended = { season: sn, reason: '一学年内累计赤字达 8 周，教育局决定撤并学校。' };
+      // 学年结束：重置年度统计；一学年累计赤字 8 周 → 首次黄牌整改，整改期内再犯 → 撤并
+      const dzYear = (state.yearEval && state.yearEval.deficits) || 0;
+      if (dzYear >= 8) {
+        if (state.deficitWarn) {
+          state.ended = { season: sn, reason: '黄牌整改期内再次出现一学年累计赤字 8 周，教育局决定撤并学校。' };
+          state.deficitWarn = null;
+        } else {
+          state.deficitWarn = { season: sn, week: state.week, text: '上一学年累计赤字达 8 周，黄牌警告；本学年再达 8 周将撤并' };
+          pushLog(`[[warn:黄牌整改]]：本学年累计赤字 ${dzYear} 周，教育局发出黄牌警告：下一学年再出现一学年 8 周赤字将被撤并；期间可用临时降级减少维护费。`);
+        }
+      } else if (state.deficitWarn) {
+        state.deficitWarn = null;
+        pushLog('[[b:整改完成]]：本学年赤字未达 8 周，黄牌解除。');
       }
       state.yearEval = { provFirst: 0, deficits: 0 };
       if (!state.ended) {
@@ -5183,6 +5198,41 @@
     return { ok: true };
   }
 
+  /**
+   * 临时降级（A）：只降等级、减维护费；不返还已付经费/关系点；恢复等级要重新支付升级费。
+   * 仅对有维护费的设施有意义（宿舍/学校支持无维护费，不提供降级）。
+   */
+  function downgradeFacilityLevel(id) {
+    if (id === 'coach') return { ok: false, msg: '外校教练请用解雇操作。' };
+    const f = FACILITIES[id];
+    if (!f) return { ok: false, msg: '设施不存在。' };
+    const lv = state.facilities[id] || 0;
+    if (lv <= 0) return { ok: false, msg: `${f.name}已经是最低等级。` };
+    const nextLv = lv - 1;
+    const saved = facilityMaintAt(id, lv) - facilityMaintAt(id, nextLv);
+    if (saved <= 0) return { ok: false, msg: `${f.name}没有维护费，临时降级不会减少支出。` };
+    state.facilities[id] = nextLv;
+    if (state.degraded && state.degraded[id]) delete state.degraded[id];
+    const next = f.levels[lv];
+    const repCost = repCostOf(id, lv);
+    pushLog(`[[b:临时降级]]：${f.name} Lv.${lv} → Lv.${nextLv}（维护费 -¥${saved}/周；恢复 Lv.${lv} 需重新支付 ¥${next.cost}${repCost ? ` + 关系点 ${repCost}` : ''}，已付费用不返还）。`);
+    save();
+    return { ok: true, saved, level: nextLv };
+  }
+
+  /** 实验室临时降级：只降等级、减维护费；实验上限降低（已有知识保留）；恢复需重新付升级费+关系点 */
+  function downgradeLab() {
+    const lv = labLevel();
+    if (lv <= 0) return { ok: false, msg: '实验室尚未建设，无法降级。' };
+    const nextLv = lv - 1;
+    const saved = labMaintAt(lv) - labMaintAt(nextLv);
+    state.facilities.lab = nextLv;
+    const prevDef = LAB_FACILITY.levels[lv];
+    pushLog(`[[b:临时降级]]：实验室 Lv.${lv} → Lv.${nextLv}（维护费 -¥${saved}/周；实验上限降至 ${nextLv > 0 ? `知识 ${LAB_FACILITY.levels[nextLv].knowledgeCap} / 熟练 ${LAB_FACILITY.levels[nextLv].profCap}` : '不可上实验课'}；恢复 Lv.${lv} 需重新支付 ¥${prevDef.cost} + 关系点 ${prevDef.rep}，已付费用不返还）。`);
+    save();
+    return { ok: true, saved, level: nextLv };
+  }
+
   function resetGame(opts) {
     if (typeof window !== 'undefined' && window.GameRng) {
       const rng = window.GameRng;
@@ -5610,6 +5660,7 @@
       if (typeof obj.flavorSeed !== 'number') obj.flavorSeed = 0;
       if (typeof obj.lastFlavorWeek !== 'number') obj.lastFlavorWeek = -99;
       if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
+      if (obj.deficitWarn === undefined) obj.deficitWarn = null;
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
@@ -5888,7 +5939,7 @@
     ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
-    labLevel, labDef, upgradeLab, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
+    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityMaintAt, labMaintAt, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
     affinityPracticeOf, affinityKnown, affinityKey, rotatingStyleFor, rotatingModuleFor,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
