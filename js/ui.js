@@ -242,6 +242,11 @@
             <button class="pick" type="button" data-live-auto="1" aria-pressed="${livePrefOn()}">开启</button>
             <button class="pick" type="button" data-live-auto="0" aria-pressed="${!livePrefOn()}">关闭</button>
           </div></div>
+        <div class="field"><div class="field-label"><span>赤字时提前兑现奖金</span><span>周结算出现缺口时，自动从待发奖金按到期先后提前兑现补齐（本周不记赤字周；不足部分才记）</span></div>
+          <div class="picks">
+            <button class="pick" type="button" data-bonus-cover="1" aria-pressed="${state.bonusAutoCover !== false}">开启</button>
+            <button class="pick" type="button" data-bonus-cover="0" aria-pressed="${state.bonusAutoCover === false}">关闭</button>
+          </div></div>
         <div class="schedule-hint">载入存档后默认暂停；切到后台也会暂停。随时可以切回回合制。</div>
       </div></div>`;
   }
@@ -534,9 +539,18 @@
     const wIncome = weeklyIncome(), wCost = weeklyCost();
     const wFunding = (state.week > 1 && state.week % 2 === 1) ? (monthlyFundingQuote ? monthlyFundingQuote().total : 0) : 0;
     const wBonus = bonusDueThisWeek ? bonusDueThisWeek() : 0;
+    const wPending = bonusPending ? bonusPending() : 0;
     const wGap = state.money + wIncome + wFunding + wBonus - wCost;
-    const moneyCls = state.money <= 0 ? ' is-zero' : (state.money < 2000 || wGap < 0 ? ' is-low' : '');
-    const moneyTitle = `本周财政补贴 +¥${wIncome}${wFunding ? ` · 本周拨款 +¥${wFunding}` : ''}${wBonus ? ` · 本周奖金分期 +¥${wBonus}` : ''} · 支出 ¥${wCost}${wGap < 0 ? ` · 本周预计缺口 ¥${-wGap}` : ''} · 关系点 ${state.reputation}`;
+    const wCover = (state.bonusAutoCover !== false && wGap < 0) ? Math.min(-wGap, Math.max(0, wPending - wBonus)) : 0;
+    const wGapAfter = wGap + wCover;
+    const wCovered = wGap < 0 && wCover > 0 && wGapAfter >= 0;
+    const moneyCls = state.money <= 0 ? (wCovered ? ' is-low' : ' is-zero') : (state.money < 2000 || wGapAfter < 0 || (wGap < 0 && !wCovered) ? ' is-low' : '');
+    const gapTxt = wGap < 0
+      ? (wCovered
+        ? ` · 本周缺口 ¥${-wGap}（待发奖金提前兑现 ¥${wCover} 补齐，不计赤字）`
+        : ` · 本周预计缺口 ¥${-wGap}${wCover ? `（待发奖金提前兑现 ¥${wCover} 补齐，仍缺 ¥${-wGapAfter}）` : ''}`)
+      : '';
+    const moneyTitle = `本周财政补贴 +¥${wIncome}${wFunding ? ` · 本周拨款 +¥${wFunding}` : ''}${wBonus ? ` · 本周奖金分期 +¥${wBonus}` : ''} · 支出 ¥${wCost}${gapTxt} · 关系点 ${state.reputation}`;
     return `<div class="info-strip">
       <div class="is-item is-stamina" title="本组体力：教练时间，全队共用">
         <span class="is-label">本组体力</span><span class="is-val">${state.stamina}<small>/${cap}</small></span><span class="is-pips">${pips}</span>
@@ -544,8 +558,9 @@
       <div class="is-item${moneyCls}" title="${esc(moneyTitle)}">
         <span class="is-label">经费</span><span class="is-val">¥${state.money.toLocaleString('zh-CN')}</span>
       </div>
-      ${bonusPending() > 0 ? `<div class="is-item is-bonus" title="成绩奖金 30% 已即发，其余 70% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月发放（每月月初到账）；待发 ¥${bonusPending().toLocaleString('zh-CN')}，下月约 +¥${bonusMonthly().toLocaleString('zh-CN')}"><span class="is-label">待发奖金</span><span class="is-val">¥${bonusPending().toLocaleString('zh-CN')}<small> · 月发约 ¥${bonusMonthly().toLocaleString('zh-CN')}</small></span></div>` : ''}
+      ${bonusPending() > 0 ? `<div class="is-item is-bonus" title="成绩奖金 30% 已即发，其余 70% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月发放（每月月初到账）；待发 ¥${bonusPending().toLocaleString('zh-CN')}，下月约 +¥${bonusMonthly().toLocaleString('zh-CN')}${state.bonusAutoCover !== false ? '；周结算出现赤字时自动提前兑现补齐（可在 ⚙ 关闭）' : '；赤字自动提前兑现已关闭'}"><span class="is-label">待发奖金</span><span class="is-val">¥${bonusPending().toLocaleString('zh-CN')}<small> · 月发约 ¥${bonusMonthly().toLocaleString('zh-CN')}</small></span></div>` : ''}
       ${state.deficitWarn ? `<div class="is-item is-warn danger" title="上一学年累计赤字达 8 周，已发黄牌；本学年再达 8 周学年末撤并，回到 8 周以下则解除黄牌"><span class="is-label">黄牌整改</span><span class="is-val">再满 8 周撤并</span></div>` : ''}
+      ${wCover > 0 ? `<div class="is-item is-cover" title="周结算出现缺口时，自动从待发奖金按到期先后提前兑现补齐；补齐部分不计赤字周（可在 ⚙ 关闭）"><span class="is-label">赤字垫付</span><span class="is-val">¥${wCover}<small>${wGapAfter < 0 ? ` · 仍缺 ¥${-wGapAfter}` : ' · 本周不计赤字'}</small></span></div>` : ''}
       ${dz > 0 ? `<div class="is-item is-deficit${dz >= 5 ? ' danger' : ''}" title="一学年内累计赤字达到 8 周会先黄牌整改；整改期内再达 8 周学年末撤并；每次周结算缺口记 1 周，可在帮助 → 办学评估查看"><span class="is-label">本学年赤字</span><span class="is-val">${dz}<small>/8 周</small></span></div>` : ''}
       <div class="is-item" title="${esc(bestTitle)}">
         <span class="is-label">最强学生</span><span class="is-val is-name">${best}</span>
@@ -2991,8 +3006,10 @@
     const cf = cashNow();
     const netAfter = cf.net - (extraMaint || 0);
     const cashAfter = state.money - (spend || 0);
-    const runway = netAfter < 0 ? Math.max(0, Math.floor(cashAfter / -netAfter)) : Infinity;
-    return { net: cf.net, netAfter, cashAfter, runway, gap: Math.max(0, -netAfter), risk: netAfter < 0 && runway < 8 };
+    // 待发奖金（扣除本周将发分期）在开启“赤字自动提前兑现”时可当缓冲；未来每月分期不计入（保守）
+    const reserve = (state.bonusAutoCover !== false) ? Math.max(0, (bonusPending ? bonusPending() : 0) - (cf.bonus || 0)) : 0;
+    const runway = netAfter < 0 ? Math.max(0, Math.floor((cashAfter + reserve) / -netAfter)) : Infinity;
+    return { net: cf.net, netAfter, cashAfter, reserve, runway, gap: Math.max(0, -netAfter), risk: netAfter < 0 && runway < 8 };
   }
   function cashHintText(h, extraMaint, verb) {
     if (!h) return '';
@@ -3001,6 +3018,7 @@
       ? `${v}后：周维护 +¥${extraMaint}/周 · 周结余 ¥${h.net} → ¥${h.netAfter}`
       : `${v}后：无维护费 · 周结余 ¥${h.net}`;
     if (h.netAfter < 0) t += ` · 现金约 ${h.runway} 周见底`;
+    if (h.reserve > 0) t += ` · 待发可垫付 ¥${h.reserve.toLocaleString('zh-CN')}`;
     return t;
   }
 
@@ -4117,14 +4135,14 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice]')
       : null;
 
     if (el) {
       // 点菜单项后收起顶栏菜单
       if (el.closest && el.closest('.top-menu-list')) { const d = el.closest('details'); if (d) d.open = false; }
       // 自动推进运行中：只允许暂停/速度/设置/导航类操作，避免边跑边改
-      const AUTO_SAFE = '[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-auto-summary-open],[data-auto-summary-close],[data-tab],[data-help-open],[data-help-close],[data-ach-open],[data-ach-close],[data-alumni-open],[data-alumni-close],[data-history-open],[data-history-close],[data-eval-close]';
+      const AUTO_SAFE = '[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-auto-summary-open],[data-auto-summary-close],[data-tab],[data-help-open],[data-help-close],[data-ach-open],[data-ach-close],[data-alumni-open],[data-alumni-close],[data-history-open],[data-history-close],[data-eval-close]';
       if (autoRunning() && !el.closest(AUTO_SAFE)) {
         setMsg('自动推进中：先暂停（或点顶部暂停）再操作。', 'bad');
         render();
@@ -4220,6 +4238,11 @@
         return;
       }
       if (el.dataset.liveAuto) { setLivePref(el.dataset.liveAuto === '1'); render(); return; }
+      if (el.dataset.bonusCover !== undefined) {
+        state.bonusAutoCover = el.dataset.bonusCover === '1';
+        setMsg(state.bonusAutoCover ? '已开启：出现赤字时自动提前兑现待发奖金补齐（不记赤字周）。' : '已关闭：出现赤字将照常记入本学年。', state.bonusAutoCover ? 'ok' : '');
+        save(); render(); return;
+      }
       if (el.dataset.reformToggle) { uiState.reformOpen = !uiState.reformOpen; save(); render(); return; }
       if (el.dataset.actTab) {
         const tab = ACT_TABS.find(t => t.id === el.dataset.actTab);

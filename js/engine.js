@@ -1090,9 +1090,13 @@
   function bonusPending() {
     return (state.bonusQueue || []).reduce((n, it) => n + Math.max(0, it.remaining || 0), 0);
   }
-  /** 下个月预计到账的分期金额（约数；末期含尾差） */
+  /** 下个月预计到账的分期金额（约数；末期含尾差；已提前兑现的部分不计） */
   function bonusMonthly() {
-    return (state.bonusQueue || []).reduce((n, it) => n + (it.left > 0 ? (it.per || 0) + (it.left === 1 ? (it.remainder || 0) : 0) : 0), 0);
+    return (state.bonusQueue || []).reduce((n, it) => {
+      if (it.left <= 0) return n;
+      const due = (it.per || 0) + (it.left === 1 ? (it.remainder || 0) : 0);
+      return n + Math.min(Math.max(0, it.remaining || 0), due);
+    }, 0);
   }
   /** 本周（奇数周）应发的奖金分期合计（纯预测；用于经费暂停/预检，不发放） */
   function bonusDueThisWeek() {
@@ -1104,6 +1108,26 @@
       n += Math.min(Math.max(0, it.remaining || 0), due);
     });
     return n;
+  }
+  /**
+   * 出现赤字时，按到期先后从待发奖金里提前兑现补齐（只减 remaining；未来月份仍按 per 发，发完为止）。
+   * 返回 { taken, detail }；taken 为实际取出的金额。
+   */
+  function coverShortfallWithBonus(need) {
+    let left = Math.max(0, Math.ceil((need || 0) - 1e-9));
+    const taken = [];
+    const queue = (state.bonusQueue || []).slice().sort((a, b) => (a.startWeek || 0) - (b.startWeek || 0));
+    for (const it of queue) {
+      if (left <= 0) break;
+      const rem = Math.max(0, it.remaining || 0);
+      if (rem <= 0) continue;
+      const take = Math.min(rem, left);
+      it.remaining = rem - take;
+      left -= take;
+      taken.push(`${it.label} ¥${take.toLocaleString('zh-CN')}`);
+    }
+    state.bonusQueue = (state.bonusQueue || []).filter(it => it.left > 0 && it.remaining > 0);
+    return { taken: Math.max(0, Math.ceil((need || 0) - 1e-9) - left), detail: taken.join(' + ') };
   }
   function bonusPlan(total) {
     const t = Math.max(0, Math.round(total || 0));
@@ -1975,6 +1999,7 @@
       facilities: { bank: 0, room: 0, dorm: 0, lab: 0 },
       tempDown: {},   // 临时降级记录：{ bank:[2], room:[], lab:[2] } → 恢复这些等级按 50% 恢复价
       bonusQueue: [], // 待发奖金：成绩奖金 30% 即发，70% 分 12 个月发放（每月 1 期）
+      bonusAutoCover: true,   // 出现赤字时自动提前兑现待发奖金补齐（可在 ⚙ 设置关闭）
       retire: null,
       retired: 0,
       nextSid: 6,
@@ -4275,7 +4300,9 @@
   }
   function pauseMoney() {
     // 纯预测：不动钱、不发拨款、不改 lastFundingMonth（发放只在 advanceWeek 里做一次）。
-    // 奇数周（>1）会把本周将到账的教育局拨款算进预计余额，避免“明明拨款够却误报缺钱”。
+    // 奇数周（>1）会把本周将到账的教育局拨款 + 本周奖金分期算进预计余额；
+    // 若「赤字时自动提前兑现待发奖金」开启，还会把待发奖金池（扣除本周将发分期）算作可垫付，
+    // 只要垫付后不为负就不会拦住自动推进（真正结算时同样会先兑现补齐）。
     const money = Math.round(state.money || 0);
     const funding = (state.week > 1 && state.week % 2 === 1) ? monthlyFundingQuote().total : 0;
     const bonusDue = bonusDueThisWeek();
@@ -4283,13 +4310,17 @@
     const cost = weeklyCost();
     const projected = money + income + funding + bonusDue - cost;
     if (projected >= 0) return null;
+    const pendingAfterDue = Math.max(0, bonusPending() - bonusDue);
+    const coverable = (state.bonusAutoCover !== false) ? Math.min(Math.max(0, -projected), pendingAfterDue) : 0;
+    if (projected + coverable >= 0) return null;
     const parts = [`现有 ¥${money}`, `本周财政补贴 ¥${income}`];
     if (funding) parts.push(`本周拨款 ¥${funding}`);
     if (bonusDue) parts.push(`本周奖金分期 ¥${bonusDue}`);
+    if (coverable) parts.push(`待发奖金提前兑现 ¥${coverable}`);
     parts.push(`支出 ¥${cost}`);
     return {
       key: 'money',
-      text: `经费将不足：${parts.join(' + ')} = ¥${projected}`,
+      text: `经费将不足：${parts.join(' + ')} = ¥${projected + coverable}`,
       detail: '先减少高支出安排/设施（可降级/解雇教练），或提高收入；否则本周结算会赤字、经费归零；一学年累计赤字 8 周，学年末会被撤并。'
     };
   }
@@ -4678,7 +4709,15 @@
     }
 
     const cost = weeklyCost();
-    const net = state.money + income - cost;
+    let net = state.money + income - cost;
+    let coverTaken = 0, coverDetail = '', coverNeed = 0;
+    if (net < 0 && state.bonusAutoCover !== false && bonusPending() > 0) {
+      coverNeed = Math.ceil(-net - 1e-9);
+      const cover = coverShortfallWithBonus(coverNeed);
+      coverTaken = cover.taken;
+      coverDetail = cover.detail;
+      net += coverTaken;
+    }
     const shortfall = net < 0 ? -net : 0;
     if (shortfall > 0) state.yearEval.deficits = (state.yearEval.deficits || 0) + 1;
     state.money = Math.max(0, net);
@@ -4688,6 +4727,9 @@
       pushLog(`[[warn:经费不足]]：本周财政补贴 [[good:+¥${income}]]、支出 [[bad:-¥${cost}]]，缺口 [[b:¥${shortfall}]]，经费归零。本学年赤字 [[b:${dz}/8]] 周${dz >= 6 ? '（再 ' + (8 - dz) + ' 周学年末撤并！）' : '（一学年累计 8 周学年末撤并）'}`);
     } else {
       pushLog(`结算：财政补贴 [[good:+¥${income}]]，支出 [[bad:-¥${cost}]]${state.groups.length > 1 ? `（含 ${state.groups.length - 1} 名助理教练薪资）` : ''}`);
+    }
+    if (coverTaken > 0) {
+      pushLog(`[[b:奖金提前兑现]]：本周缺口 ¥${coverNeed.toLocaleString('zh-CN')}，自动提前兑现待发奖金 [[good:+¥${coverTaken.toLocaleString('zh-CN')}]] 补齐（${coverDetail}）；待发奖金剩余 ¥${bonusPending().toLocaleString('zh-CN')}${shortfall > 0 ? `；仍缺 ¥${Math.ceil(shortfall).toLocaleString('zh-CN')}，记 1 个赤字周` : '，本周不计赤字'}。`);
     }
 
     gainCoachXp(4);
@@ -5801,6 +5843,7 @@
       if (obj.deficitWarn === undefined) obj.deficitWarn = null;
       if (!obj.tempDown || typeof obj.tempDown !== 'object' || Array.isArray(obj.tempDown)) obj.tempDown = {};
       obj.bonusQueue = Array.isArray(obj.bonusQueue) ? obj.bonusQueue.filter(it => it && typeof it === 'object' && (it.left || 0) > 0 && (it.remaining || 0) > 0) : [];
+      if (typeof obj.bonusAutoCover !== 'boolean') obj.bonusAutoCover = true;
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
@@ -6099,7 +6142,7 @@
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
-    runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT,
+    runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, coverShortfallWithBonus, BONUS_PAYOUT,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,

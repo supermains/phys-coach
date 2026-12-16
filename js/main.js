@@ -161,6 +161,8 @@
     maybeTriggerIdea: () => maybeTriggerIdea(),
     bonusPending: () => bonusPending(),
     bonusMonthly: () => bonusMonthly(),
+    bonusAutoCover: () => state.bonusAutoCover !== false,
+    setBonusAutoCover: (on) => { state.bonusAutoCover = !!on; save(); uiRender(); return state.bonusAutoCover; },
     assessStudent: sid => assessStudent(sid),
     takeMilestoneToasts: () => takeMilestoneToasts(),
     checkMilestones: () => checkMilestones(),

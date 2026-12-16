@@ -176,7 +176,8 @@ const strong = st => st.students.forEach(s => {
   st.facilities.bank = 3;
   st.incomeCut = { pct: 0.99, weeks: 2 };
   st.clock.pauseSettings = { contest: false, academic: false, eval: false, money: true, stress: false, retire: false, reform: false, summary: false };
-  // 先临时把分期推迟，验证确实会因“预计赤字”被拦
+  // 先临时把分期推迟，验证确实会因“预计赤字”被拦（本节只测“本周分期”预测，先关掉自动提前兑现）
+  st.bonusAutoCover = false;
   const item = st.bonusQueue.find(x => x.label === '省复赛奖金');
   const start0 = item.startWeek;
   item.startWeek = 99;

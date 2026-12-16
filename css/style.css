@@ -2743,3 +2743,9 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 .rv-bonus-note b{color:#0b6b50}
 [data-theme="8bit"] .info-strip .is-item.is-bonus{background:#e8f4ee;border-color:#3f8f6f}
 [data-theme="8bit"] .rv-bonus-note{background:#e8f4ee;border-color:#3f8f6f}
+
+/* 赤字垫付 chip（待发奖金自动提前兑现） */
+.info-strip .is-item.is-cover{padding:1px 7px;border-radius:6px;background:#fff7e8;border:1px solid #f0d49a;color:#8a5a16}
+.info-strip .is-item.is-cover .is-label,.info-strip .is-item.is-cover .is-val{color:#8a5a16}
+.info-strip .is-item.is-cover .is-val small{color:#a37a3c}
+[data-theme="8bit"] .info-strip .is-item.is-cover{background:#f7f0e0;border-color:#d8c9a8}
