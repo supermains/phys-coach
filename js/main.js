@@ -159,6 +159,8 @@
     runMonthlyReview: () => runMonthlyReview(),
     resolveIdea: a => resolveIdea(a),
     maybeTriggerIdea: () => maybeTriggerIdea(),
+    bonusPending: () => bonusPending(),
+    bonusMonthly: () => bonusMonthly(),
     assessStudent: sid => assessStudent(sid),
     takeMilestoneToasts: () => takeMilestoneToasts(),
     checkMilestones: () => checkMilestones(),

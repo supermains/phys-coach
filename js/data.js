@@ -418,6 +418,8 @@ const REP_FACILITY = {
   dorm:  [0, 0, 4, 10],
   classroom: 2
 };
+// 奖金发放：一次性 30% + 周期性 70%（按月发放：游戏内 1 个月 = 2 回合，共 12 期）
+const BONUS_PAYOUT = { immediateRatio: 0.3, months: 12 };
 const TEMP_RESTORE_RATIO = 0.5;  // 临时降级后恢复等级：按该级原价 50% 付恢复费（经费/关系点各 50%，关系点向上取整）
 const REP_TO_MONEY = 250;    // 1 点关系点可抵 ¥250
 const MONEY_TO_REP = 300;    // 反向：¥300 抵 1 点关系点

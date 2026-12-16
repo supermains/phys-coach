@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, eventMoneyCost, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, monthlyFundingQuote, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
+    weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -508,6 +508,7 @@
         <div class="invite-row"><span>符合条件</span><b>${info.list.length} 人</b></div>
         <div class="invite-row"><span>消耗</span><b>本周全部体力（${info.cap} 点）</b></div>
         <div class="invite-row"><span>奖金</span><b>${tierTxt}</b></div>
+        <div class="invite-row"><span>发放</span><b>即发 30% · 其余 70% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月</b></div>
         <div class="invite-row"><span>附带</span><b>关系点 + 名声 + 随机模块熟练 +${inv.prof}</b></div>
         <button class="btn-primary invite-btn" type="button" data-invite="${inv.id}" ${info.canRun ? '' : 'disabled'}>参赛 ▸</button>
         ${why ? `<div class="invite-why">${why}</div>` : ''}
@@ -542,6 +543,7 @@
       <div class="is-item${moneyCls}" title="${esc(moneyTitle)}">
         <span class="is-label">经费</span><span class="is-val">¥${state.money.toLocaleString('zh-CN')}</span>
       </div>
+      ${bonusPending() > 0 ? `<div class="is-item is-bonus" title="成绩奖金 30% 已即发，其余 70% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月发放（每月月初到账）；待发 ¥${bonusPending().toLocaleString('zh-CN')}，下月约 +¥${bonusMonthly().toLocaleString('zh-CN')}"><span class="is-label">待发奖金</span><span class="is-val">¥${bonusPending().toLocaleString('zh-CN')}<small> · 月发约 ¥${bonusMonthly().toLocaleString('zh-CN')}</small></span></div>` : ''}
       ${state.deficitWarn ? `<div class="is-item is-warn danger" title="上一学年累计赤字达 8 周，已发黄牌；本学年再达 8 周学年末撤并，回到 8 周以下则解除黄牌"><span class="is-label">黄牌整改</span><span class="is-val">再满 8 周撤并</span></div>` : ''}
       ${dz > 0 ? `<div class="is-item is-deficit${dz >= 5 ? ' danger' : ''}" title="一学年内累计赤字达到 8 周会先黄牌整改；整改期内再达 8 周学年末撤并；每次周结算缺口记 1 周，可在帮助 → 办学评估查看"><span class="is-label">本学年赤字</span><span class="is-val">${dz}<small>/8 周</small></span></div>` : ''}
       <div class="is-item" title="${esc(bestTitle)}">
@@ -2592,9 +2594,9 @@
     if (e.id === 'city') {
       summary = `参赛 <b>${(e.results || []).length}</b> 人 · 达标 <b>${passSet.size}</b> 人`;
     } else if (e.id === 'prov') {
-      summary = `省一 <b>${counts['一等'] || 0}</b> · 省二 <b>${counts['二等'] || 0}</b> · 晋级全国决赛 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b> · 全省 ${e.fieldSize || '—'} 人`;
+      summary = `省一 <b>${counts['一等'] || 0}</b> · 省二 <b>${counts['二等'] || 0}</b> · 晋级全国决赛 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>${e.bonus ? `（即发 ¥${e.bonus.immediate} · 月发 ¥${e.bonus.per}×${e.bonus.months}）` : ''} · 全省 ${e.fieldSize || '—'} 人`;
     } else {
-      summary = `金牌 <b>${counts['金牌'] || 0}</b> · 银牌 <b>${counts['银牌'] || 0}</b> · 铜牌 <b>${counts['铜牌'] || 0}</b> · 集训队 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>`;
+      summary = `金牌 <b>${counts['金牌'] || 0}</b> · 银牌 <b>${counts['银牌'] || 0}</b> · 铜牌 <b>${counts['铜牌'] || 0}</b> · 集训队 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>${e.bonus ? `（即发 ¥${e.bonus.immediate} · 月发 ¥${e.bonus.per}×${e.bonus.months}）` : ''}`;
     }
     const rankLabel = e.id === 'nation' ? '全国决赛排名' : '省复赛排名';
     const rows2 = (e.results || []).map(r => `
@@ -2673,7 +2675,7 @@
       <div class="rel">
         <div class="rel-big">${tierTxt}</div>
         <div class="rel-line">${best ? `最高分 <b>${esc(best.name)}</b> ${best.total}${bestQ ? ` · ${esc(bestQ.module)}${styleName ? '·' + esc(styleName) : ''} 答得最好` : ''}` : ''}</div>
-        <div class="rel-line">奖金 <b class="up">+¥${e.money}</b> · 关系点 <b>+${e.rep}</b> · 名声 <b>+${e.fame}</b></div>
+        <div class="rel-line">奖金 <b class="up">+¥${e.money}</b>${e.bonus ? `（即发 ¥${e.bonus.immediate} · 月发 ¥${e.bonus.per}×${e.bonus.months}）` : ''} · 关系点 <b>+${e.rep}</b> · 名声 <b>+${e.fame}</b></div>
         <div class="rel-quote">${quote}</div>
       </div>
     </div>`;
@@ -3437,6 +3439,7 @@
       + '<div class="rv-names">' + (advNames || '<div class="rv-none">本届无人晋级</div>') + '</div>'
       + '<div class="live-sec">奖金结算</div>'
       + '<div class="rv-money">' + (moneyRows || '<div><span>本场无奖金</span><b>+¥0</b></div>') + '<div class="rv-sum"><span>本场合计（含 ×1.25 结算）</span><b>+¥' + (rec.reward || 0) + '</b></div></div>'
+      + (rec.bonus ? '<div class="rv-bonus-note">奖金发放：即发 30% <b>¥' + (rec.bonus.immediate || 0).toLocaleString('zh-CN') + '</b>；其余 70% <b>¥' + (rec.bonus.pool || 0).toLocaleString('zh-CN') + '</b> 分 ' + (rec.bonus.months || 12) + ' 个月发放（每月约 <b>¥' + (rec.bonus.per || 0).toLocaleString('zh-CN') + '</b>' + (rec.bonus.remainder ? '，末期含尾差 ¥' + rec.bonus.remainder.toLocaleString('zh-CN') : '') + '），每月月初到账；待发金额见顶部「待发奖金」。</div>' : '')
       + (artHtml ? '<div class="live-sec">里程碑</div>' + artHtml : '')
       + '<div class="rv-note">' + (isNation ? '全国决赛放榜：金牌 / 银牌 / 铜牌线 + 集训队名单，并播放对应的里程碑插画。' : '省复赛放榜：省一 / 省二 / 省队线；晋级者进入全国决赛。') + ((rec.paper || []).some(q => q && (q.special === 'experiment' || q.module === '实验操作')) ? '<br>卷面含实验操作 80 分：理论 240 分（3 小时）+ 实验 80 分（独立 1 小时，2~3 题）。' : '') + '</div>'
       + '</div></div>'

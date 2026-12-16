@@ -4,6 +4,13 @@
 
 **读完这一份就能接着改。**
 
+**奖金分期：30% 即发 + 70% 按月（v9.28，已实现）**：
+- 规则：成绩奖金从“全部一次性”改为 **一次性 30% + 周期性 70%**（`BONUS_PAYOUT = { immediateRatio: 0.3, months: 12 }`）：结算时立即到账 30%，剩余 70% 进入 `state.bonusQueue`，从**下个月初（下一个奇数周）**起每月 1 期、共 12 期（游戏内 1 个月 = 2 回合，随月初教育局拨款同周发放）；`per = floor(pool/12)`，尾差 `remainder` 进最后一期，**总额严格守恒**；同一月只发一次（`lastPaidWeek` 防重复调用）；旧档 `bonusQueue` 归一化为空数组。
+- 范围：**省复赛/全国决赛竞赛奖金** 与 **邀请赛奖金**（游戏内称“奖金”的两处）；**top2 学校奖励（¥12,000）与校友捐赠保持一次性**（不属于“奖金”；如需纳入同一规则可再开）。
+- 引擎：`bonusPlan / payBonus / payBonusInstallments / bonusPending / bonusMonthly`；`runContest` 用 `payBonus` 替换 `state.money += reward`，`rec.bonus / lastContest.bonus` 记录 `{immediate,pool,months,per,remainder}`；`runInvitational` 同样走 `payBonus`，`lastInvite.bonus`；月初在 `advanceWeek` 里 `payMonthlyFunding()` 之后调用 `payBonusInstallments()`；日志写「奖金发放：合计…即发 30%…其余…分 12 个月…」「奖金分期：本月到账…待发剩余…」。
+- UI：顶部信息条新增「待发奖金 ¥X · 月发约 ¥Y」chip；放榜「奖金结算」下加“奖金发放：即发 30% / 其余 70% 分 12 个月（每月约 ¥Z，末期含尾差）”说明；成绩单/历史比赛摘要加“（即发 ¥A · 月发 ¥B×12）”；邀请赛卡片加「发放：即发 30% · 其余 70% 分 12 个月」，结果卡显示即发/月发；帮助「比赛与奖项」补充规则。
+- 测试 `tests/80-bonus-installments.mjs`（76/76）：拆分算法与尾差守恒、手动分期 12 期/同周不重发/偶数周不发、省复赛 30% 即发+入队+月初自动到账、邀请赛同规则、待发奖金 UI 与结果卡文案。
+
 **临时降级 + 升级预检 + 黄牌整改（v9.27，已实现）**：
 - **A 临时降级**（只降维护费；**不返还**已付经费/关系点；**恢复按半价**：`TEMP_RESTORE_RATIO = 0.5`，恢复某级时付该级原价的 50% 经费 + 50% 关系点（关系点向上取整），不是全价也不是免费；没降级过的升级仍按全价）：习题库、教室设施（按人数计维护）、实验室可逐级临时降级；宿舍无维护费不提供降级（降了也省不到钱）。降级即时生效、不耗体力；维护/效果/上限按新等级生效；实验室降到 Lv0 后实验课不可用（已有知识保留）；`state.tempDown` 记录被临时降下的等级，恢复后清除；升级报价统一走 `facilityUpgradeQuote/labUpgradeQuote`（恢复价 50%），没有套利空间，也不需要冷却。
   - 引擎：`downgradeFacilityLevel(id)` / `downgradeLab()` / `facilityUpgradeQuote` / `labUpgradeQuote` / `facilityRestoreQuote` / `labRestoreQuote` / `facilityMaintAt` / `labMaintAt`；`facilityMaintenance()` 复用新 helper；`state.tempDown` 记录临时降下的等级（读档归一化）；恢复价 = 原价 50%（经费/关系点各半，关系点向上取整）；日志/确认弹窗写明“维护 -¥X/周；恢复再付 ¥Y+关系点 Z（原价 50%）；已付费用不返还”。

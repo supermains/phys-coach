@@ -1086,6 +1086,67 @@
     return q.total;
   }
 
+  /* ====================== 奖金发放：30% 即发 + 70% 按月分期 ====================== */
+  function bonusPending() {
+    return (state.bonusQueue || []).reduce((n, it) => n + Math.max(0, it.remaining || 0), 0);
+  }
+  /** 下个月预计到账的分期金额（约数；末期含尾差） */
+  function bonusMonthly() {
+    return (state.bonusQueue || []).reduce((n, it) => n + (it.left > 0 ? (it.per || 0) + (it.left === 1 ? (it.remainder || 0) : 0) : 0), 0);
+  }
+  function bonusPlan(total) {
+    const t = Math.max(0, Math.round(total || 0));
+    const immediate = Math.min(t, Math.round(t * BONUS_PAYOUT.immediateRatio));
+    const pool = t - immediate;
+    const months = Math.max(1, BONUS_PAYOUT.months | 0);
+    const per = Math.floor(pool / months);
+    const remainder = pool - per * months;
+    return { total: t, immediate, pool, months, per, remainder };
+  }
+  /**
+   * 发放一笔成绩奖金：30% 立即到账，70% 进入 bonusQueue，从下个月初起每月 1 期，共 12 期。
+   * meta 可带 source/contest/student 等，仅作记录。
+   */
+  function payBonus(total, label, meta) {
+    const plan = bonusPlan(total);
+    if (plan.total <= 0) return plan;
+    state.money += plan.immediate;
+    if (plan.pool > 0) {
+      state.bonusQueue = state.bonusQueue || [];
+      const startWeek = state.week + (state.week % 2 === 1 ? 2 : 1);   // 下一次月初（奇数周）
+      state.bonusQueue.push(Object.assign({
+        id: 'bonus-' + state.week + '-' + (state.bonusQueue.length + 1),
+        label: label || '奖金',
+        total: plan.total, immediate: plan.immediate,
+        pool: plan.pool, per: plan.per, remainder: plan.remainder,
+        left: plan.months, remaining: plan.pool, startWeek
+      }, meta || {}));
+    }
+    return plan;
+  }
+  /** 月初（奇数周）结算分期：每笔奖金每月发 1 期，末期补尾差 */
+  function payBonusInstallments() {
+    if (!state.bonusQueue || !state.bonusQueue.length) return 0;
+    if (state.week % 2 === 0) return 0;   // 只在月初（奇数周）发放
+    let total = 0; const paid = [];
+    state.bonusQueue.forEach(it => {
+      if (it.left <= 0 || state.week < (it.startWeek || 0)) return;
+      if (it.lastPaidWeek === state.week) return;   // 同一月（同一奇数周）只发一次，防重复调用
+      it.lastPaidWeek = state.week;
+      const last = it.left === 1;
+      const due = (it.per || 0) + (last ? (it.remainder || 0) : 0);
+      const amt = Math.min(Math.max(0, it.remaining || 0), due);
+      it.left -= 1;
+      if (amt > 0) { it.remaining -= amt; total += amt; paid.push(`${it.label} ¥${amt.toLocaleString('zh-CN')}`); }
+    });
+    state.bonusQueue = state.bonusQueue.filter(it => it.left > 0 && it.remaining > 0);
+    if (total > 0) {
+      state.money += total;
+      pushLog(`[[b:奖金分期]]：本月到账 [[good:+¥${total.toLocaleString('zh-CN')}]]（${paid.join(' + ')}）；待发奖金剩余 ¥${bonusPending().toLocaleString('zh-CN')}。`);
+    }
+    return total;
+  }
+
   function schoolCondition() {
     const facilities = facLevel('bank') + facLevel('room') + facLevel('dorm');
     const coaches = (state.coachList || []).length;
@@ -1902,6 +1963,7 @@
       contests: {},
       facilities: { bank: 0, room: 0, dorm: 0, lab: 0 },
       tempDown: {},   // 临时降级记录：{ bank:[2], room:[], lab:[2] } → 恢复这些等级按 50% 恢复价
+      bonusQueue: [], // 待发奖金：成绩奖金 30% 即发，70% 分 12 个月发放（每月 1 期）
       retire: null,
       retired: 0,
       nextSid: 6,
@@ -2704,7 +2766,7 @@
 
     if (pool.length === 0) {
       state.contests[key] = { done: true, empty: true, results: [] };
-      state.lastContest = { id, name: def.name, week: state.week, results: [], awards: {}, qualifiedIds: [], teamIds: [], passedIds: [], fieldSize: 0, reward: 0, empty: true };
+      state.lastContest = { id, name: def.name, week: state.week, results: [], awards: {}, qualifiedIds: [], teamIds: [], passedIds: [], fieldSize: 0, reward: 0, bonus: null, empty: true };
       state.contestHistory = state.contestHistory || [];
       state.contestHistory.push(state.lastContest);
       if (state.contestHistory.length > 12) state.contestHistory = state.contestHistory.slice(-12);
@@ -2834,7 +2896,7 @@
             addFame(Math.round(FAME_AWARD['省队'] * repMult(stu)), `${stu.name} 进省队 · ${gradeLabel(stu)}`);
           }
         });
-        pushLog(`[[b:省复赛]]（全省 ${total} 人）：${desc}。全省前 ${cutRank} 名进入全国决赛，晋级 ${advanced.length} 人，奖金 [[good:+¥${reward}]]。`);
+        pushLog(`[[b:省复赛]]（全省 ${total} 人）：${desc}。全省前 ${cutRank} 名进入全国决赛，晋级 ${advanced.length} 人。`);
       } else {
         rec.teamIds = advanced.map(r => r.sid);
         const campSet = new Set(rec.teamIds);
@@ -2847,7 +2909,7 @@
           if (stu && fb) addFame(Math.round(fb * repMult(stu)), `${stu.name} ${isCamp ? '进集训队' : r.award} · ${gradeLabel(stu)}`);
         });
         reward += rec.teamIds.length * CONTEST_REWARD['集训队'];
-        pushLog(`[[b:全国决赛]]（全国 ${total} 人）：${desc}。金牌为前 30%；集训队为全国前 10%（前 ${cutRank} 名），入选 ${advanced.length} 人，奖金 [[good:+¥${reward}]]。`);
+        pushLog(`[[b:全国决赛]]（全国 ${total} 人）：${desc}。金牌为前 30%；集训队为全国前 10%（前 ${cutRank} 名），入选 ${advanced.length} 人。`);
       }
 
       recordStudentContestLog(rec, results, id, def);
@@ -2871,14 +2933,18 @@
 
     if (id === 'city') rec.lines = [{ name: '达标线', score: def.line, rank: null, total: rec.results.length }];
     reward = Math.round(reward * 1.25);
-    state.money += reward;
     rec.reward = reward;
+    const bonus = reward > 0 ? payBonus(reward, `${def.name}奖金`, { source: 'contest', contest: id, week: state.week }) : null;
+    rec.bonus = bonus ? { immediate: bonus.immediate, pool: bonus.pool, months: bonus.months, per: bonus.per, remainder: bonus.remainder } : null;
+    if (reward > 0) {
+      pushLog(`[[b:奖金发放]]：${def.name}奖金合计 [[good:+¥${reward.toLocaleString('zh-CN')}]]（含 ×1.25）；即发 30% ¥${bonus.immediate.toLocaleString('zh-CN')}，其余 ¥${bonus.pool.toLocaleString('zh-CN')} 分 ${bonus.months} 个月发放（每月约 ¥${bonus.per.toLocaleString('zh-CN')}${bonus.remainder ? `，末期含尾差 ¥${bonus.remainder}` : ''}）。`);
+    }
     state.contests[key] = rec;
     state.lastContest = {
       id, name: def.name, week: state.week, results: rec.results || [],
       passedIds: rec.passedIds || [], qualifiedIds: rec.qualifiedIds || [],
       teamIds: rec.teamIds || [], awards: rec.awards || {},
-      fieldSize: rec.fieldSize || 0, reward, empty: false,
+      fieldSize: rec.fieldSize || 0, reward, bonus: rec.bonus || null, empty: false,
       aces: rec.aces || [],
       lines: rec.lines || [],
       paper: paper || null
@@ -2967,7 +3033,8 @@
     const tier = rank <= 300 ? 0 : rank <= 750 ? 1 : 2;
     const money = inv.money[tier], rep = inv.rep[tier], fame = inv.fame[tier];
 
-    state.money += money;
+    const bonus = payBonus(money, `${inv.name}奖金`, { source: 'invite', invite: inv.id, week: state.week });
+    const bonusInfo = bonus ? { immediate: bonus.immediate, pool: bonus.pool, months: bonus.months, per: bonus.per, remainder: bonus.remainder } : null;
     addRep(rep, `${inv.name}·${['前列', '中段', '参与'][tier]}`);
     addFame(fame);
 
@@ -2991,10 +3058,10 @@
 
     state.lastInvite = {
       id: inv.id, name: inv.name, week: state.week, diff: inv.diff, tier, rank, total: MOCK_RANK.students,
-      money, rep, fame, module: mod, best: best.name, bestScore: best.total, entries
+      money, rep, fame, bonus: bonusInfo, module: mod, best: best.name, bestScore: best.total, entries
     };
     pushLog(`[[b:${inv.name}]]：最好 ${best.name} ${best.total} 分，全省第 ${rank}/3000（${['前列', '中段', '参与'][tier]}），` +
-      `奖金 [[good:+¥${money}]] · 关系点 +${rep} · 名声 +${fame}；以赛代练：卷面各科 XP +${xpGain}、熟练 +${inv.diff === 'final' ? 4 : 3}。` +
+      `奖金 [[good:+¥${money}]]（即发 30% ¥${bonus.immediate}，其余 ¥${bonus.pool} 分 ${bonus.months} 个月发放）· 关系点 +${rep} · 名声 +${fame}；以赛代练：卷面各科 XP +${xpGain}、熟练 +${inv.diff === 'final' ? 4 : 3}。` +
       (good ? ' 学生士气回升。' : ''));
     save(); uiRender();
     return true;
@@ -4589,6 +4656,7 @@
     if (state.week > 1 && state.week % 2 === 1) {
       state.lastFundingMonth = Math.ceil(state.week / 2);
       payMonthlyFunding();
+      payBonusInstallments();
     }
     const income = weeklyIncome(state);
     if (state.incomeCut && state.incomeCut.weeks > 0) {
@@ -5719,6 +5787,7 @@
       if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
       if (obj.deficitWarn === undefined) obj.deficitWarn = null;
       if (!obj.tempDown || typeof obj.tempDown !== 'object' || Array.isArray(obj.tempDown)) obj.tempDown = {};
+      obj.bonusQueue = Array.isArray(obj.bonusQueue) ? obj.bonusQueue.filter(it => it && typeof it === 'object' && (it.left || 0) > 0 && (it.remaining || 0) > 0) : [];
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
@@ -6017,7 +6086,7 @@
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
-    runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice,
+    runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, BONUS_PAYOUT,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,

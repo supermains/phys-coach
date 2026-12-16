@@ -2734,3 +2734,12 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
   .fac-cash,.fac-short{text-align:left}
   .fac-max{align-self:flex-start}
 }
+
+/* 奖金分期：顶部待发奖金 + 放榜说明 */
+.info-strip .is-item.is-bonus{padding:1px 7px;border-radius:6px;background:#eef7f2;border:1px solid #cbe6d8;color:#0b6b50}
+.info-strip .is-item.is-bonus .is-label,.info-strip .is-item.is-bonus .is-val{color:#0b6b50}
+.info-strip .is-item.is-bonus .is-val small{color:#4f8f79}
+.rv-bonus-note{margin-top:7px;padding:7px 9px;border-radius:8px;background:#f2faf6;border:1px solid #cfe9dc;color:#2f6b57;font-size:11px;line-height:1.65}
+.rv-bonus-note b{color:#0b6b50}
+[data-theme="8bit"] .info-strip .is-item.is-bonus{background:#e8f4ee;border-color:#3f8f6f}
+[data-theme="8bit"] .rv-bonus-note{background:#e8f4ee;border-color:#3f8f6f}
