@@ -56,10 +56,9 @@
   }
   .inner{max-width:1180px;margin:0 auto;padding:11px 24px;display:flex;align-items:center;gap:12px}
   .brand-mark{
-    width:34px;height:34px;border-radius:9px;flex:none;
-    background:linear-gradient(135deg,#2f6fed,#7c4dff);
-    color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;
-    box-shadow:0 2px 6px rgba(47,111,237,.28);
+    width:34px;height:34px;flex:none;display:block;object-fit:contain;
+    border-radius:8px;background:none;border:0;
+    box-shadow:0 2px 6px rgba(23,59,54,.20);
   }
   .brand-text .title{font-size:15px;font-weight:650;letter-spacing:.2px}
   .brand-text .sub{font-size:12px;color:var(--muted);margin-top:1px}
@@ -771,13 +770,11 @@ body{
   box-shadow:0 1px 0 rgba(255,255,255,.8) inset;
 }
 .brand-mark{
-  background:linear-gradient(135deg,#3b82f6,#6366f1);
+  background:none;
   border:0;
-  border-radius:10px;
-  box-shadow:0 3px 8px rgba(59,130,246,.25);
+  border-radius:8px;
+  box-shadow:0 2px 6px rgba(23,59,54,.20);
   transform:none;
-  font-family:inherit;
-  font-size:15px;
 }
 .brand-text .title{font-family:inherit;font-size:15.5px;font-weight:700;letter-spacing:.2px}
 .brand-text .sub{color:var(--muted)}
@@ -1023,12 +1020,12 @@ body{
   box-shadow:none;
 }
 [data-theme="8bit"] .brand-mark{
-  background:var(--accent-soft);
-  color:var(--ink);
-  border:2px solid #000;
+  background:none;
+  border:0;
+  border-radius:9px;
   width:34px;height:34px;
-  display:flex;align-items:center;justify-content:center;
-  font-size:16px;
+  display:block;
+  box-shadow:0 0 0 1px rgba(245,239,220,.35), 2px 2px 0 rgba(0,0,0,.45);
 }
 [data-theme="8bit"] .brand-text .title{color:var(--accent-soft);font-size:15px;font-weight:700}
 [data-theme="8bit"] .brand-text .sub{color:#b8b3a1;font-size:11px}
@@ -1328,7 +1325,7 @@ body{
 /* ---------- 窄屏顶栏（390px）：允许换行并精简控件，避免横向溢出 ---------- */
 @media (max-width:420px){
   .topbar .inner{flex-wrap:wrap;padding:8px 12px;gap:6px 4px}
-  .topbar .brand-mark{width:28px;height:28px;font-size:13px}
+  .topbar .brand-mark{width:28px;height:28px}
   .topbar .brand-text{flex:1 1 auto;min-width:0}
   .topbar .brand-text .title{font-size:13px;line-height:1.3}
   .topbar .brand-text .sub{display:none}
@@ -1814,6 +1811,11 @@ body.auto-running .acts .act { pointer-events: none; }
   border:2px solid #182238;font-size:10px;letter-spacing:.08em;line-height:1.6;
 }
 .start-body{padding:18px 8px 4px;text-align:center}
+.start-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:10px}
+.start-logo{width:64px;height:64px;flex:none;image-rendering:pixelated;border-radius:10px}
+.start-brand-text{text-align:left;min-width:0}
+.start-brand .start-kicker{margin-bottom:4px}
+.start-brand .start-title{margin-bottom:0}
 .start-kicker{font-size:10.5px;letter-spacing:.24em;color:var(--muted,#6a6a72);margin-bottom:8px}
 .start-title{
   margin:0 0 10px;font-size:31px;line-height:1.2;letter-spacing:.05em;color:var(--ink,#182238);
@@ -1837,6 +1839,8 @@ body.auto-running .acts .act { pointer-events: none; }
   .start-overlay{padding:10px}
   .start-panel{padding:10px}
   .start-title{font-size:22px}
+  .start-brand{gap:9px;margin-bottom:8px}
+  .start-logo{width:46px;height:46px}
   .start-tagline{font-size:11.5px;margin-bottom:12px}
   .start-actions{gap:8px}
   .start-btn{flex:1 1 42%;padding:9px 8px}
@@ -2013,8 +2017,8 @@ html:not([data-theme="8bit"]) .topbar{
   background:#fff;border-bottom:1px solid #e6eaf1;box-shadow:0 1px 2px rgba(16,24,40,.04);
 }
 html:not([data-theme="8bit"]) .brand-mark{
-  background:linear-gradient(135deg,var(--accent),var(--accent-grad-b));border-radius:10px;color:#fff;
-  box-shadow:0 4px 12px rgba(var(--accent-rgb),.28);
+  background:none;border-radius:8px;
+  box-shadow:0 3px 10px rgba(23,59,54,.20);
 }
 html:not([data-theme="8bit"]) .brand-text .title{color:#0f172a;font-weight:750;letter-spacing:.01em}
 html:not([data-theme="8bit"]) .brand-text .sub{color:#8a94a6}
@@ -2297,7 +2301,12 @@ html:not([data-theme="8bit"]) .start-badge{
   font-size:10px;font-weight:600;letter-spacing:.06em;line-height:1.6;
 }
 html:not([data-theme="8bit"]) .start-body{padding:22px 10px 6px;text-align:center}
+html:not([data-theme="8bit"]) .start-brand{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:10px}
+html:not([data-theme="8bit"]) .start-logo{width:72px;height:72px;flex:none;border-radius:12px;filter:drop-shadow(0 8px 14px rgba(23,59,54,.18))}
+html:not([data-theme="8bit"]) .start-brand-text{text-align:left;min-width:0}
 html:not([data-theme="8bit"]) .start-kicker{color:var(--accent);font-size:11px;font-weight:700;letter-spacing:.22em;margin-bottom:8px}
+html:not([data-theme="8bit"]) .start-brand .start-kicker{margin-bottom:4px}
+html:not([data-theme="8bit"]) .start-brand .start-title{margin-bottom:0}
 html:not([data-theme="8bit"]) .start-title{
   margin:0 0 10px;font-family:inherit;font-size:30px;font-weight:800;letter-spacing:.02em;line-height:1.25;
   color:#0f172a;text-shadow:none;
@@ -2322,6 +2331,8 @@ html:not([data-theme="8bit"]) .start-foot{margin-top:16px;font-size:11px;color:#
   html:not([data-theme="8bit"]) .start-overlay{padding:12px;align-items:flex-start}
   html:not([data-theme="8bit"]) .start-panel{padding:12px;border-radius:16px}
   html:not([data-theme="8bit"]) .start-title{font-size:22px}
+  html:not([data-theme="8bit"]) .start-brand{gap:10px;margin-bottom:8px}
+  html:not([data-theme="8bit"]) .start-logo{width:48px;height:48px;border-radius:10px}
   html:not([data-theme="8bit"]) .start-tagline{font-size:12px;margin-bottom:14px}
   html:not([data-theme="8bit"]) .start-body{padding:16px 4px 4px}
 }
@@ -2749,3 +2760,14 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 .info-strip .is-item.is-cover .is-label,.info-strip .is-item.is-cover .is-val{color:#8a5a16}
 .info-strip .is-item.is-cover .is-val small{color:#a37a3c}
 [data-theme="8bit"] .info-strip .is-item.is-cover{background:#f7f0e0;border-color:#d8c9a8}
+
+
+/* ===== 校徽 Logo 接入补充（C 方案） ===== */
+@media (max-width:420px){
+  .start-brand{gap:7px;flex-wrap:nowrap}
+  .start-logo{width:38px;height:38px}
+  .start-title{font-size:19px !important}
+  .start-brand .start-kicker{font-size:8.5px;letter-spacing:.16em}
+  html:not([data-theme="8bit"]) .start-logo{width:40px;height:40px;border-radius:8px}
+  html:not([data-theme="8bit"]) .start-brand{gap:8px}
+}

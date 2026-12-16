@@ -4,6 +4,14 @@
 
 **读完这一份就能接着改。**
 
+**Logo 上线：C 方案「极简黑板 · 粉笔槽」（v9.30，已实现）**：
+- 选定 C（无外框墨绿圆角板 + 朱红粉笔槽 + 一截粉笔 + 三轨粉笔原子 + 中心金星 / 电子 / 右上小星）；**纯图形、无文字/字母/数字**；固定品牌色（朱红 #b93c2e、墨绿 #173b36、米白 #f2e9d2、暖金 #e8ac3c），不随主题蓝变。
+- 资产 `assets/logo/`：主标 64 原生 → `logo-64.png` / `logo-128.png` / `logo-256.png`（最近邻放大）；顶栏 `logo-34.png` + `logo-68.png`（1x/2x）；**手工简化** `logo-32.png`（去抖动/细轨道/小星）与 `logo-16.png`（由简化版缩小）；`favicon-16/32.png`、`apple-touch-icon.png`（180，暖纸底+主标）、根目录 `favicon.ico`（手写 ICO 容器，含 16/32/48 三帧 PNG）；`logo-concepts/` 为概念稿过程文件（已加 .gitignore，不入库）。
+- 接入：`index.html` 顶栏 `<img class="brand-mark">` 替换“物”字占位（srcset 1x/2x，alt="校徽"）；加 favicon.ico / 16 / 32 / apple-touch-icon / theme-color / description；标题页 `renderStartScreen()` 增加 `.start-brand`（`logo-256.png` + kicker + 标题的品牌锁定），8bit 主题 `image-rendering:pixelated`、clean 主题带柔和投影；移动端 390px 适配（40–48px logo）。
+- CSS：`.brand-mark` 从文字色块改为图片（透明底、圆角、品牌色阴影；8bit 加米白细环 + 硬投影）；新增 `.start-brand / .start-logo / .start-brand-text` 及响应式。
+- 测试 `tests/82-logo.mjs`（78/78）：Logo 资产齐全、PNG 尺寸、favicon.ico 三帧、顶栏不再“物”字、标题页 start-logo、CSS 结构与 theme-color。
+- 设计过程：方向 1「黑板·原子」三版概念稿（A 朱红框 / B 圆形校徽 / C 极简）→ 用户选 C；概念稿与总览见 `logo-concepts/`（未提交）。
+
 **赤字时自动提前兑现待发奖金（v9.29，已实现）**：
 - 规则：默认开启 `state.bonusAutoCover = true`；每周结算若 `现有 + 补贴 − 支出 < 0`，先从 `bonusQueue` **按到期先后（startWeek 早的先用）提前兑现**补齐缺口——只减各项 `remaining`（不改月份数；未来仍按 per 发、发完为止，末期按剩余补齐），补齐的部分**不计赤字周**；只有待发奖金不足时，剩余缺口才记 1 个赤字周（照常写“经费不足”）。
 - 可在 ⚙ 自动推进设置 →「赤字时提前兑现奖金」开启/关闭（`data-bonus-cover`；`state.bonusAutoCover` 进存档，旧档默认 true）。关闭后完全照旧记赤字、不动待发奖金。

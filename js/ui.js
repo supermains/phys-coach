@@ -3483,8 +3483,13 @@
           <div class="start-badge">8-BIT · 物理竞赛经营</div>
         </div>
         <div class="start-body">
-          <div class="start-kicker">PHYSICS OLYMPIAD COACH</div>
-          <h1 class="start-title">物理竞赛教练模拟器</h1>
+          <div class="start-brand">
+            <img class="start-logo" src="assets/logo/logo-256.png" width="72" height="72" alt="" draggable="false">
+            <div class="start-brand-text">
+              <div class="start-kicker">PHYSICS OLYMPIAD COACH</div>
+              <h1 class="start-title">物理竞赛教练模拟器</h1>
+            </div>
+          </div>
           <p class="start-tagline">从县中起步，用三年带出一支省队。<br>每周 3 点体力，训练、考试、比赛、招生，全由你决定。</p>
           <div class="start-actions">
             <button class="start-btn primary" type="button" data-start-continue="1">${hasSave ? '继续游戏' : '进入游戏'}</button>
