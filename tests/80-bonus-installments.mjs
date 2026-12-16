@@ -157,5 +157,45 @@ const strong = st => st.students.forEach(s => {
   check(html.includes('result-overlay') && html.includes('即发 ¥' + e.bonus.immediate) && html.includes('月发 ¥' + e.bonus.per), '邀请赛结果卡没有显示即发/月发');
 }
 
+
+/* ========== 5. 预检/经费暂停要把「本周应发分期」算进去，避免误报缺口 ========== */
+{
+  reset();
+  const st = G.getState();
+  strong(st);
+  st.week = 6;
+  st.money = 50000;
+  st.contests['1:city'] = { done: true, passedIds: st.students.map(s => s.id) };
+  API.runContest('prov');
+  const per = st.lastContest.bonus.per;
+  st.money = 0;
+  st.week = 7;
+  check(API.bonusDueThisWeek() === per, '第 7 周应发分期应为 ' + per + '，实际 ' + API.bonusDueThisWeek());
+  // 做高周支出：1 名 Lv3 教练 + 题库 Lv3；并砍掉本周补贴，使“无奖金分期”时预计为负、“有分期”时为正
+  st.coachList = [{ id: 'c1', name: '教练', level: 3, groupId: null, training: null, degraded: false }];
+  st.facilities.bank = 3;
+  st.incomeCut = { pct: 0.99, weeks: 2 };
+  st.clock.pauseSettings = { contest: false, academic: false, eval: false, money: true, stress: false, retire: false, reform: false, summary: false };
+  // 先临时把分期推迟，验证确实会因“预计赤字”被拦
+  const item = st.bonusQueue.find(x => x.label === '省复赛奖金');
+  const start0 = item.startWeek;
+  item.startWeek = 99;
+  check(API.bonusDueThisWeek() === 0, '推迟后本周不应有分期');
+  const pNo = API.autoBlockReason();
+  check(pNo && pNo.key === 'money', '不计分期时应被经费用暂停拦住：' + JSON.stringify(pNo));
+  // 恢复本期分期：预检应把它算进去，不再误报
+  item.startWeek = start0;
+  const pYes = API.autoBlockReason();
+  check(pYes === null, '计入本周奖金分期后不应再报经费不足：' + JSON.stringify(pYes));
+  // 信息条：悬停说明里包含本周奖金分期，且不显示预计缺口
+  st.ui.tab = 'coach';
+  const html = render();
+  check(html.includes('本周奖金分期 +¥' + per), '信息条没有把本周奖金分期算进预计余额');
+  check(!/本周预计缺口/.test(html), '有奖金分期兜底时不应显示“本周预计缺口”');
+  // 分期发完后（同一周再检查）不再计入
+  API.payBonusInstallments();
+  check(API.bonusDueThisWeek() === 0, '本月分期发放后，同一周不应再计入');
+}
+
 if (fail.length) { console.error('FAIL 奖金分期：\n' + fail.map(x => ' - ' + x).join('\n')); process.exit(1); }
 console.log('PASS 奖金分期：30% 即发 / 70% 分 12 期 / 尾差 / 同周不重发 / 省复赛与邀请赛 / 待发奖金 UI 全部通过');

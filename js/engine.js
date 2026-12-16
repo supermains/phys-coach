@@ -1094,6 +1094,17 @@
   function bonusMonthly() {
     return (state.bonusQueue || []).reduce((n, it) => n + (it.left > 0 ? (it.per || 0) + (it.left === 1 ? (it.remainder || 0) : 0) : 0), 0);
   }
+  /** 本周（奇数周）应发的奖金分期合计（纯预测；用于经费暂停/预检，不发放） */
+  function bonusDueThisWeek() {
+    if (state.week % 2 === 0) return 0;
+    let n = 0;
+    (state.bonusQueue || []).forEach(it => {
+      if (it.left <= 0 || state.week < (it.startWeek || 0) || it.lastPaidWeek === state.week) return;
+      const due = (it.per || 0) + (it.left === 1 ? (it.remainder || 0) : 0);
+      n += Math.min(Math.max(0, it.remaining || 0), due);
+    });
+    return n;
+  }
   function bonusPlan(total) {
     const t = Math.max(0, Math.round(total || 0));
     const immediate = Math.min(t, Math.round(t * BONUS_PAYOUT.immediateRatio));
@@ -4267,12 +4278,14 @@
     // 奇数周（>1）会把本周将到账的教育局拨款算进预计余额，避免“明明拨款够却误报缺钱”。
     const money = Math.round(state.money || 0);
     const funding = (state.week > 1 && state.week % 2 === 1) ? monthlyFundingQuote().total : 0;
+    const bonusDue = bonusDueThisWeek();
     const income = weeklyIncome(state);
     const cost = weeklyCost();
-    const projected = money + income + funding - cost;
+    const projected = money + income + funding + bonusDue - cost;
     if (projected >= 0) return null;
     const parts = [`现有 ¥${money}`, `本周财政补贴 ¥${income}`];
     if (funding) parts.push(`本周拨款 ¥${funding}`);
+    if (bonusDue) parts.push(`本周奖金分期 ¥${bonusDue}`);
     parts.push(`支出 ¥${cost}`);
     return {
       key: 'money',
@@ -6086,7 +6099,7 @@
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
-    runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, BONUS_PAYOUT,
+    runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,

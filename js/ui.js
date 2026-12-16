@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, eventMoneyCost, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
+    weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -533,9 +533,10 @@
     const dz = (state.yearEval && state.yearEval.deficits) || 0;
     const wIncome = weeklyIncome(), wCost = weeklyCost();
     const wFunding = (state.week > 1 && state.week % 2 === 1) ? (monthlyFundingQuote ? monthlyFundingQuote().total : 0) : 0;
-    const wGap = state.money + wIncome + wFunding - wCost;
+    const wBonus = bonusDueThisWeek ? bonusDueThisWeek() : 0;
+    const wGap = state.money + wIncome + wFunding + wBonus - wCost;
     const moneyCls = state.money <= 0 ? ' is-zero' : (state.money < 2000 || wGap < 0 ? ' is-low' : '');
-    const moneyTitle = `本周财政补贴 +¥${wIncome}${wFunding ? ` · 本周拨款 +¥${wFunding}` : ''} · 支出 ¥${wCost}${wGap < 0 ? ` · 本周预计缺口 ¥${-wGap}` : ''} · 关系点 ${state.reputation}`;
+    const moneyTitle = `本周财政补贴 +¥${wIncome}${wFunding ? ` · 本周拨款 +¥${wFunding}` : ''}${wBonus ? ` · 本周奖金分期 +¥${wBonus}` : ''} · 支出 ¥${wCost}${wGap < 0 ? ` · 本周预计缺口 ¥${-wGap}` : ''} · 关系点 ${state.reputation}`;
     return `<div class="info-strip">
       <div class="is-item is-stamina" title="本组体力：教练时间，全队共用">
         <span class="is-label">本组体力</span><span class="is-val">${state.stamina}<small>/${cap}</small></span><span class="is-pips">${pips}</span>
@@ -2981,8 +2982,9 @@
   function cashNow() {
     const inc = weeklyIncome(state);
     const fund = (state.week > 1 && state.week % 2 === 1) ? (monthlyFundingQuote ? monthlyFundingQuote().total : 0) : 0;
+    const bonus = bonusDueThisWeek ? bonusDueThisWeek() : 0;
     const cost = weeklyCost();
-    return { inc, fund, cost, net: inc + fund - cost };
+    return { inc, fund, bonus, cost, net: inc + fund + bonus - cost };
   }
   /** 升级/追加周支出后的现金流预检：extraMaint=周支出增量，spend=一次性支出 */
   function cashHint(extraMaint, spend) {
