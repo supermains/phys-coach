@@ -1901,6 +1901,7 @@
       lastExam: null,
       contests: {},
       facilities: { bank: 0, room: 0, dorm: 0, lab: 0 },
+      tempDown: {},   // 临时降级记录：{ bank:[2], room:[], lab:[2] } → 恢复这些等级按 50% 恢复价
       retire: null,
       retired: 0,
       nextSid: 6,
@@ -2032,6 +2033,53 @@
     return 0;
   }
   function labMaintAt(lv) { return LAB_FACILITY.maintenance[lv || 0] || 0; }
+
+  /** 临时降级后恢复某级的价格（原价 50%；关系点向上取整） */
+  function restoreQuote(baseMoney, baseRep) {
+    return { money: Math.round((baseMoney || 0) * TEMP_RESTORE_RATIO), rep: baseRep ? Math.ceil(baseRep * TEMP_RESTORE_RATIO) : 0 };
+  }
+  function isTempDown(key, level) {
+    return !!(state.tempDown && Array.isArray(state.tempDown[key]) && state.tempDown[key].includes(level));
+  }
+  function markTempDown(key, level) {
+    state.tempDown = state.tempDown || {};
+    const arr = Array.isArray(state.tempDown[key]) ? state.tempDown[key] : [];
+    if (!arr.includes(level)) arr.push(level);
+    state.tempDown[key] = arr.sort((a, b) => a - b);
+  }
+  function clearTempDown(key, level) {
+    if (!state.tempDown || !Array.isArray(state.tempDown[key])) return;
+    state.tempDown[key] = state.tempDown[key].filter(x => x !== level);
+    if (!state.tempDown[key].length) delete state.tempDown[key];
+  }
+  /** 设施下一级报价：{ from,to,restore,money,rep,baseMoney,baseRep } */
+  function facilityUpgradeQuote(id) {
+    const f = FACILITIES[id]; if (!f) return null;
+    const lv = state.facilities[id] || 0;
+    const next = f.levels[lv + 1]; if (!next) return null;
+    const baseRep = repCostOf(id, lv + 1);
+    const restore = isTempDown(id, lv + 1);
+    const q = restore ? restoreQuote(next.cost, baseRep) : { money: next.cost, rep: baseRep };
+    return { id, from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep };
+  }
+  function facilityRestoreQuote(id, level) {
+    const f = FACILITIES[id];
+    if (!f || !f.levels[level] || level < 1) return null;
+    const baseRep = repCostOf(id, level);
+    return Object.assign({ baseMoney: f.levels[level].cost, baseRep }, restoreQuote(f.levels[level].cost, baseRep));
+  }
+  function labRestoreQuote(level) {
+    const d = LAB_FACILITY.levels[level];
+    if (!d || level < 1) return null;
+    return Object.assign({ baseMoney: d.cost, baseRep: d.rep }, restoreQuote(d.cost, d.rep));
+  }
+  function labUpgradeQuote() {
+    const lv = labLevel();
+    const next = LAB_FACILITY.levels[lv + 1]; if (!next) return null;
+    const restore = isTempDown('lab', lv + 1);
+    const q = restore ? restoreQuote(next.cost, next.rep) : { money: next.cost, rep: next.rep };
+    return { from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep: next.rep };
+  }
 
   /** 每周固定支出（含助理教练薪资） */
   function facilityMaintenance() {
@@ -4104,18 +4152,21 @@
 
   /** 行政楼：升级实验室 */
   function upgradeLab() {
-    const lv = labLevel();
-    const next = LAB_FACILITY.levels[lv + 1];
-    if (!next) return { ok: false, msg: '实验室已经满级。' };
-    if ((state.money || 0) < next.cost) return { ok: false, msg: `经费不足：实验室 Lv.${lv + 1} 需要 ¥${next.cost.toLocaleString('zh-CN')}。` };
-    if ((state.reputation || 0) < next.rep) return { ok: false, msg: `关系点不足：需要 ${next.rep} 点。` };
-    state.money -= next.cost;
-    state.reputation -= next.rep;
-    state.facilities.lab = lv + 1;
-    pushLog(`[[b:实验室]] 升级到 Lv.${lv + 1}（实验知识上限 ${next.knowledgeCap} / 熟练上限 ${next.profCap}）。`);
+    const q = labUpgradeQuote();
+    if (!q) return { ok: false, msg: '实验室已经满级。' };
+    const next = LAB_FACILITY.levels[q.to];
+    if ((state.money || 0) < q.money) return { ok: false, msg: `经费不足：实验室 Lv.${q.to} ${q.restore ? '恢复' : ''}需要 ¥${q.money.toLocaleString('zh-CN')}${q.restore ? `（临时降级恢复价，原价 ¥${q.baseMoney.toLocaleString('zh-CN')}）` : ''}。` };
+    if ((state.reputation || 0) < q.rep) return { ok: false, msg: `关系点不足：需要 ${q.rep} 点。` };
+    state.money -= q.money;
+    state.reputation -= q.rep;
+    state.facilities.lab = q.to;
+    if (q.restore) clearTempDown('lab', q.to);
+    pushLog(q.restore
+      ? `[[b:恢复实验室]]：实验室恢复到 Lv.${q.to}（临时降级恢复价 ¥${q.money} + 关系点 ${q.rep}，原价 ¥${q.baseMoney} + 关系点 ${q.baseRep}；实验知识上限 ${next.knowledgeCap} / 熟练上限 ${next.profCap}）。`
+      : `[[b:实验室]] 升级到 Lv.${q.to}（实验知识上限 ${next.knowledgeCap} / 熟练上限 ${next.profCap}）。`);
     save();
     uiRender();
-    return { ok: true };
+    return { ok: true, restore: q.restore, paid: q.money, paidRep: q.rep };
   }
 
 
@@ -5182,20 +5233,22 @@
     if (id === 'coach') return { ok: false, msg: '外校教练请用招募 / 培训操作。' };
     const f = FACILITIES[id];
     if (!f) return { ok: false, msg: '设施不存在。' };
-    const lv = state.facilities[id] || 0;
-    const next = f.levels[lv + 1];
-    if (!next) return { ok: false, msg: '已经满级。' };
-    const repCost = repCostOf(id, lv + 1);
-    if (state.money < next.cost) return { ok: false, msg: `经费不足：升级需要 ¥${next.cost}。` };
-    if (repCost && state.reputation < repCost) {
-      return { ok: false, msg: `关系点不足：升级到 Lv.${lv + 1} 需要 ${repCost} 点关系点（当前 ${state.reputation}）。` };
+    const q = facilityUpgradeQuote(id);
+    if (!q) return { ok: false, msg: '已经满级。' };
+    const verb = q.restore ? '恢复' : '升级';
+    if (state.money < q.money) return { ok: false, msg: `经费不足：${verb}需要 ¥${q.money}${q.restore ? `（临时降级恢复价，原价 ¥${q.baseMoney}）` : ''}。` };
+    if (q.rep && state.reputation < q.rep) {
+      return { ok: false, msg: `关系点不足：${verb}到 Lv.${q.to} 需要 ${q.rep} 点关系点（当前 ${state.reputation}）。` };
     }
-    state.money -= next.cost;
-    if (repCost) state.reputation -= repCost;
-    state.facilities[id] = lv + 1;
-    pushLog(`行政楼：${f.name}升到 Lv.${lv + 1}。`);
+    state.money -= q.money;
+    if (q.rep) state.reputation -= q.rep;
+    state.facilities[id] = q.to;
+    if (q.restore) clearTempDown(id, q.to);
+    pushLog(q.restore
+      ? `[[b:恢复设施]]：${f.name}恢复到 Lv.${q.to}（临时降级恢复价 ¥${q.money}${q.rep ? ` + 关系点 ${q.rep}` : ''}，原价 ¥${q.baseMoney}${q.baseRep ? ` + 关系点 ${q.baseRep}` : ''}）。`
+      : `行政楼：${f.name}升到 Lv.${q.to}。`);
     save();
-    return { ok: true };
+    return { ok: true, restore: q.restore, paid: q.money, paidRep: q.rep };
   }
 
   /**
@@ -5213,11 +5266,13 @@
     if (saved <= 0) return { ok: false, msg: `${f.name}没有维护费，临时降级不会减少支出。` };
     state.facilities[id] = nextLv;
     if (state.degraded && state.degraded[id]) delete state.degraded[id];
+    markTempDown(id, lv);
     const next = f.levels[lv];
-    const repCost = repCostOf(id, lv);
-    pushLog(`[[b:临时降级]]：${f.name} Lv.${lv} → Lv.${nextLv}（维护费 -¥${saved}/周；恢复 Lv.${lv} 需重新支付 ¥${next.cost}${repCost ? ` + 关系点 ${repCost}` : ''}，已付费用不返还）。`);
+    const baseRep = repCostOf(id, lv);
+    const rq = restoreQuote(next.cost, baseRep);
+    pushLog(`[[b:临时降级]]：${f.name} Lv.${lv} → Lv.${nextLv}（维护费 -¥${saved}/周；不返还已付费用；恢复 Lv.${lv} 需再付恢复价 ¥${rq.money}${rq.rep ? ` + 关系点 ${rq.rep}` : ''}，原价 ¥${next.cost}${baseRep ? ` + 关系点 ${baseRep}` : ''}）。`);
     save();
-    return { ok: true, saved, level: nextLv };
+    return { ok: true, saved, level: nextLv, restoreMoney: rq.money, restoreRep: rq.rep };
   }
 
   /** 实验室临时降级：只降等级、减维护费；实验上限降低（已有知识保留）；恢复需重新付升级费+关系点 */
@@ -5227,10 +5282,12 @@
     const nextLv = lv - 1;
     const saved = labMaintAt(lv) - labMaintAt(nextLv);
     state.facilities.lab = nextLv;
+    markTempDown('lab', lv);
     const prevDef = LAB_FACILITY.levels[lv];
-    pushLog(`[[b:临时降级]]：实验室 Lv.${lv} → Lv.${nextLv}（维护费 -¥${saved}/周；实验上限降至 ${nextLv > 0 ? `知识 ${LAB_FACILITY.levels[nextLv].knowledgeCap} / 熟练 ${LAB_FACILITY.levels[nextLv].profCap}` : '不可上实验课'}；恢复 Lv.${lv} 需重新支付 ¥${prevDef.cost} + 关系点 ${prevDef.rep}，已付费用不返还）。`);
+    const rq = restoreQuote(prevDef.cost, prevDef.rep);
+    pushLog(`[[b:临时降级]]：实验室 Lv.${lv} → Lv.${nextLv}（维护费 -¥${saved}/周；实验上限降至 ${nextLv > 0 ? `知识 ${LAB_FACILITY.levels[nextLv].knowledgeCap} / 熟练 ${LAB_FACILITY.levels[nextLv].profCap}` : '不可上实验课'}；不返还已付费用；恢复 Lv.${lv} 需再付恢复价 ¥${rq.money} + 关系点 ${rq.rep}，原价 ¥${prevDef.cost} + 关系点 ${prevDef.rep}）。`);
     save();
-    return { ok: true, saved, level: nextLv };
+    return { ok: true, saved, level: nextLv, restoreMoney: rq.money, restoreRep: rq.rep };
   }
 
   function resetGame(opts) {
@@ -5661,6 +5718,7 @@
       if (typeof obj.lastFlavorWeek !== 'number') obj.lastFlavorWeek = -99;
       if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
       if (obj.deficitWarn === undefined) obj.deficitWarn = null;
+      if (!obj.tempDown || typeof obj.tempDown !== 'object' || Array.isArray(obj.tempDown)) obj.tempDown = {};
       if (obj.lastEval === undefined) obj.lastEval = null;
       if (obj.evalPopup === undefined) obj.evalPopup = null;
       if (typeof obj.mock.excellent !== 'number') obj.mock.excellent = 0;
@@ -5939,7 +5997,7 @@
     ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
-    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityMaintAt, labMaintAt, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
+    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
     affinityPracticeOf, affinityKnown, affinityKey, rotatingStyleFor, rotatingModuleFor,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,

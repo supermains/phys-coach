@@ -2716,3 +2716,21 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 .info-strip .is-item.is-warn .is-label,.info-strip .is-item.is-warn .is-val{color:#8a5a16}
 [data-theme="8bit"] .fac-down{background:#f7f0e0;border-color:#d8c9a8}
 [data-theme="8bit"] .fac-cash{font-size:9.5px}
+
+/* 设施卡片重排：左侧信息+当前状态；右侧只留按钮与一行预检，避免小字堆叠 */
+.fac{gap:18px}
+.fac-action{flex:0 0 350px;min-width:0;align-items:stretch;gap:5px}
+.fac-btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.fac-btns .btn-primary,.fac-btns .btn-ghost{width:auto;flex:none;margin:0}
+.fac-cash{text-align:right;max-width:100%;margin-top:1px;white-space:normal;word-break:keep-all;line-height:1.55}
+.fac-short{font-size:11px;color:#b42318;text-align:right;font-weight:600}
+.fac-state{font-size:11px;color:#6b7c96;margin-top:8px;line-height:1.65}
+.fac-state b{color:#1d2433;font-weight:600}
+.fac-max{align-self:flex-end}
+@media (max-width: 900px){
+  .fac{flex-wrap:wrap}
+  .fac-action{flex:1 1 100%;align-items:flex-start}
+  .fac-btns{justify-content:flex-start}
+  .fac-cash,.fac-short{text-align:left}
+  .fac-max{align-self:flex-start}
+}

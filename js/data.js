@@ -418,6 +418,7 @@ const REP_FACILITY = {
   dorm:  [0, 0, 4, 10],
   classroom: 2
 };
+const TEMP_RESTORE_RATIO = 0.5;  // 临时降级后恢复等级：按该级原价 50% 付恢复费（经费/关系点各 50%，关系点向上取整）
 const REP_TO_MONEY = 250;    // 1 点关系点可抵 ¥250
 const MONEY_TO_REP = 300;    // 反向：¥300 抵 1 点关系点
 const OFFSET_MAX_RATIO = 0.5;   // 任何一次升级，另一种货币最多抵 50%

@@ -41,16 +41,17 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   check((st.log || []).some(l => /临时降级/.test(l.text)), '降级没有写日志');
   check(API.downgradeFacilityLevel('bank').ok === false, 'Lv0 不应还能降级');
 
-  // 恢复 Lv1：要重新支付 ¥1800（和关系点），不是免费恢复
+  // 恢复 Lv1：按原价 50% 付恢复费（¥1800 → ¥900），不是免费、也不是全价
   const beforeMoney = st.money, beforeRep = st.reputation;
   const up1 = API.upgradeFacilityLevel('bank');
   check(up1.ok === true && st.facilities.bank === 1, '降级后无法再升级回 Lv1');
-  check(st.money === beforeMoney - 1800, '恢复 Lv1 应重新扣 ¥1800：' + st.money);
+  check(st.money === beforeMoney - 900, '恢复 Lv1 应扣恢复价 ¥900（原价 ¥1800 的 50%）：' + st.money);
   check(st.reputation === beforeRep, 'Lv1 不应扣关系点');
-  // 再降级再升级：再一次付 ¥1800（累计已付两次）
+  check(up1.restore === true && up1.paid === 900, '恢复没有标记为恢复价/金额不对：' + JSON.stringify(up1));
+  // 再降级再恢复：再一次付 ¥900（每次恢复都是半价）
   check(API.downgradeFacilityLevel('bank').ok === true, '第二次降级失败');
   const m2 = st.money;
-  check(API.upgradeFacilityLevel('bank').ok === true && st.money === m2 - 1800, '第二次恢复没有再次扣 ¥1800');
+  check(API.upgradeFacilityLevel('bank').ok === true && st.money === m2 - 900, '第二次恢复没有再次扣恢复价 ¥900');
 
   // Lv2→Lv1 还原：升级费 2600 + 关系点 5；降级返 0；再升再付
   st.facilities.bank = 2; st.money = 10000; st.reputation = 30;
@@ -61,7 +62,8 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   check(st.money === 10000 && st.reputation === 30, 'Lv2→Lv1 降级不应返还钱/关系点');
   const up2 = API.upgradeFacilityLevel('bank');
   check(up2.ok === true && st.facilities.bank === 2, '恢复 Lv2 失败');
-  check(st.money === 10000 - 2600 && st.reputation === 30 - 5, `恢复 Lv2 应重新扣 ¥2600+5 关系点：money=${st.money} rep=${st.reputation}`);
+  check(st.money === 10000 - 1300 && st.reputation === 30 - 3, `恢复 Lv2 应扣恢复价 ¥1300+3 关系点（原价 ¥2600+5 的 50%）：money=${st.money} rep=${st.reputation}`);
+  check(up2.restore === true && st.tempDown && !(st.tempDown.bank || []).includes(2), '恢复后应清除该级临时降级记录');
 
   // 教室设施按人数计维护；降级省 (8-4)*人数
   st.facilities.room = 2; st.money = 10000; st.reputation = 30;
@@ -70,11 +72,22 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   const d3 = API.downgradeFacilityLevel('room');
   check(d3.ok === true && d3.saved === 4 * n, `教室设施 Lv2→Lv1 应省 ¥${4 * n}/周：${JSON.stringify(d3)}`);
   check(API.weeklyCost() === c3 - 4 * n, '教室设施降级后周支出不对');
+  const m4 = st.money, r4 = st.reputation;
+  const up3 = API.upgradeFacilityLevel('room');
+  check(up3.ok === true && st.facilities.room === 2 && up3.paid === 1100 && up3.paidRep === 2, `恢复教室设施 Lv2 应为半价 ¥1100+2 关系点：${JSON.stringify(up3)}`);
+  check(st.money === m4 - 1100 && st.reputation === r4 - 2, '教室设施恢复价扣款不对');
 
   // 宿舍无维护费：不允许临时降级（降了也省不到钱）
   st.facilities.dorm = 2;
   check(API.downgradeFacilityLevel('dorm').ok === false, '宿舍没有维护费，不应允许临时降级');
   check(st.facilities.dorm === 2, '宿舍降级被误改');
+
+  // 没临时降级过的升级仍是全价：全新 Lv0→Lv1 按 ¥1800（不是半价）
+  reset();
+  const s0 = G.getState();
+  s0.money = 5000; s0.reputation = 30;
+  const fresh = API.upgradeFacilityLevel('bank');
+  check(fresh.ok === true && fresh.restore === false && s0.money === 5000 - 1800, '未降级过的全新升级应按全价 ¥1800：' + JSON.stringify(fresh));
 }
 
 /* ========== 2. 实验室临时降级：只减维护；上限降低；恢复再付 ¥+关系点；Lv0 实验课不可用 ========== */
@@ -94,7 +107,8 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   // 恢复 Lv2：重新扣 5000 + 12 关系点
   const up = API.upgradeLab();
   check(up.ok === true && API.labLevel() === 2, '实验室恢复 Lv2 失败');
-  check(st.money === 20000 - 5000 && st.reputation === 40 - 12, `恢复实验室 Lv2 应重新扣 ¥5000+12 关系点：money=${st.money} rep=${st.reputation}`);
+  check(st.money === 20000 - 2500 && st.reputation === 40 - 6, `恢复实验室 Lv2 应扣恢复价 ¥2500+6 关系点（原价 ¥5000+12 的 50%）：money=${st.money} rep=${st.reputation}`);
+  check(up.restore === true && st.tempDown && !(st.tempDown.lab || []).includes(2), '恢复实验室后应清除该级临时降级记录');
 
   // 降到 Lv0：实验课请求应被拒（需先有实验室）；再建 Lv1 重新付 3000+5
   check(API.downgradeLab().ok === true && API.labLevel() === 1, 'Lv2→Lv1 第二次降级失败');
@@ -103,8 +117,14 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   const rExp = G.act('experiment', '力学', st.students[0].id);
   check(rExp === false, 'Lv0 实验室不应能上实验课');
   const beforeM = st.money, beforeR = st.reputation;
-  check(API.upgradeLab().ok === true && API.labLevel() === 1, 'Lv0→Lv1 重建失败');
-  check(st.money === beforeM - 3000 && st.reputation === beforeR - 5, '重建实验室 Lv1 应重新扣 ¥3000+5 关系点');
+  const rebuild = API.upgradeLab();
+  check(rebuild.ok === true && API.labLevel() === 1, 'Lv0→Lv1 重建失败');
+  check(rebuild.restore === true && st.money === beforeM - 1500 && st.reputation === beforeR - 3, `重建实验室 Lv1 应扣恢复价 ¥1500+3 关系点（原价 ¥3000+5 的 50%）：money=${st.money} rep=${st.reputation}`);
+  // 全新实验室（没降级过）仍按全价
+  reset();
+  const sf = G.getState(); sf.money = 20000; sf.reputation = 40;
+  const fresh = API.upgradeLab();
+  check(fresh.ok === true && fresh.restore === false && sf.money === 20000 - 3000 && sf.reputation === 40 - 5, '全新实验室 Lv1 应按全价 ¥3000+5');
 }
 
 /* ========== 3. 升级前预检（UI）：周维护/周结余/现金可撑周数 + 风险提示；降级按钮 ========== */
@@ -121,15 +141,30 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   check(html.includes('周结余'), '设施卡片没有显示升级后周结余');
   check(html.includes('⚠') && /现金约 \d+ 周见底/.test(html), '升级后周结余为负时没有风险提示');
 
-  // 已有等级：显示「临时降级」按钮与“省 ¥X/周 · 恢复再付”
+  // 已有等级：左栏放“当前状态”，右栏只留按钮 + 一行预检（不再堆小字）
   st.facilities.bank = 2; st.facilities.room = 1; st.facilities.dorm = 1; st.facilities.lab = 1;
   html = render();
+  check(html.includes('class="fac-state"') && html.includes('当前：<b>'), '设施卡片没有把“当前状态”放到左栏');
+  check(html.includes('维护 ¥200/周'), '左栏当前状态没有写维护费');
   check(html.includes('data-facility-down="bank"') && html.includes('临时降级 Lv.1'), '没有渲染习题库的临时降级按钮');
   check(html.includes('省 ¥100/周'), '题库降级按钮没有写省多少维护费');
   check(html.includes('data-facility-down="room"'), '没有渲染教室设施的临时降级按钮');
   check(!html.includes('data-facility-down="dorm"'), '宿舍无维护费，不应有降级按钮');
   check(html.includes('data-lab-down="1"'), '没有渲染实验室的临时降级按钮');
-  check(html.includes('恢复 Lv.2 需再付 ¥2,600'), '题库卡片没有写明恢复要再付多少钱');
+  // 恢复价（50%）写在降级按钮的 title 与确认里；恢复时按钮直接显示恢复价
+  check(html.includes('恢复 Lv.2 需再付 ¥1,300 + 关系点 3'), '题库降级按钮提示没有写半价恢复费');
+  check(!html.includes('恢复 Lv.2 需再付 ¥2,600'), '恢复价不应再显示全价 ¥2,600');
+  check(html.includes('升级后：周维护 +¥140/周'), '题库 Lv2→Lv3 的预检周维护不对');
+
+  // 降级后：按钮变为「恢复 Lv.X · 半价」，预检改为「恢复后：…」
+  API.downgradeFacilityLevel('bank');   // 2→1（记录 Lv2 待恢复）
+  API.downgradeLab();                   // 1→0（记录 Lv1 待恢复）
+  html = render();
+  check(html.includes('恢复 Lv.2 · ¥1,300 · 关系点 3'), '题库降级后没有显示半价“恢复 Lv.2 · ¥1,300 · 关系点 3”');
+  check(html.includes('恢复后：周维护 +¥100/周'), '题库降级后恢复预检没有写“恢复后：周维护 +¥100/周”');
+  check(html.includes('恢复 Lv.1 · ¥1,500 · 关系点 3'), '实验室降级后没有显示半价“恢复 Lv.1 · ¥1,500 · 关系点 3”');
+  check(html.includes('恢复后：周维护 +¥120/周'), '实验室降级后恢复预检没有写“恢复后：周维护 +¥120/周”');
+  check(!html.includes('升级 Lv.2 · ¥2,600'), '待恢复的等级不应再显示全价升级按钮');
 
   // 暂停卡：经费暂停时应给「去降级/解雇止损」入口（并跳到设施页）
   reset();
@@ -176,4 +211,4 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
 }
 
 if (fail.length) { console.error('FAIL 临时降级/预检/黄牌：\n' + fail.map(x => ' - ' + x).join('\n')); process.exit(1); }
-console.log('PASS 临时降级/预检/黄牌：降级只减维护不返还、恢复再付、实验室上限、升级前现金流提示、黄牌整改与撤并 全部通过');
+console.log('PASS 临时降级/预检/黄牌：降级只减维护不返还、恢复按原价 50%、实验室上限、升级前现金流提示、黄牌整改与撤并 全部通过');

@@ -14,7 +14,7 @@
     profOf, styleProfOf, unlockedStyles, affinityOf, affinityPracticeOf, affinityKnown, bestDrillStyle, rotatingStyleFor, rotatingModuleFor, memLevelOf,
     coachBonus, bankBonus,
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
-    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, contentAgeMul, moduleGainMul, styleGainMul,
+    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, facilityRestoreQuote, labUpgradeQuote, labRestoreQuote, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
@@ -1080,35 +1080,37 @@
     const cards = [];
     const addCard = (key, f, title, lv) => {
       const cur = facValues(f, lv, state.degraded && state.degraded[key]);
-      const next = f.levels[lv + 1];
+      const q = facilityUpgradeQuote(key);
+      const next = q ? f.levels[q.to] : null;
       const steps = f.levels.map((x, i) =>
         `<span class="fac-step ${i <= lv ? 'on' : ''}">${i === 0 ? (f.empty || '未建设') : `Lv.${i} ${f.step ? f.step(x) : ''}`}</span>`
       ).join('');
       const maint = maintenanceOf(key, lv);
-      const repCost = repCostOf(key, lv + 1);
-      const canBuy = state.money >= (next ? next.cost : 0) && (!repCost || state.reputation >= repCost);
-      const nextMaint = next ? maintenanceOf(key, lv + 1) : maint;
-      const upHint = next ? cashHint(nextMaint - maint, next.cost) : null;
+      const nextMaint = q ? maintenanceOf(key, q.to) : maint;
+      const upHint = q ? cashHint(nextMaint - maint, q.money) : null;
+      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep : false;
       const downMaint = lv >= 1 ? maintenanceOf(key, lv - 1) : 0;
       const canDown = lv >= 1 && (maint - downMaint) > 0;
-      const downRep = canDown ? repCostOf(key, lv) : 0;
+      const downQuote = canDown ? facilityRestoreQuote(key, lv) : null;
+      const downTip = downQuote ? `只减维护费，不返还已付费用；恢复 Lv.${lv} 需再付 ¥${downQuote.money.toLocaleString('zh-CN')}${downQuote.rep ? ` + 关系点 ${downQuote.rep}` : ''}（原价 50%）` : '';
+      const degradeNote = lv >= 3 ? (state.degraded && state.degraded[key] ? ' · 关系点不足，效果降档中' : ' · 关系点 1 / 4 回合') : '';
       cards.push(`
         <div class="fac">
           <div class="fac-info">
             <div class="fac-name">${title} <span class="fac-lv">Lv.${lv} / 3</span></div>
             <div class="fac-desc">${f.desc}</div>
             <div class="fac-steps">${steps}</div>
+            <div class="fac-state">当前：<b>${f.effect(cur)}</b> · 维护 ${maint ? '¥' + maint + '/周' : '无'}${degradeNote}</div>
           </div>
           <div class="fac-action">
-            ${next
-              ? `<div class="fac-btns"><button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost}${repCost ? ` · 关系点 ${repCost}` : ''}</button>${canDown ? `<button class="btn-ghost fac-down" data-facility-down="${key}" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${f.levels[lv].cost.toLocaleString('zh-CN')}${downRep ? ` + 关系点 ${downRep}` : ''}">临时降级 Lv.${lv - 1} · 省 ¥${maint - downMaint}/周</button>` : ''}</div>`
-              : (canDown ? `<div class="fac-btns"><span class="fac-max">已满级</span><button class="btn-ghost fac-down" data-facility-down="${key}" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${f.levels[lv].cost.toLocaleString('zh-CN')}${downRep ? ` + 关系点 ${downRep}` : ''}">临时降级 Lv.${lv - 1} · 省 ¥${maint - downMaint}/周</button></div>` : '<span class="fac-max">已满级</span>')}
-            ${next && !canBuy ? `<div class="fac-maint bad">${shortfallText(next.cost, repCost)}</div>` : ''}
-            ${next && upHint ? `<div class="fac-cash${upHint.risk ? ' bad' : ''}">${upHint.risk ? '⚠ ' : ''}${cashHintText(upHint, nextMaint - maint)}</div>` : ''}
-            ${canDown ? `<div class="fac-cash">临时降级：省 ¥${maint - downMaint}/周 · 恢复 Lv.${lv} 需再付 ¥${f.levels[lv].cost.toLocaleString('zh-CN')}${downRep ? ` + 关系点 ${downRep}` : ''}</div>` : ''}
-            <div class="fac-now">当前：${f.effect(cur)}</div>
-            <div class="fac-maint">维护 ${maint ? '¥' + maint + '/周' : '无'}${lv >= 3 ? ' · 关系点 1 / 4 回合' : ''}</div>
-            ${lv >= 3 ? (state.degraded && state.degraded[key] ? '<div class="fac-maint bad">关系点不足 · 效果降档中</div>' : '') : ''}
+            <div class="fac-btns">
+              ${q
+                ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')}${q.baseRep ? ` + 关系点 ${q.baseRep}` : ''} 的 50%；已付费用不返还` : ''}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')}${q.rep ? ` · 关系点 ${q.rep}` : ''}</button>`
+                : '<span class="fac-max">已满级</span>'}
+              ${canDown ? `<button class="btn-ghost fac-down" data-facility-down="${key}" type="button" title="${downTip}">临时降级 Lv.${lv - 1} · 省 ¥${maint - downMaint}/周</button>` : ''}
+            </div>
+            ${q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : ''}
+            ${upHint ? `<div class="fac-cash${upHint.risk ? ' bad' : ''}">${upHint.risk ? '⚠ ' : ''}${cashHintText(upHint, nextMaint - maint, q.restore ? '恢复' : '升级')}</div>` : ''}
           </div>
         </div>`);
     };
@@ -1147,37 +1149,39 @@
     {
       const lv = labLevel();
       const def = labDef(lv);
-      const next = LAB_FACILITY.levels[lv + 1];
-      const repCost = next ? next.rep : 0;
-      const canBuy = !!next && state.money >= next.cost && state.reputation >= repCost;
+      const q = labUpgradeQuote();
+      const next = q ? LAB_FACILITY.levels[q.to] : null;
       const expOk = experimentUnlocked();
       const steps = [1, 2, 3].map(i => {
         const d = LAB_FACILITY.levels[i];
         return `<span class="fac-step ${lv >= i ? 'on' : ''}">Lv.${i} 知识 ${d.knowledgeCap} · 熟练 ${d.profCap}</span>`;
       }).join('');
       const curLabMaint = lv > 0 ? labMaintenance() : 0;
-      const nextLabMaint = next ? (LAB_FACILITY.maintenance[lv + 1] || 0) : curLabMaint;
-      const labHint = next ? cashHint(nextLabMaint - curLabMaint, next.cost) : null;
+      const nextLabMaint = q ? (LAB_FACILITY.maintenance[q.to] || 0) : curLabMaint;
+      const labHint = q ? cashHint(nextLabMaint - curLabMaint, q.money) : null;
+      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep : false;
       const downLabMaint = lv >= 1 ? (LAB_FACILITY.maintenance[lv - 1] || 0) : 0;
       const labSaved = curLabMaint - downLabMaint;
+      const labDownQuote = lv >= 1 ? labRestoreQuote(lv) : null;
+      const labDownTip = labDownQuote ? `只减维护费，不返还已付费用；恢复 Lv.${lv} 需再付 ¥${labDownQuote.money.toLocaleString('zh-CN')}${labDownQuote.rep ? ` + 关系点 ${labDownQuote.rep}` : ''}（原价 50%）` : '';
+      const expNote = expOk ? (lv > 0 ? ' · 实验课已开放' : ' · 建好后可排实验课') : ' · 第 1 次考纲改革预告后可训练实验';
       cards.push(`
         <div class="fac lab-fac">
           <div class="fac-info">
             <div class="fac-name">实验室 <span class="fac-lv">Lv.${lv} / 3</span></div>
             <div class="fac-desc">解锁课表动作「实验课」；实验室路线可持续但实验知识/熟练上限低于外培。实验操作在第 1 次考纲改革后固定占复赛/决赛 80 分。</div>
             <div class="fac-steps">${steps}</div>
+            <div class="fac-state">当前：<b>${lv > 0 ? `实验上限 知识 ${def.knowledgeCap} / 熟练 ${def.profCap}` : '未建设，实验课不可用'}</b> · 维护 ${lv > 0 ? '¥' + curLabMaint + '/周' : '无'}${expNote}</div>
           </div>
           <div class="fac-action">
-            ${next
-              ? `<div class="fac-btns"><button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'}>升级 Lv.${lv + 1} · ¥${next.cost.toLocaleString('zh-CN')} · 关系点 ${repCost}</button>${lv >= 1 ? `<button class="btn-ghost fac-down" data-lab-down="1" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${next.cost.toLocaleString('zh-CN')} + 关系点 ${repCost}">临时降级 Lv.${lv - 1} · 省 ¥${labSaved}/周</button>` : ''}</div>`
-              : (lv >= 1 ? `<div class="fac-btns"><span class="fac-max">已满级</span><button class="btn-ghost fac-down" data-lab-down="1" type="button" title="临时降级：只减维护费，不返还已付费用；恢复 Lv.${lv} 需重新付 ¥${LAB_FACILITY.levels[lv].cost.toLocaleString('zh-CN')} + 关系点 ${LAB_FACILITY.levels[lv].rep}">临时降级 Lv.${lv - 1} · 省 ¥${labSaved}/周</button></div>` : '<span class="fac-max">已满级</span>')}
-            ${next && !canBuy ? `<div class="fac-maint bad">${shortfallText(next.cost, repCost)}</div>` : ''}
-            ${next && labHint ? `<div class="fac-cash${labHint.risk ? ' bad' : ''}">${labHint.risk ? '⚠ ' : ''}${cashHintText(labHint, nextLabMaint - curLabMaint)}</div>` : ''}
-            ${lv >= 1 ? `<div class="fac-cash">临时降级：省 ¥${labSaved}/周 · 恢复 Lv.${lv} 需再付 ¥${LAB_FACILITY.levels[lv].cost.toLocaleString('zh-CN')} + 关系点 ${LAB_FACILITY.levels[lv].rep}</div>` : ''}
-            <div class="fac-now">当前：${lv > 0 ? `实验知识上限 ${def.knowledgeCap} · 熟练上限 ${def.profCap}` : '未建设，实验课不可用'}</div>
-            <div class="fac-maint">维护 ${lv > 0 ? '¥' + labMaintenance() + '/周' : '无'}${expOk ? '' : ' · 第 1 次考纲改革预告后可训练实验'}</div>
-            ${expOk ? (lv > 0 ? '<div class="fac-maint ok">实验课已开放</div>' : '<div class="fac-maint">建好后即可排实验课，或直接去外培练实验</div>')
-              : '<div class="fac-maint bad">第 1 次考纲改革预告后可训练实验</div>'}
+            <div class="fac-btns">
+              ${q
+                ? `<button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')} + 关系点 ${q.baseRep} 的 50%；已付费用不返还` : ''}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')} · 关系点 ${q.rep}</button>`
+                : '<span class="fac-max">已满级</span>'}
+              ${lv >= 1 ? `<button class="btn-ghost fac-down" data-lab-down="1" type="button" title="${labDownTip}">临时降级 Lv.${lv - 1} · 省 ¥${labSaved}/周</button>` : ''}
+            </div>
+            ${q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : ''}
+            ${labHint ? `<div class="fac-cash${labHint.risk ? ' bad' : ''}">${labHint.risk ? '⚠ ' : ''}${cashHintText(labHint, nextLabMaint - curLabMaint, q.restore ? '恢复' : '升级')}</div>` : ''}
           </div>
         </div>`);
     }
@@ -1487,12 +1491,13 @@
   function upgradeFacility(id) {
     const f = FACILITIES[id];
     const lv = state.facilities[id] || 0;
-    const next = f && f.levels[lv + 1];
-    if (next && typeof confirm === 'function') {
-      const mt = maintenanceOf(id, lv), nm = maintenanceOf(id, lv + 1);
-      const h = cashHint(nm - mt, next.cost);
+    const q = facilityUpgradeQuote(id);
+    if (q && typeof confirm === 'function') {
+      const mt = maintenanceOf(id, lv), nm = maintenanceOf(id, q.to);
+      const h = cashHint(nm - mt, q.money);
       if (h.risk) {
-        const yes = confirm(`升级后每周预计缺口 ¥${h.gap}，现金约 ${h.runway} 周后见底（一学年赤字 8 周会黄牌/撤并）；升级后仍可「临时降级」止损。确定升级？`);
+        const verb = q.restore ? '恢复' : '升级';
+        const yes = confirm(`${verb}后每周预计缺口 ¥${h.gap}，现金约 ${h.runway} 周后见底（一学年赤字 8 周会先黄牌、整改期再犯才撤并）；${verb}后仍可「临时降级」止损。确定${verb}？`);
         if (!yes) return;
       }
     }
@@ -1505,14 +1510,13 @@
     const lv = state.facilities[id] || 0;
     if (!f || lv < 1) return;
     const saved = maintenanceOf(id, lv) - maintenanceOf(id, lv - 1);
-    const curCost = f.levels[lv].cost;
-    const curRep = repCostOf(id, lv);
+    const rq = facilityRestoreQuote(id, lv);
     const yes = typeof confirm === 'function'
-      ? confirm(`临时降级 ${f.name} Lv.${lv} → Lv.${lv - 1}：\n· 维护费 -¥${saved}/周；效果/上限按 Lv.${lv - 1} 生效\n· 不返还已付经费/关系点\n· 恢复 Lv.${lv} 需重新支付 ¥${curCost}${curRep ? ` + 关系点 ${curRep}` : ''}\n确定降级？`)
+      ? confirm(`临时降级 ${f.name} Lv.${lv} → Lv.${lv - 1}：\n· 维护费 -¥${saved}/周；效果/上限按 Lv.${lv - 1} 生效\n· 不返还已付经费/关系点\n· 恢复 Lv.${lv} 按原价 50% 付恢复费：¥${rq.money.toLocaleString('zh-CN')}${rq.rep ? ` + 关系点 ${rq.rep}` : ''}（原价 ¥${rq.baseMoney.toLocaleString('zh-CN')}${rq.baseRep ? ` + 关系点 ${rq.baseRep}` : ''}）\n确定降级？`)
       : true;
     if (!yes) return;
     const r = downgradeFacilityLevel(id);
-    if (r.ok) setMsg(`已临时降级 ${f.name} 到 Lv.${r.level}，维护费 -¥${r.saved}/周；恢复需重新付升级费。`, 'ok');
+    if (r.ok) setMsg(`已临时降级 ${f.name} 到 Lv.${r.level}，维护费 -¥${r.saved}/周；恢复 Lv.${lv} 需付恢复价 ¥${r.restoreMoney}${r.restoreRep ? ` + 关系点 ${r.restoreRep}` : ''}（原价 50%）。`, 'ok');
     else setMsg(r.msg || '无法降级。', 'bad');
     render();
   }
@@ -1520,13 +1524,13 @@
     const lv = labLevel();
     if (lv < 1) return;
     const saved = (LAB_FACILITY.maintenance[lv] || 0) - (LAB_FACILITY.maintenance[lv - 1] || 0);
-    const cur = LAB_FACILITY.levels[lv];
+    const rq = labRestoreQuote(lv);
     const yes = typeof confirm === 'function'
-      ? confirm(`临时降级 实验室 Lv.${lv} → Lv.${lv - 1}：\n· 维护费 -¥${saved}/周；实验上限降低（已有知识保留）\n· 不返还已付经费/关系点\n· 恢复 Lv.${lv} 需重新支付 ¥${cur.cost.toLocaleString('zh-CN')} + 关系点 ${cur.rep}\n确定降级？`)
+      ? confirm(`临时降级 实验室 Lv.${lv} → Lv.${lv - 1}：\n· 维护费 -¥${saved}/周；实验上限降低（已有知识保留）\n· 不返还已付经费/关系点\n· 恢复 Lv.${lv} 按原价 50% 付恢复费：¥${rq.money.toLocaleString('zh-CN')} + 关系点 ${rq.rep}（原价 ¥${rq.baseMoney.toLocaleString('zh-CN')} + 关系点 ${rq.baseRep}）\n确定降级？`)
       : true;
     if (!yes) return;
     const r = downgradeLab();
-    if (r.ok) setMsg(`已临时降级实验室到 Lv.${r.level}，维护费 -¥${r.saved}/周；恢复需重新付升级费与关系点。`, 'ok');
+    if (r.ok) setMsg(`已临时降级实验室到 Lv.${r.level}，维护费 -¥${r.saved}/周；恢复 Lv.${lv} 需付恢复价 ¥${r.restoreMoney} + 关系点 ${r.restoreRep}（原价 50%）。`, 'ok');
     else setMsg(r.msg || '无法降级。', 'bad');
     render();
   }
@@ -2986,11 +2990,12 @@
     const runway = netAfter < 0 ? Math.max(0, Math.floor(cashAfter / -netAfter)) : Infinity;
     return { net: cf.net, netAfter, cashAfter, runway, gap: Math.max(0, -netAfter), risk: netAfter < 0 && runway < 8 };
   }
-  function cashHintText(h, extraMaint) {
+  function cashHintText(h, extraMaint, verb) {
     if (!h) return '';
+    const v = verb || '升级';
     let t = extraMaint
-      ? `升级后：周维护 +¥${extraMaint}/周 · 周结余 ¥${h.net} → ¥${h.netAfter}`
-      : `升级后：无维护费 · 周结余 ¥${h.net}`;
+      ? `${v}后：周维护 +¥${extraMaint}/周 · 周结余 ¥${h.net} → ¥${h.netAfter}`
+      : `${v}后：无维护费 · 周结余 ¥${h.net}`;
     if (h.netAfter < 0) t += ` · 现金约 ${h.runway} 周见底`;
     return t;
   }
