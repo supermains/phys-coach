@@ -22,6 +22,7 @@ SITE_DOMAIN="${SITE_DOMAIN:-}"
 if command -v coscli >/dev/null 2>&1; then
   echo "== coscli：同步到 cos://$COS_BUCKET/"
   coscli sync index.html "cos://$COS_BUCKET/index.html" --meta "Cache-Control:no-cache"
+  coscli sync favicon.ico "cos://$COS_BUCKET/favicon.ico" --meta "Cache-Control:no-cache"
   coscli sync js/      "cos://$COS_BUCKET/js/"      -r
   coscli sync css/     "cos://$COS_BUCKET/css/"     -r
   coscli sync assets/  "cos://$COS_BUCKET/assets/"  -r
@@ -29,6 +30,7 @@ if command -v coscli >/dev/null 2>&1; then
 elif command -v coscmd >/dev/null 2>&1; then
   echo "== coscmd（备用）：上传到 /"
   coscmd upload index.html /index.html -H '{"Cache-Control":"no-cache"}' -y
+  coscmd upload favicon.ico /favicon.ico -H '{"Cache-Control":"no-cache"}' -y
   coscmd upload -r -s js/     /js/     -y
   coscmd upload -r -s css/    /css/    -y
   coscmd upload -r -s assets/ /assets/ -y
@@ -46,7 +48,7 @@ fi
 
 if [ -n "$SITE_DOMAIN" ]; then
   # 逐文件刷新：目录刷新在 CDN 上偶发不生效，URL 刷新最可靠
-  URLS=("http://$SITE_DOMAIN/index.html" "http://$SITE_DOMAIN/css/style.css")
+  URLS=("http://$SITE_DOMAIN/index.html" "http://$SITE_DOMAIN/css/style.css" "http://$SITE_DOMAIN/favicon.ico")
   for f in js/*.js; do
     [ -f "$f" ] && URLS+=("http://$SITE_DOMAIN/$f")
   done
