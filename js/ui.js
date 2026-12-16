@@ -5,9 +5,9 @@
     contractorCoachCostMul, unlockCamp, terminateContract, signContractor, fameTitle, repCostOf,
     weekInfo, fitCurve, heatRule, learnMul, selectionQuantile, schoolTier,
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
-    eventTargets, eventChoiceLock, resolveEvent, eventText, examMul, groupStaminaMax,
+    eventTargets, eventChoiceLock, resolveEvent, eventText, eventMoneyCost, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
+    weeklyIncome, monthlyFundingQuote, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -529,13 +529,20 @@
     const rank = st && st.rank ? `${st.rank}<small>/${st.total || 3000}</small>${deltaTxt}` : '—';
     const best = st && st.name ? `${esc(st.name)}${st.grade ? ' · ' + esc(st.grade) : ''}` : '—';
     const bestTitle = st && st.rank ? `全省第 ${st.rank} · 实力分 ${st.score}` : '';
+    const dz = (state.yearEval && state.yearEval.deficits) || 0;
+    const wIncome = weeklyIncome(), wCost = weeklyCost();
+    const wFunding = (state.week > 1 && state.week % 2 === 1) ? (monthlyFundingQuote ? monthlyFundingQuote().total : 0) : 0;
+    const wGap = state.money + wIncome + wFunding - wCost;
+    const moneyCls = state.money <= 0 ? ' is-zero' : (state.money < 2000 || wGap < 0 ? ' is-low' : '');
+    const moneyTitle = `本周财政补贴 +¥${wIncome}${wFunding ? ` · 本周拨款 +¥${wFunding}` : ''} · 支出 ¥${wCost}${wGap < 0 ? ` · 本周预计缺口 ¥${-wGap}` : ''} · 关系点 ${state.reputation}`;
     return `<div class="info-strip">
       <div class="is-item is-stamina" title="本组体力：教练时间，全队共用">
         <span class="is-label">本组体力</span><span class="is-val">${state.stamina}<small>/${cap}</small></span><span class="is-pips">${pips}</span>
       </div>
-      <div class="is-item" title="本周财政补贴 +¥${weeklyIncome()} · 支出 ¥${weeklyCost()} · 关系点 ${state.reputation}">
+      <div class="is-item${moneyCls}" title="${esc(moneyTitle)}">
         <span class="is-label">经费</span><span class="is-val">¥${state.money.toLocaleString('zh-CN')}</span>
       </div>
+      ${dz > 0 ? `<div class="is-item is-deficit${dz >= 5 ? ' danger' : ''}" title="一学年内累计赤字达到 8 周，学年末会被教育局撤并；每次周结算缺口记 1 周，可在帮助 → 办学评估查看"><span class="is-label">本学年赤字</span><span class="is-val">${dz}<small>/8 周</small></span></div>` : ''}
       <div class="is-item" title="${esc(bestTitle)}">
         <span class="is-label">最强学生</span><span class="is-val is-name">${best}</span>
       </div>
@@ -1400,6 +1407,7 @@
         <div class="ending-title">学校被撤并</div>
         <div class="ending-text">${esc(state.ended.reason)}</div>
         <div class="ending-stats">执掌 ${state.ended.season} 学年 · 名声 ${state.fame} · 校友 ${(state.alumni || []).length} 人</div>
+        <div class="ending-tip">下次留意顶部「本学年赤字 X/8 周」：升级设施、聘请教练前先看每周结余；现金见底时先解雇教练、减少高支出安排，别让缺口拖满 8 周。</div>
         <button class="btn-primary ending-restart" data-restart="1" type="button">重新开始</button>
       </div>
     </div>`;
@@ -1421,7 +1429,7 @@
       <div class="card-head"><span class="card-title">办学评估</span><span class="card-note">${eduRating().name} → ${req.rating.name}</span></div>
       <div class="upg-body">
         <div class="upg-row">实力：<b>${Math.round(playerStrengthOf())}</b> / 需要 <b>${req.strengthNeed}</b>${left > 0 ? `（还差 ${left}）` : ' ✓'}</div>
-        <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 ${(state.yearEval && state.yearEval.deficits) || 0}</div>
+        <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 <b class="${(state.yearEval && state.yearEval.deficits) ? 'bad' : ''}">${(state.yearEval && state.yearEval.deficits) || 0}/8 周</b>（评估需 0 周；满 8 周学年末撤并）</div>
         ${cd > 0 ? `<div class="upg-row bad">冷却中：还需 ${cd} 周</div>` : ''}
         <button class="btn-primary upg-btn" type="button" data-upgrade-apply="1" ${can ? '' : 'disabled'}>申请评估</button>
         <div class="upg-note">通过后评级 +1，可进入更大的拨款池；失败半年后可再申请。</div>
@@ -3464,10 +3472,19 @@
     if (!def) return '';
     const targets = eventTargets(pending);
     const text = eventText(pending);
+    const eventMoneyNote = base => {
+      const eff = eventMoneyCost(base);
+      return eff === base ? '' : `（管理减免 -¥${(base - eff).toLocaleString('zh-CN')}）`;
+    };
+    const eventChoiceLabel = c => {
+      const base = c.cost && c.cost.money;
+      if (!base) return c.label;
+      return c.label.replace(/¥[\d,]+/, '¥' + eventMoneyCost(base).toLocaleString('zh-CN'));
+    };
     const costText = c => {
       const cost = c.cost || {};
       const parts = [];
-      if (cost.money) parts.push(`¥${cost.money.toLocaleString('zh-CN')}`);
+      if (cost.money) parts.push(`¥${eventMoneyCost(cost.money).toLocaleString('zh-CN')}${eventMoneyNote(cost.money)}`);
       if (cost.reputation) parts.push(`关系点 ${cost.reputation}`);
       if (cost.stamina) parts.push(`相关组体力 -${cost.stamina}（至少留 1）`);
       return parts.length ? ` · 代价：${parts.join(' + ')}` : '';
@@ -3475,7 +3492,7 @@
     const choices = (def.choices || []).map(c => {
       const lock = eventChoiceLock(c);
       return `<button class="event-choice" data-event-choice="${c.id}" type="button" ${lock ? 'disabled' : ''}>
-        <span class="event-choice-label">${c.label}</span>
+        <span class="event-choice-label">${eventChoiceLabel(c)}</span>
         <span class="event-choice-desc">${c.desc}${costText(c)}</span>
         ${lock ? `<span class="event-choice-lock">${lock}</span>` : ''}
       </button>`;
@@ -3507,15 +3524,24 @@
     const info = schoolEventInfo ? schoolEventInfo() : null;
     if (!info) return '';
     const { def, ev, text } = info;
+    const schoolMoneyNote = base => {
+      const eff = eventMoneyCost(base);
+      return eff === base ? '' : `（管理减免 -¥${(base - eff).toLocaleString('zh-CN')}）`;
+    };
+    const schoolChoiceLabel = c => {
+      const base = c.cost && c.cost.money;
+      if (!base) return c.label;
+      return c.label.replace(/¥[\d,]+/, '¥' + eventMoneyCost(base).toLocaleString('zh-CN'));
+    };
     const costText = c => {
       const cost = c.cost || {};
       const parts = [];
-      if (cost.money) parts.push(`¥${cost.money.toLocaleString('zh-CN')}`);
+      if (cost.money) parts.push(`¥${eventMoneyCost(cost.money).toLocaleString('zh-CN')}${schoolMoneyNote(cost.money)}`);
       if (cost.stamina) parts.push(`全队体力 -${cost.stamina}`);
       return parts.length ? ` · 代价：${parts.join(' + ')}` : '';
     };
     const choices = (def.choices || []).map(c => `<button class="event-choice" type="button" data-school-event-choice="${c.id}">
-      <span class="event-choice-label">${c.label}</span>
+      <span class="event-choice-label">${schoolChoiceLabel(c)}</span>
       <span class="event-choice-desc">${c.desc}${costText(c)}</span>
     </button>`).join('');
     return `<div class="event-overlay">

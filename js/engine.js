@@ -877,8 +877,9 @@
     const choice = (def.choices || []).find(c => c.id === choiceId);
     if (!choice) return false;
     const cost = choice.cost || {};
-    if (cost.money && state.money < cost.money) { setMsg('经费不足。', 'bad'); uiRender(); return false; }
-    if (cost.money) state.money -= cost.money;
+    const moneyCost = eventMoneyCost(cost.money || 0);
+    if (moneyCost && state.money < moneyCost) { setMsg('经费不足。', 'bad'); uiRender(); return false; }
+    if (moneyCost) state.money -= moneyCost;
     if (cost.stamina) {
       state.groups.forEach(g => { if (g.stamina > 0) g.stamina = Math.max(0, g.stamina - cost.stamina); });
     }
@@ -1051,8 +1052,8 @@
       .map(x => ({ name: x.ace.name, school: x.name, power: x.ace.power, score: Math.max(0, Math.min(EXAM_MAX, Math.round(205 + (x.ace.power - 60) * 1.52 + rnd(-8, 8)))) }));
   }
 
-  /** 每月拨款：多级池叠加，按实力份额分配 */
-  function payMonthlyFunding() {
+  /** 本月拨款报价（纯预测：只读当前状态，不发钱、不记日志、不改 lastFundingMonth） */
+  function monthlyFundingQuote() {
     ensureSchools();
     const ratingId = eduRating().id;
     const pools = [{ name: '县局', pool: FUNDING.pools.county }];
@@ -1073,10 +1074,16 @@
       total = Math.max(Math.round(last * FUNDING.floor), total);
       total = Math.min(Math.round(last * FUNDING.cap), total);
     }
-    state.money += total;
-    state.funding = { last: total, parts };
-    pushLog(`[[b:教育局拨款]]：本月到账 <b>¥${total}</b>（${parts.map(p => `${p.name} ¥${p.grant}`).join(' + ')}）。`);
-    return total;
+    return { total, parts };
+  }
+
+  /** 每月拨款：多级池叠加，按实力份额分配（只在 advanceWeek 里调用一次） */
+  function payMonthlyFunding() {
+    const q = monthlyFundingQuote();
+    state.money += q.total;
+    state.funding = { last: q.total, parts: q.parts };
+    pushLog(`[[b:教育局拨款]]：本月到账 <b>¥${q.total}</b>（${q.parts.map(p => `${p.name} ¥${p.grant}`).join(' + ')}）。`);
+    return q.total;
   }
 
   function schoolCondition() {
@@ -1524,13 +1531,20 @@
     return groups.length ? groups : [currentGroup()];
   }
   function eventSkillLevel(skill) { return coachSkill(skill); }
+  /** 事件里的经费花销：管理技能每级 -5%（最多 -25%）；供结算、锁定检查与 UI 展示共用 */
+  function eventMoneyCost(base) {
+    if (!base) return 0;
+    const mul = Math.max(0.5, 1 - 0.05 * coachSkill('manage'));
+    return Math.round(base * mul);
+  }
   function eventChoiceLock(choice) {
     if (choice.require) {
       const sk = choice.require.skill;
       if (eventSkillLevel(sk) < (choice.require.level || 0)) return `需要${COACH_SKILLS[sk].name} ${choice.require.level}`;
     }
     const cost = choice.cost || {};
-    if (cost.money && state.money < cost.money) return `还差 ¥${(cost.money - state.money).toLocaleString('zh-CN')}`;
+    const em = eventMoneyCost(cost.money || 0);
+    if (em && state.money < em) return `还差 ¥${(em - state.money).toLocaleString('zh-CN')}`;
     if (cost.reputation && state.reputation < cost.reputation) return `关系点还差 ${cost.reputation - state.reputation}`;
     return '';
   }
@@ -1568,7 +1582,8 @@
     const targets = eventTargets(ev);
     if (!targets.length) { state.events.pending = null; save(); uiRender(); return false; }
     const cost = choice.cost || {};
-    if (cost.money) state.money -= cost.money;
+    const moneyCost = eventMoneyCost(cost.money || 0);
+    if (moneyCost) state.money -= moneyCost;
     if (cost.reputation) state.reputation -= cost.reputation;
     if (cost.stamina) eventStaminaGroups(targets).forEach(g => { if (g.stamina > 0) g.stamina = Math.max(1, g.stamina - cost.stamina); });
     let resultText = choice.desc || '';
@@ -2796,7 +2811,7 @@
       if (seasonOf(state.week) >= 2 && retirable.length) {
         scheduleRetire(retirable.map(r => ({
           sid: r.sid,
-          chance: retireChance(state.students.find(x => x.id === r.sid), (id === 'prov' && r.award === '一等') ? 'provFirst' : (id === 'prov' ? 'provNoAward' : 'nation'))
+          chance: retireChance(state.students.find(x => x.id === r.sid), (id === 'prov' && r.award === '一等') ? 'provFirst' : (id === 'prov' && r.award ? 'provSecond' : (id === 'prov' ? 'provNoAward' : 'nation')))
         })));
       }
     }
@@ -3584,7 +3599,7 @@
       const mem0 = state.students.filter(x => x.groupId === currentGroup().id && !x.sick && !x.leave);
       mem0.forEach(x => observeDaily(x, m0));
     }
-    if (a.id === 'knowledge' || a.id === 'camp') {
+    if (a.id === 'class' || a.id === 'camp') {
       const cg = currentGroup();
       state.trainedThisWeek = state.trainedThisWeek || {};
       state.trainedThisWeek[cg.id] = true;
@@ -4125,22 +4140,21 @@
     };
   }
   function pauseMoney() {
-    // 每周结算是「现有经费 + 本周财政补贴 − 本周支出」；这里用结算后预计余额判断，
-    // 避免“现金暂时低于本周支出、但学费到账后其实够”时莫名暂停。
+    // 纯预测：不动钱、不发拨款、不改 lastFundingMonth（发放只在 advanceWeek 里做一次）。
+    // 奇数周（>1）会把本周将到账的教育局拨款算进预计余额，避免“明明拨款够却误报缺钱”。
     const money = Math.round(state.money || 0);
-    // 每月初（奇数周，第 1 周除外）发一次教育局拨款
-    if (state.week > 1 && state.week % 2 === 1) {
-      state.lastFundingMonth = Math.ceil(state.week / 2);
-      payMonthlyFunding();
-    }
+    const funding = (state.week > 1 && state.week % 2 === 1) ? monthlyFundingQuote().total : 0;
     const income = weeklyIncome(state);
     const cost = weeklyCost();
-    const projected = money + income - cost;
+    const projected = money + income + funding - cost;
     if (projected >= 0) return null;
+    const parts = [`现有 ¥${money}`, `本周财政补贴 ¥${income}`];
+    if (funding) parts.push(`本周拨款 ¥${funding}`);
+    parts.push(`支出 ¥${cost}`);
     return {
       key: 'money',
-      text: `经费将不足：现有 ¥${money} + 本周财政补贴 ¥${income} − 支出 ¥${cost} = ¥${projected}`,
-      detail: '先减少高支出安排/设施，或提高收入；否则本周结算会赤字、经费归零。'
+      text: `经费将不足：${parts.join(' + ')} = ¥${projected}`,
+      detail: '先减少高支出安排/设施（可降级/解雇教练），或提高收入；否则本周结算会赤字、经费归零；一学年累计赤字 8 周，学年末会被撤并。'
     };
   }
   function pauseRetire() {
@@ -4201,7 +4215,7 @@
     return {
       key: 'eval',
       text: `学年结算：第 ${ev.season} 学年结束（评级 ${ev.rating}）`,
-      detail: '查看年度报告；长期赤字会触发撤并。'
+      detail: '查看年度报告；一学年内累计赤字达 8 周，学年末会触发撤并。'
     };
   }
   function pauseReform(before) {
@@ -4533,7 +4547,8 @@
     state.money = Math.max(0, net);
     if (state.money < 1000) state.wasBroke = true;
     if (shortfall > 0) {
-      pushLog(`[[warn:经费不足]]：本周财政补贴 [[good:+¥${income}]]、支出 [[bad:-¥${cost}]]，缺口 [[b:¥${shortfall}]]，经费归零。`);
+      const dz = state.yearEval.deficits || 0;
+      pushLog(`[[warn:经费不足]]：本周财政补贴 [[good:+¥${income}]]、支出 [[bad:-¥${cost}]]，缺口 [[b:¥${shortfall}]]，经费归零。本学年赤字 [[b:${dz}/8]] 周${dz >= 6 ? '（再 ' + (8 - dz) + ' 周学年末撤并！）' : '（一学年累计 8 周学年末撤并）'}`);
     } else {
       pushLog(`结算：财政补贴 [[good:+¥${income}]]，支出 [[bad:-¥${cost}]]${state.groups.length > 1 ? `（含 ${state.groups.length - 1} 名助理教练薪资）` : ''}`);
     }
@@ -4707,7 +4722,7 @@
       updateSchoolsYearly();
       // 学年结束：重置年度统计；长期赤字 → 撤并结局
       if ((state.yearEval && state.yearEval.deficits || 0) >= 8) {
-        state.ended = { season: sn, reason: '长期赤字，教育局决定撤并学校。' };
+        state.ended = { season: sn, reason: '一学年内累计赤字达 8 周，教育局决定撤并学校。' };
       }
       state.yearEval = { provFirst: 0, deficits: 0 };
       if (!state.ended) {
@@ -5888,7 +5903,7 @@
     groupMembers, healthyStudents, findStudent, facilityMaintenance, coachSalary, coachSkill,
     schoolClassDef, classLearnMul, classPressureMul, classRetireMul, academicAddStress, academicAddDisposition,
     upgradeSchoolClass, coachLevelForXp, gainCoachXp, coachMilestone, coachTeachingMul, coachStressMul,
-    coachDispositionMul, coachManageCostMul, coachManageMaintMul, coachAddStress, coachAddDisposition, allocateCoachSkill,
+    coachDispositionMul, coachManageCostMul, coachManageMaintMul, coachAddStress, coachAddDisposition, allocateCoachSkill, eventMoneyCost, monthlyFundingQuote,
     respecCoach, weeklyCost, rnd, rollAround, rollStress, rollCampActual,
     estimateStudyGain, shuffle, makePaper, scoreQuestion, scorePaper, withTags,
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,

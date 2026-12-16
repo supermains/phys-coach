@@ -2692,3 +2692,15 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 [data-theme="8bit"] .lp-sec.now{box-shadow:inset 3px 0 0 var(--accent)}
 [data-theme="8bit"] .lp-exp.now{box-shadow:inset 3px 0 0 #7c4dff}
 [data-theme="8bit"] .qchip.exp{border-color:#7c4dff}
+
+/* P0：赤字红线可见性（顶部信息条 + 结局提示） */
+.info-strip .is-item.is-low .is-val{color:#b45309}
+.info-strip .is-item.is-zero .is-val{color:#c0392b}
+.info-strip .is-item.is-deficit{padding:1px 7px;border-radius:6px;background:#fdf2f0;border:1px solid #f3cfc9;color:#b42318}
+.info-strip .is-item.is-deficit .is-label{color:#b42318}
+.info-strip .is-item.is-deficit .is-val{color:#b42318}
+.info-strip .is-item.is-deficit.danger{background:#fde7e4;border-color:#e8a79f;animation:defPulse 1.4s ease-in-out infinite}
+@keyframes defPulse{0%,100%{box-shadow:0 0 0 0 rgba(192,57,43,0)}50%{box-shadow:0 0 0 3px rgba(192,57,43,.14)}}
+[data-theme="8bit"] .info-strip .is-item.is-deficit{background:#ffe9e5;border-color:#c0392b}
+.ending-tip{margin:10px 0 4px;padding:8px 10px;border-radius:8px;background:#fff8ed;border:1px solid #f3e0c0;color:#8a5a16;font-size:11.5px;line-height:1.7;text-align:left}
+[data-theme="8bit"] .ending-tip{background:#f7f0e0;border-color:#d8c9a8}

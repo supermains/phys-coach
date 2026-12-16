@@ -594,7 +594,7 @@ const RECRUIT_CONTEST = { cost: 3000, rivalStrength: 0.5, friendLoss: 5, friendG
 
 const MOCK_GRACE = 4;        // 入学前 4 个回合（7、8 月）不参加模拟考
 
-const RETIRE_BASE = { cityFail: 0.60, provNoAward: 0.48, provFirst: 0.14, nation: 0.08 };
+const RETIRE_BASE = { cityFail: 0.60, provNoAward: 0.48, provSecond: 0.28, provFirst: 0.14, nation: 0.08 };  // 省二单独一档（0.28），不再与无奖同档
 
 const AUTO_STAY = 0.10;   // 低于此值直接认定留队
 

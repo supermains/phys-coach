@@ -62,6 +62,30 @@ setRandom(0.001);   // 必定触发
   check(G.maybeTriggerIdea() === null, '已有待处理创意时不应触发新的');
 }
 
+/* ---------- 回归：真实「知识课」应写入训练标记并触发创意（旧 bug：只认 knowledge / camp） ---------- */
+G.reset();
+setRandom(0.001);
+{
+  const st = G.getState();
+  prep(st);
+  st.trainedThisWeek = {};          // 不手工塞标记，靠真实行动
+  st.pendingIdea = null; st.ideaCount = {};
+  st.groups.forEach(g => { g.ideaCooldown = -999; });
+  const gid = st.groups[0].id, sid = st.students[0].id;
+  G.switchGroup(gid);
+  check(G.act('class', '力学', sid) === true, '知识课执行失败');
+  check(st.trainedThisWeek && st.trainedThisWeek[gid] === true, '知识课没有写入 trainedThisWeek（触发标记丢失）');
+  const p = G.maybeTriggerIdea();
+  check(p && p.module && p.style, '知识课后应能触发创意讨论');
+  check(st.pendingIdea === p, '知识课触发的创意没有写入 pendingIdea');
+
+  // 复习/习题课不应触发（仍只认知识课与外培）
+  st.pendingIdea = null; st.ideaCount = {}; st.trainedThisWeek = {};
+  st.groups.forEach(g => { g.ideaCooldown = -999; });
+  G.act('self', '力学');
+  check(G.maybeTriggerIdea() === null, '复习不应触发创意讨论');
+}
+
 /* ---------- 成功：顿悟 + 熟练/关系点 ---------- */
 G.reset();
 setRandom(0.001);
