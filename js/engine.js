@@ -2418,9 +2418,17 @@
       return use[use.length - 1].id;
     };
 
+    // 正式比赛（省复赛/全国决赛）：整卷难度档位均衡分配（各档出现次数尽量相等，再打乱），
+    // 避免整卷偏易/偏难造成分数大幅抖动，也让固定切线真正可比；模拟考/模块考仍逐题随机档位。
+    let tierPool = null;
+    if (o.contest) {
+      tierPool = [];
+      for (let i = 0; i < n; i++) tierPool.push(diff.tiers[i % diff.tiers.length]);
+      for (let i = tierPool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tt = tierPool[i]; tierPool[i] = tierPool[j]; tierPool[j] = tt; }
+    }
     const qs = points.map((p, i) => {
       const module = pickModule();
-      return { no: i + 1, module, style: pickStyle(module), points: p, tier: diff.tiers[Math.floor(Math.random() * diff.tiers.length)] };
+      return { no: i + 1, module, style: pickStyle(module), points: p, tier: tierPool ? tierPool[i] : diff.tiers[Math.floor(Math.random() * diff.tiers.length)] };
     });
     if (expOn) {
       // 实验考试：2~3 道题，总分固定 80 分（2 题 40+40；3 题 27+27+26）
@@ -2815,7 +2823,7 @@
       const gen = reformInfo().gen;
       EXTRA_MODULES.forEach(e => { if (e.gen <= gen) contestPool.push(e.id); });
     }
-    const paper = makePaper(shuffle(contestPool), def.diff, {});
+    const paper = makePaper(shuffle(contestPool), def.diff, { contest: true });
     const results = pool.map(stu => {
       const base = scorePaper(stu, paper, false);
       // 正式比赛放大考试类正面天赋（肾上腺素）

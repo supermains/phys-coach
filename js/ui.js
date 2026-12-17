@@ -3469,7 +3469,7 @@
       + '</div></div></div>';
   }
   // 奖金基础值（与 CONTEST_REWARD 对齐：按奖项列，合计以 rec.reward 为准）
-  const COUNTS_BASE = { 省一: CONTEST_REWARD['一等'] || 3600, 省二: CONTEST_REWARD['二等'] || 1700, 金牌: CONTEST_REWARD['金牌'] || 10000, 银牌: CONTEST_REWARD['银牌'] || 4800, 铜牌: CONTEST_REWARD['铜牌'] || 2200, 集训队: CONTEST_REWARD['集训队'] || 20000 };
+  const COUNTS_BASE = { 省一: CONTEST_REWARD['一等'] || 4700, 省二: CONTEST_REWARD['二等'] || 2200, 金牌: CONTEST_REWARD['金牌'] || 13000, 银牌: CONTEST_REWARD['银牌'] || 6200, 铜牌: CONTEST_REWARD['铜牌'] || 2900, 集训队: CONTEST_REWARD['集训队'] || 26000 };
 
   /* ===== 标题页 ===== */
   function renderStartScreen() {
