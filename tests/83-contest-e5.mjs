@@ -44,7 +44,8 @@ function runProv(seed) {
   check(F.prov.theory.n === 1000 && F.prov.theory.mean === 40 && F.prov.theory.sd === 40 && F.prov.theory.elite.mean === 118, '320 理论省赛池应为 40/40 + 118/46：' + JSON.stringify(F.prov.theory));
   check(F.prov.cuts[0][1] === 0.10 && F.prov.cuts[1][1] === 0.25, '省一/省二名额应保持 10% / 25%');
   check(Math.abs(F.prov.advance - 0.015) < 1e-9, '省队名额应为 1.5%：' + F.prov.advance);
-  check(F.nation.n === 300 && F.nation.sd === 40 && F.nation.elite.n === 200 && F.nation.elite.mean === 200, '全国 400 池应为 300人130/40 + 200人200/60：' + JSON.stringify(F.nation));
+  check(F.nation.n === 500 && F.nation.mean === 157 && F.nation.sd === 64 && !F.nation.elite, '全国 400 池应为单一分布 500人157/64（无双峰）：' + JSON.stringify(F.nation));
+  check(F.nation.theory && F.nation.theory.n === 500 && F.nation.theory.mean === 126 && F.nation.theory.sd === 51 && !F.nation.theory.elite, '全国理论320池应为单一分布 500人126/51：' + JSON.stringify(F.nation.theory));
   check(F.nation.advance === 0.10 && F.nation.medal[0][1] === 0.30 && F.nation.medal[1][1] === 0.733, '全国金/银/集训队比例不应改变');
   check(C.EXAM_CALIBRATION && C.EXAM_CALIBRATION.year === 2024 && C.EXAM_CALIBRATION.edition === 41, '缺少 2024 第41届 EXAM_CALIBRATION');
   // 奖励 +30%（基础值，结算再 ×1.25）

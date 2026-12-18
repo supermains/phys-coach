@@ -500,9 +500,10 @@ const CONTEST_FIELDS = {
   prov:   { n: 1000, mean: 100, sd: 45, elite: { n: 200, mean: 154, sd: 30 },
             cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.015,
             theory: { n: 1000, mean: 40, sd: 40, elite: { n: 200, mean: 118, sd: 46 } } },
-  nation: { n: 300, mean: 130, sd: 40, elite: { n: 200, mean: 200, sd: 60 },
+  // 全国决赛：单一连续分布（不再用“低分+精英”双峰）；2024 三线近似拟合：金约191/银约117/集训队约239
+  nation: { n: 500, mean: 157, sd: 64,
             medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10,
-            theory: { n: 300, mean: 104, sd: 32, elite: { n: 200, mean: 160, sd: 48 } } }
+            theory: { n: 500, mean: 126, sd: 51 } }
 };
 
 // 2024 第41届参考线（近似，口径见 design/docs/exam-reference-lines-2024.md）
@@ -538,6 +539,7 @@ const DIFF_ORDER = ['prelim', 'semi', 'final'];
 
 const DIFF_PENALTY = { D: 0, C: 0.11, B: 0.22, A: 0.33, S: 0.44 };   // 2024 参考分标定：由 EXAM_DIFFICULTY_ADD 统一附加
 const EXAM_DIFFICULTY_ADD = 0.16;
+const NATION_FINAL_SCALE = 0.90;   // 全国决赛单独卷面难度系数：让省队成员的金牌比例接近真实决赛，不再多数省队=金牌
 
 const FIT_PEAK = 0.55;
 

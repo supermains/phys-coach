@@ -56,14 +56,14 @@ function cutAvgs(mk, ps, runs) {
   check(Math.abs(t25 - 82.5) < 4, `理论省二切线漂了：${t25.toFixed(1)}（目标 82.5）`);
   check(Math.abs(t1p5 - 180) < 4.5, `理论省队切线漂了：${t1p5.toFixed(1)}（目标 180）`);
 
-  // 国赛：400 分制（普通300人 130/40 + 精英200人 200/60）
-  const mkNat = () => virtual(F.nation.n, F.nation.mean, F.nation.sd, 400)
-    .concat(virtual(F.nation.elite.n, F.nation.elite.mean, F.nation.elite.sd, 400));
+  // 国赛：400 分制，单一连续分布（500 人 157/64；不再双峰）；三线近似 2024 参考
+  const mkNat = () => virtual(F.nation.n, F.nation.mean, F.nation.sd, 400);
   const [gold, silver, team] = cutAvgs(mkNat, [0.30, 0.733, F.nation.advance], 400);
-  check(Math.abs(gold - 183.5) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 183.5）`);
-  check(Math.abs(silver - 119) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 119）`);
-  check(Math.abs(team - 242) < 5, `集训队切线漂了：${team.toFixed(1)}（目标 242）`);
+  check(!F.nation.elite, '全国决赛池不应再使用精英/双峰子群体');
+  check(Math.abs(gold - 190.6) < 5, `金牌切线漂了：${gold.toFixed(1)}（单峰标定目标约190.6，2024参考183.5）`);
+  check(Math.abs(silver - 117.2) < 5, `银牌切线漂了：${silver.toFixed(1)}（目标约117.2，2024参考119）`);
+  check(Math.abs(team - 239.0) < 6, `集训队切线漂了：${team.toFixed(1)}（目标约239，2024参考242）`);
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 赛场分布（sd 标定 / 2024 参考线：理论320、全能400 切线护栏）');
+console.log('PASS: 赛场分布（sd 标定 / 2024 参考线：理论320、全能400 切线护栏 / 全国单峰）');

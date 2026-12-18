@@ -2902,7 +2902,8 @@
       const scaled = base.questions.map(q => ({ ...q, score: Math.min(q.points, Math.round(q.score * amp)) }));
       const qs = withTags(stu, scaled);
       const route = routeContestMul(stu);
-      const total = Math.min(maxScore, Math.round(qs.reduce((n, q) => n + q.score, 0) * route));
+      let total = Math.min(maxScore, Math.round(qs.reduce((n, q) => n + q.score, 0) * route));
+      if (id === 'nation') total = Math.max(0, Math.round(total * (typeof NATION_FINAL_SCALE === 'number' ? NATION_FINAL_SCALE : 1)));
       return {
         sid: stu.id, name: stu.name, total, qs,
         // 直播回放用：只记录真实发生的触发，不参与计分
