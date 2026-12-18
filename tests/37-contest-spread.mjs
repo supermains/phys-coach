@@ -1,4 +1,4 @@
-// 赛场分布护栏（E6 标定）：实测 sd 必须等于标称值；省/全国切线钉在 E6 强赛场的目标分数
+// 赛场分布护栏（E6.5 标定）：实测 sd 必须等于标称值；省/全国切线钉在 E6.5 的目标分数
 import fs from 'node:fs';
 import vm from 'node:vm';
 const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
@@ -29,7 +29,7 @@ const F = C.CONTEST_FIELDS;
   }
 }
 
-/* 2) 切线：E6 标定（省赛普通 84/22、精英 228/26、省队 1.5%；全国 216/28） */
+/* 2) 切线：E6.5 标定（省赛普通 78/21、精英 222/26、省队 1.5%；全国 208/28） */
 function cutAvgs(mk, ps, runs) {
   const acc = ps.map(() => []);
   for (let r = 0; r < runs; r++) {
@@ -42,15 +42,15 @@ function cutAvgs(mk, ps, runs) {
   const mkProv = () => virtual(F.prov.n, F.prov.mean, F.prov.sd)
     .concat(virtual(F.prov.elite.n, F.prov.elite.mean, F.prov.elite.sd));
   const [c10, c25, c2p5] = cutAvgs(mkProv, [0.10, 0.25, F.prov.advance], 400);
-  check(Math.abs(c10 - 221.4) < 4, `省一切线漂了：${c10.toFixed(1)}（目标 221.4）`);
-  check(Math.abs(c25 - 112.7) < 4, `省二切线漂了：${c25.toFixed(1)}（目标 112.7）`);
-  check(Math.abs(c2p5 - 263.6) < 4.5, `省队切线漂了：${c2p5.toFixed(1)}（目标 263.6）`);
+  check(Math.abs(c10 - 215.4) < 4, `省一切线漂了：${c10.toFixed(1)}（目标 215.4）`);
+  check(Math.abs(c25 - 105.5) < 4, `省二切线漂了：${c25.toFixed(1)}（目标 105.5）`);
+  check(Math.abs(c2p5 - 257.9) < 4.5, `省队切线漂了：${c2p5.toFixed(1)}（目标 257.9）`);
 
   const mkNat = () => virtual(F.nation.n, F.nation.mean, F.nation.sd);
   const [gold, silver, team] = cutAvgs(mkNat, [0.30, 0.733, F.nation.advance], 400);
-  check(Math.abs(gold - 231.5) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 231.5）`);
-  check(Math.abs(silver - 198.2) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 198.2）`);
-  check(Math.abs(team - 252.9) < 5, `集训队切线漂了：${team.toFixed(1)}（目标 252.9）`);
+  check(Math.abs(gold - 223.3) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 223.3）`);
+  check(Math.abs(silver - 190.2) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 190.2）`);
+  check(Math.abs(team - 244.7) < 5, `集训队切线漂了：${team.toFixed(1)}（目标 244.7）`);
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }

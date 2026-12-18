@@ -1,4 +1,4 @@
-// 赛场 E6 标定 + 经济补偿：省赛普通 84/22、精英 228/26、省队 1.5%；全国 216/28；整卷难度均衡；奖金 +30%
+// 赛场 E6.5 标定 + 经济补偿：省赛普通 78/21、精英 222/26、省队 1.5%；全国 208/28；整卷难度均衡；奖金 +30%
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -39,11 +39,11 @@ function runProv(seed) {
 /* ========== 1. 赛场字段（E5）与奖励补偿（+30%）已落到常量 ========== */
 {
   const F = C.CONTEST_FIELDS, R = C.CONTEST_REWARD;
-  check(F.prov.n === 1000 && F.prov.mean === 84 && F.prov.sd === 22, '省赛普通池应为 1000 人 / 84 / 22：' + JSON.stringify(F.prov));
-  check(F.prov.elite.n === 200 && F.prov.elite.mean === 228 && F.prov.elite.sd === 26, '省赛精英池应为 200 人 / 228 / 26：' + JSON.stringify(F.prov.elite));
+  check(F.prov.n === 1000 && F.prov.mean === 78 && F.prov.sd === 21, '省赛普通池应为 1000 人 / 78 / 21：' + JSON.stringify(F.prov));
+  check(F.prov.elite.n === 200 && F.prov.elite.mean === 222 && F.prov.elite.sd === 26, '省赛精英池应为 200 人 / 222 / 26：' + JSON.stringify(F.prov.elite));
   check(F.prov.cuts[0][1] === 0.10 && F.prov.cuts[1][1] === 0.25, '省一/省二名额应保持 10% / 25%');
   check(Math.abs(F.prov.advance - 0.015) < 1e-9, '省队名额应为 1.5%：' + F.prov.advance);
-  check(F.nation.n === 500 && F.nation.mean === 216 && F.nation.sd === 28, '全国池应为 500 人 / 216 / 28：' + JSON.stringify(F.nation));
+  check(F.nation.n === 500 && F.nation.mean === 208 && F.nation.sd === 28, '全国池应为 500 人 / 208 / 28：' + JSON.stringify(F.nation));
   check(F.nation.advance === 0.10 && F.nation.medal[0][1] === 0.30 && F.nation.medal[1][1] === 0.733, '全国金/银/集训队比例不应改变');
   // 奖励 +30%（基础值，结算再 ×1.25）
   const want = { 一等: 4700, 二等: 2200, 金牌: 13000, 银牌: 6200, 铜牌: 2900, 集训队: 26000 };
@@ -79,9 +79,9 @@ function runProv(seed) {
     check((rec.qualifiedIds || []).length <= 18, '晋级省队人数不应超过 18：' + (rec.qualifiedIds || []).length);
     const lines = Object.fromEntries((rec.lines || []).map(l => [l.name, l.score]));
     check(['省一', '省二', '省队'].every(k => typeof lines[k] === 'number'), '缺少省赛切线：' + JSON.stringify(rec.lines));
-    check(lines['省一'] >= 210 && lines['省一'] <= 235, `省一切线偏离 E6 目标（约 221）：${lines['省一']}`);
-    check(lines['省二'] >= 100 && lines['省二'] <= 128, `省二切线偏离 E6 目标（约 113）：${lines['省二']}`);
-    check(lines['省队'] >= 248 && lines['省队'] <= 278, `省队切线偏离 E6 目标（约 264）：${lines['省队']}`);
+    check(lines['省一'] >= 203 && lines['省一'] <= 228, `省一切线偏离 E6.5 目标（约 215）：${lines['省一']}`);
+    check(lines['省二'] >= 93 && lines['省二'] <= 120, `省二切线偏离 E6.5 目标（约 106）：${lines['省二']}`);
+    check(lines['省队'] >= 242 && lines['省队'] <= 274, `省队切线偏离 E6.5 目标（约 258）：${lines['省队']}`);
     check(lines['省一'] < lines['省二'] === false, '省一/省二切线顺序异常');
     check(lines['省队'] > lines['省一'], '省队切线应高于省一');
     // 奖励：结算 = round(Σ 奖项 × 新基础值 × 1.25)；即发 30% / 待发 70%
@@ -104,4 +104,4 @@ function runProv(seed) {
 }
 
 if (fail.length) { console.error('FAIL 赛场 E5 + 经济补偿：\n' + fail.map(x => ' - ' + x).join('\n')); process.exit(1); }
-  console.log('PASS 赛场 E6 + 经济补偿：省 84·228 / 省队 1.5% / 全国 216/28 / 卷面难度均衡 / 奖金 +30% 全部通过');
+  console.log('PASS 赛场 E6.5 + 经济补偿：省 78·222 / 省队 1.5% / 全国 208/28 / 卷面难度均衡 / 奖金 +30% 全部通过');

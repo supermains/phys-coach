@@ -57,7 +57,7 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   check(st.reputation > rep0, '邀请赛没有给关系点');
 }
 
-/* 行政楼：设施一次性关系点代价 → Lv1 30 / Lv2 100（约 1 个省一 / 3~4 个省一奖励） */
+/* 行政楼：设施一次性关系点代价 → Lv1 15 / Lv2 60（早期门槛下调） */
 {
   G.reset({ neutral: true });
   const st = G.getState();
@@ -66,21 +66,21 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   G.upgrade('bank');
   check(G.getState().facilities.bank === 0, '关系点不足时不应升 Lv1：' + G.getState().facilities.bank);
   check(G.getState().money === 500000, '关系点不足却扣钱了');
-  st.reputation = 30;
+  st.reputation = 15;
   G.upgrade('bank');
-  check(G.getState().facilities.bank === 1, '30 关系点应能升 Lv1：' + G.getState().facilities.bank);
-  check(G.getState().reputation === 0, 'Lv1 应扣 30 关系点：' + G.getState().reputation);
+  check(G.getState().facilities.bank === 1, '15 关系点应能升 Lv1：' + G.getState().facilities.bank);
+  check(G.getState().reputation === 0, 'Lv1 应扣 15 关系点：' + G.getState().reputation);
   const lv1Money = G.getState().money;
-  G.upgrade('bank');   // Lv2 需要 100 点关系点
+  G.upgrade('bank');   // Lv2 需要 60 点关系点
   check(G.getState().facilities.bank === 1, '关系点不足却升到 Lv2');
   check(G.getState().money === lv1Money, '关系点不足却扣钱了');
-  G.getState().reputation = 99;
+  G.getState().reputation = 59;
   G.upgrade('bank');
-  check(G.getState().facilities.bank === 1, '99 关系点不应够升 Lv2');
-  G.getState().reputation = 100;
+  check(G.getState().facilities.bank === 1, '59 关系点不应够升 Lv2');
+  G.getState().reputation = 60;
   G.upgrade('bank');
   check(G.getState().facilities.bank === 2, '关系点够了却没升到 Lv2');
-  check(G.getState().reputation === 0, 'Lv2 应扣 100 关系点：' + G.getState().reputation);
+  check(G.getState().reputation === 0, 'Lv2 应扣 60 关系点：' + G.getState().reputation);
 }
 
 /* Lv3 维护：每 4 回合、每个 Lv3 设施扣 1 关系点；付不起的降档 */

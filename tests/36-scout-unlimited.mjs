@@ -33,8 +33,8 @@ function boot() {
   st.money = 1e9; st.reputation = 9999; st.ui.tab = 'admin';
   for (let i = 0; i < 120; i++) G.scout(1);
   check(st.scout[1] === 120, '连买 120 档后档位不对：' + st.scout[1]);
-  check(st.money === 1e9 - 120 * 2100, '连买扣钱不对：' + st.money);
-  check(st.reputation === 9999 - 120 * 10, '连买扣关系点不对：' + st.reputation);
+  check(st.money === 1e9 - 120 * 1200, '连买扣钱不对：' + st.money);
+  check(st.reputation === 9999 - 120 * 5, '连买扣关系点不对：' + st.reputation);
   const html = els.get('app').innerHTML;
   check(!html.includes('undefined'), '界面出现 undefined');
   check(html.includes('120 档'), '界面没显示 120 档');

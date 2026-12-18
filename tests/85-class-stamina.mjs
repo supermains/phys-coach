@@ -22,11 +22,11 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 const fresh = () => { G.reset({ neutral: true }); const st = G.getState(); st.eventsEnabled = false; return st; };
 const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
 
-/* ========== 1. 新一次性投入：竞赛班 ¥100,000+300 关系点+80 名声；拔尖班 ¥300,000+900 关系点+150 名声（≈10 / 30 个省一奖励） ========== */
+/* ========== 1. 新一次性投入：竞赛班 ¥60,000+150 关系点+80 名声；拔尖班 ¥300,000+900 关系点+150 名声 ========== */
 {
   const cls = C.SCHOOL_CLASSES;
   check(cls.length === 3 && cls[0].level === 1 && cls[0].stamina === 0 && cls[0].cost === null, '兴趣小组应免费且无体力加成');
-  check(cls[1].level === 2 && cls[1].stamina === 1 && cls[1].cost.money === 100000 && cls[1].cost.reputation === 300 && cls[1].cost.fame === 80, '竞赛班应为 ¥100,000 + 300 关系点 + 80 名声、体力 +1：' + JSON.stringify(cls[1]));
+  check(cls[1].level === 2 && cls[1].stamina === 1 && cls[1].cost.money === 60000 && cls[1].cost.reputation === 150 && cls[1].cost.fame === 80, '竞赛班应为 ¥60,000 + 150 关系点 + 80 名声、体力 +1：' + JSON.stringify(cls[1]));
   check(cls[2].level === 3 && cls[2].stamina === 2 && cls[2].cost.money === 300000 && cls[2].cost.reputation === 900 && cls[2].cost.fame === 150, '拔尖班应为 ¥300,000 + 900 关系点 + 150 名声、体力 +2：' + JSON.stringify(cls[2]));
   check(C.MAX_STAMINA_TOTAL === 7, '单组体力上限常量应为 7：' + C.MAX_STAMINA_TOTAL);
 }
@@ -37,19 +37,19 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   check(st.schoolClass === 1 && C.classStaminaBonus() === 0, '开局应为兴趣小组 / 班制体力 0');
   check(C.groupStaminaMax(st.groups[0]) === 3, '初始 4 人组体力应为 3');
   // 钱不够
-  st.money = 99999; st.reputation = 300; st.fame = 80;
+  st.money = 59999; st.reputation = 150; st.fame = 80;
   check(G.upgradeSchoolClass() === false && st.schoolClass === 1, '差 1 元不应升级成功');
-  // 关系点不够（需 300 ≈ 10 个省一）
-  st.money = 100000; st.reputation = 299; st.fame = 80;
-  check(G.upgradeSchoolClass() === false && st.schoolClass === 1, '差 1 关系点不应升级成功（299 < 300）');
+  // 关系点不够（需 150）
+  st.money = 60000; st.reputation = 149; st.fame = 80;
+  check(G.upgradeSchoolClass() === false && st.schoolClass === 1, '差 1 关系点不应升级成功（149 < 150）');
   // 名声不够
-  st.money = 100000; st.reputation = 300; st.fame = 79;
+  st.money = 60000; st.reputation = 150; st.fame = 79;
   check(G.upgradeSchoolClass() === false && st.schoolClass === 1, '差 1 名声不应升级成功');
-  check(st.money === 100000 && st.reputation === 300 && st.fame === 79, '升级失败不应扣资源');
+  check(st.money === 60000 && st.reputation === 150 && st.fame === 79, '升级失败不应扣资源');
   // 刚好够 → 竞赛班
   st.fame = 80;
   check(G.upgradeSchoolClass() === true && st.schoolClass === 2, '资源刚好够时应升到竞赛班');
-  check(st.money === 0 && st.reputation === 0 && st.fame === 80, `竞赛班应扣 ¥100,000 + 300 关系点，名声只作门槛不扣：money=${st.money} rep=${st.reputation} fame=${st.fame}`);
+  check(st.money === 0 && st.reputation === 0 && st.fame === 80, `竞赛班应扣 ¥60,000 + 150 关系点，名声只作门槛不扣：money=${st.money} rep=${st.reputation} fame=${st.fame}`);
   check(C.classStaminaBonus() === 1, '竞赛班班制体力应为 +1');
   check(C.groupStaminaMax(st.groups[0]) === 4, '竞赛班 4 人组体力应为 4：' + C.groupStaminaMax(st.groups[0]));
   // 拔尖班
@@ -68,7 +68,7 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
 /* ========== 3. 班制体力真的可用：竞赛班 4 点、拔尖班 5 点；课表槽位随之扩展；尖子组叠加到 7 ========== */
 {
   let st = fresh();
-  st.money = 100000; st.reputation = 300; st.fame = 80;
+  st.money = 60000; st.reputation = 150; st.fame = 80;
   G.upgradeSchoolClass();
   check(C.groupStaminaMax(st.groups[0]) === 4, '竞赛班体力上限应为 4');
   st.groups[0].stamina = 0;
@@ -111,7 +111,7 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   st.money = 500000; st.reputation = 1200; st.fame = 300;
   st.ui.tab = 'admin'; st.ui.adminTab = 'facility';
   let html = render();
-  check(html.includes('¥100,000') && html.includes('300 关系点') && html.includes('体力 +1/组'), '兴趣小组时竞赛班卡片应显示 ¥100,000 + 300 关系点 + 体力 +1/组');
+  check(html.includes('¥60,000') && html.includes('150 关系点') && html.includes('体力 +1/组'), '兴趣小组时竞赛班卡片应显示 ¥60,000 + 150 关系点 + 体力 +1/组');
   G.upgradeSchoolClass();
   html = render();
   check(html.includes('¥300,000') && html.includes('900 关系点') && html.includes('体力 +2/组'), '竞赛班时拔尖班卡片应显示 ¥300,000 + 900 关系点 + 体力 +2/组');
@@ -126,9 +126,9 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
 
   const help = fs.readFileSync(new URL('../js/help.js', import.meta.url), 'utf8');
   check(help.includes('每组每周 +1 / +2 点体力') && help.includes('单组上限 7 点'), '帮助没有说明竞赛班/拔尖班体力');
-  check(help.includes('300 关系点') && help.includes('900 关系点') && help.includes('≈ 10 个省一') && help.includes('≈ 30 个省一'), '帮助没有同步竞赛班/拔尖班 300/900 关系点及 10/30 个省一折算');
+  check(help.includes('150 关系点') && help.includes('900 关系点') && help.includes('≈ 5～6 个省一') && help.includes('≈ 30 个省一'), '帮助没有同步竞赛班/拔尖班 150/900 关系点及折算');
   check(help.includes('体力/组'), '帮助表格缺少体力列');
 }
 
 if (fail.length) { console.error('FAIL 竞赛班建制（新投入 + 体力奖励）：\n' + fail.map(x => ' - ' + x).join('\n')); process.exit(1); }
-console.log('PASS 竞赛班建制：新一次性投入（10万+300关系点+80名声 / 30万+900关系点+150名声，≈10/30 个省一）/ 竞赛班 +1 体力 / 拔尖班 +2 体力 / 尖子组叠加 7 / 课表扩展 / 存档 / UI·帮助 全部通过');
+console.log('PASS 竞赛班建制：新一次性投入（6万+150关系点+80名声 / 30万+900关系点+150名声）/ 竞赛班 +1 体力 / 拔尖班 +2 体力 / 尖子组叠加 7 / 课表扩展 / 存档 / UI·帮助 全部通过');

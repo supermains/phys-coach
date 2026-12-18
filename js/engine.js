@@ -1390,7 +1390,7 @@
 
   /**
    * 潜力上限的平滑收益系数：
-   * - 距离上限越近，学习收益按四次方平滑递减（不是到点突然打折）；
+   * - 距离上限越近，学习收益按六次方平滑递减（后半段放缓，不是到点突然打折）；
    * - 到达/超过上限后仍有 1% 的象征性慢速增长，不能靠溢出硬刷；
    * - 重点培养期间该科临时解除上限（昂贵的破格路线）。
    */
@@ -1407,7 +1407,7 @@
     if (xp >= capXp) return soft;
     // 到上限前就平滑减速：r=0 时 1.0，r=1 时 soft（与触顶后的系数连续衔接）
     const r = Math.max(0, Math.min(1, xp / capXp));
-    return 1 - (1 - soft) * r * r * r * r;
+    return 1 - (1 - soft) * r * r * r * r * r * r;
   }
 
   function newStudent(id, name, xp, stress, neutral, tier) {

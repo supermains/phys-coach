@@ -6,7 +6,7 @@ const SCOUT_PIP_MAX = 12;   // 档位条最多画几格，超出部分用 +N 表
 const SOURCE_TIERS = [
   { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 6, stepCost: 560,   stepRep: 0,
     xp: [30, 100], apt: [0.75, 1.15], ceil: [['B', 0.35], ['A', 0.65]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
-  { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 2100,  stepRep: 10,
+  { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 1200,  stepRep: 5,
     xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
   { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 5600,  stepRep: 21,
     xp: [150, 300], apt: [1.00, 1.40], ceil: [['B', 0.00], ['A', 0.40], ['S', 0.60]], curves: { early: 0.30, normal: 0.50, late: 0.20 } },
@@ -363,12 +363,12 @@ const COACH_RESPEC = { money: 5000, rep: 3, cd: 12 };
 
 // 学校支持 / 竞赛班建制：开局兴趣小组，逐级一次性升级
 // 一次性关系点按“省一奖励关系点”折算（省一 = 18 × 年级倍率：高一 54 / 高二 27 / 高三 18；按约 27~30/个）：
-//   竞赛班 300 ≈ 10 个省一；拔尖班 900 ≈ 30 个省一（另付经费；名声只作门槛不扣）
+//   早期门槛下调：竞赛班 60,000 + 150 关系点 + 80 名声；拔尖班 300,000 + 900 关系点 + 150 名声
 const SCHOOL_CLASSES = [
   { level: 1, name: '兴趣小组', learnMul: 0.94, pressureMul: 1.20, retireMul: 1.05, stamina: 0,
     cost: null, desc: '零散训练，课内仍是主要任务。' },
   { level: 2, name: '竞赛班', learnMul: 1.00, pressureMul: 1.00, retireMul: 1.00, stamina: 1,
-    cost: { money: 100000, reputation: 300, fame: 80 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解；每周每组体力 +1。' },
+    cost: { money: 60000, reputation: 150, fame: 80 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解；每周每组体力 +1。' },
   { level: 3, name: '拔尖班', learnMul: 1.05, pressureMul: 0.85, retireMul: 0.85, stamina: 2,
     cost: { money: 300000, reputation: 900, fame: 150 }, desc: '学校重点支持，学生更稳定、训练更系统；每周每组体力 +2。' }
 ];
@@ -411,11 +411,11 @@ const FAME_TITLES = [
 // 行政楼声望价目：Lv1 免费，Lv2/Lv3 需要声望
 // 设施/实验室的一次性关系点代价（替代“累计省一”前置门槛；临时降级恢复仍按原价 50%）
 // 省一关系点 = 18 × 年级倍率（初三/高一 3、高二 1.5、高三 1）→ 高一 54 / 高二 27 / 高三 18；按主力获奖年级高二（约 27~30/个）折算：
-//   升 Lv.1：30 ≈ 1 个省一；升 Lv.2：100 ≈ 3.7 个（3~4 区间）；升 Lv.3：200 ≈ 7.4 个（6~8 区间）
+//   早期门槛下调：升 Lv.1：15 关系点、升 Lv.2：60 关系点；升 Lv.3 仍 200 关系点（后期投入）
 const REP_FACILITY = {
-  bank:  [0, 30, 100, 200],
-  room:  [0, 30, 100, 200],
-  dorm:  [0, 30, 100, 200],
+  bank:  [0, 15, 60, 200],
+  room:  [0, 15, 60, 200],
+  dorm:  [0, 15, 60, 200],
   classroom: 2
 };
 // 奖金发放：一次性 30% + 周期性 70%（按月发放：游戏内 1 个月 = 2 回合，共 12 期）
@@ -496,9 +496,9 @@ const CONTEST_FIELDS = {
   //   省一 10%、省二 25%、省队 1.5%（1200 人里 18 人）
   // 全国决赛：500 人（均值 216 / sd 28）；金牌 30%、银牌 73.3%、集训队 10%
   // 标定目标（整卷难度均衡后）：B 满熟练→省二；A 满熟练→省一/银牌；S→省队/金牌；集训队只在顶尖 S 中产生
-  // E6：整体拉高省赛/国赛强度（配合县生源无 S 上限：A 满配也够不到省队，需要市/省/全国的 S 潜力）
-  prov:   { n: 1000, mean: 84, sd: 22, elite: { n: 200, mean: 228, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.015 },
-  nation: { n: 500, mean: 216, sd: 28, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10 }
+  // E6.5：从 E6 回调一点，仍在旧 E5 之上（县生源无 S：A 满配仍够不到省队，需要市/省/全国的 S 潜力）
+  prov:   { n: 1000, mean: 78, sd: 21, elite: { n: 200, mean: 222, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.015 },
+  nation: { n: 500, mean: 208, sd: 28, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10 }
 };
 
 // 4 个均匀随机数取平均，sd 是 1/√48；乘 4√3 才能得到 sd = 标称值
@@ -903,8 +903,8 @@ const LAB_FACILITY = {
   name: '实验室',
   levels: [
     { cost: 0,    rep: 0,  gain: 0,    knowledgeCap: 0,    profCap: 0  },
-    { cost: 3000, rep: 30,  gain: 0.8,  knowledgeCap: 600,  profCap: 60 },
-    { cost: 5000, rep: 100, gain: 1.0,  knowledgeCap: 1000, profCap: 70 },
+    { cost: 2000, rep: 15,  gain: 0.8,  knowledgeCap: 600,  profCap: 60 },
+    { cost: 4000, rep: 60,  gain: 1.0,  knowledgeCap: 1000, profCap: 70 },
     { cost: 8000, rep: 200, gain: 1.2,  knowledgeCap: 1200, profCap: 80 }
   ],
   maintenance: [0, 120, 200, 300]
