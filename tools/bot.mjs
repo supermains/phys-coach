@@ -94,6 +94,7 @@ export function runBot(seed, options = {}) {
   const events = [];
   const seasons = [];
   const actionCounts = {};
+  const teamLog = [];
   const awardAcc = { 省一: 0, 省二: 0, 省队: 0, 金牌: 0, 银牌: 0, 铜牌: 0, 集训队: 0 };
   const seenContests = new Set();
   let currentAwards = null;
@@ -163,7 +164,17 @@ export function runBot(seed, options = {}) {
       awardAcc.金牌 += g; awardAcc.银牌 += si; awardAcc.铜牌 += b; awardAcc.集训队 += camp;
     }
     if (currentAwards.provRacers) currentAwards.provAvg = Math.round(currentAwards.provSum / currentAwards.provRacers);
-    if (options.collectTimeline) options.collectTimeline.push({ week: lc.week, id: lc.id, awards: JSON.parse(JSON.stringify(currentAwards)) });
+    const infoOf = ids => ids.map(id => {
+      const x = st.students.find(y => y.id === id);
+      return x ? { name: x.name, source: x.sourceName || '县', joinWeek: x.joinWeek } : { id };
+    });
+    if (lc.id === 'prov' && (lc.qualifiedIds || []).length) {
+      teamLog.push({ week: lc.week, entries: infoOf(lc.qualifiedIds) });
+    }
+    if (options.collectTimeline) {
+      const teamInfo = infoOf(lc.id === 'prov' ? (lc.qualifiedIds || []) : (lc.teamIds || []));
+      options.collectTimeline.push({ week: lc.week, id: lc.id, awards: JSON.parse(JSON.stringify(currentAwards)), teamInfo });
+    }
   }
 
   /* ---------------- 事件 / 灵感 ---------------- */
@@ -321,12 +332,34 @@ export function runBot(seed, options = {}) {
     return false;
   }
 
+  // 市级及以上生源才有 S 上限；县中最高 A，不可能靠县中生源进省队。
+  // 因此第一次招生（W25）前尽量把市级名额买到 4 档，招到足够的高潜力新血。
+  function tryScoutUpgrade() {
+    const st = s();
+    const wantCity = 4; // 尽早把市级名额买到 4 档（S 潜力来源）
+    if (E.scoutUnlocked(1) && E.scoutStep(1) < wantCity) {
+      const t = C.SOURCE_TIERS[1];
+      if (st.fame >= (t.fameReq || 0)) {
+        const pay = E.calcScoutPayment ? E.calcScoutPayment(t) : null;
+        if (pay && pay.ok && st.money - pay.money >= reserveMoney() && st.reputation - pay.rep >= 0) {
+          const before = E.scoutStep(1);
+          E.upgradeScout(1);
+          if (E.scoutStep(1) > before) record('生源额度', `市 → ${before + 1} 档`, { money: pay.money, rep: pay.rep });
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function manageUpgrades() {
     const st = s();
     tryCoachSkills();
     trySchoolClass();
     // 分组/容量优先：早开组既能容纳招生，也能获得尖子组额外体力
     tryOpenGroupsAndClassroom();
+    // 县中最高 A；必须尽早买市级名额，让 S 潜力生源能进队
+    if (tryScoutUpgrade()) return;
     coachSlotsFilled();
     tryTrainCoaches();
 
@@ -345,14 +378,15 @@ export function runBot(seed, options = {}) {
         if (r && r.ok) { record('实验室', 'Lv.1（实验操作解锁）', { money: q.money, rep: q.rep }); return; }
       }
     }
-    // 阶段 2：竞赛班到手之后，设施升 Lv2 再升 Lv3，推进办学条件
-    if (classReady) {
-      for (const targetLv of [2, 3]) {
-        for (const id of facilityOrder) {
-          const lv = st.facilities[id] || 0;
-          if (lv === targetLv - 1) { if (tryFacility(id)) return; }
-        }
+    // 阶段 2：设施升 Lv2 再升 Lv3，推进办学条件（不锁在竞赛班之后：新平衡下县中无 S、"
+    // 竞赛班可能要更晚才攒够，评级/办学条件必须先能靠设施+教练起来）
+    for (const targetLv of [2, 3]) {
+      for (const id of facilityOrder) {
+        const lv = st.facilities[id] || 0;
+        if (lv === targetLv - 1) { if (tryFacility(id)) return; }
       }
+    }
+    if (classReady) {
       // 有余力时升实验室（实验熟练上限 60→70→80）
       const lq = E.labUpgradeQuote();
       if (lq && st.money >= lq.money + reserveMoney() && st.reputation >= lq.rep + 50) {
@@ -460,18 +494,28 @@ export function runBot(seed, options = {}) {
       let weakProfMod = mods[0], weakProfV = Infinity;
       const profPool = freshMods.length ? freshMods : mods;
       for (const m of profPool) { const v = avgProf(members, m); if (v < weakProfV - 1e-9) { weakProfV = v; weakProfMod = m; } }
-      // 3) 最弱知识模块：B 及以下上知识课；A/S 用复习（附带熟练/防遗忘）
-      let weakXpMod = mods[0], weakXpV = Infinity;
-      for (const m of mods) { const v = avgXp(members, m); if (v < weakXpV - 1e-9) { weakXpV = v; weakXpMod = m; } }
+      // 3) 知识还差上限最远的模块（按 xp/上限比例；县中 A 上限与市/省 S 上限不能直接比 xp）
+      const capRatioOf = (x, m) => {
+        const cap = (x.ceil && x.ceil[m]) || 'S';
+        const idx = C.TIERS.indexOf(cap);
+        const capXp = C.TIER_XP[Math.max(0, idx)];
+        return capXp > 0 ? Math.min(1.2, (x.xp[m] || 0) / capXp) : 0;
+      };
+      let weakXpMod = mods[0], weakCapRatio = Infinity, weakXpV = Infinity;
+      for (const m of mods) {
+        const r = avg(members.map(x => capRatioOf(x, m)));
+        if (r < weakCapRatio - 1e-9) { weakCapRatio = r; weakXpMod = m; weakXpV = avgXp(members, m); }
+      }
       const weakTier = tierOf(weakXpV);
+      const nearCap = weakCapRatio >= 0.82;
       // 知识是分数主项：B 及以下以知识课为主，只在“最久没练”达到阈值时穿插习题课防遗忘/补熟练。
-      // A 段再兼顾熟练；S 段转入熟练/风格。
-      if (weakTier <= 2) {
+      // 接近该生源自己的潜力上限后转入熟练/风格，不把体力浪费在 5% 的溢出收益上。
+      if (!nearCap && weakTier <= 2) {
         if (staleV >= 5 && freshMods.length) {
           if (act('drill', freshStale, pick.id, { mode: 'combo', style: styleId })) continue;
         }
         if (act('class', weakXpMod, pick.id)) continue;
-      } else if (weakTier === 3) {
+      } else if (!nearCap && weakTier === 3) {
         if (staleV >= 4 && freshMods.length) {
           if (act('drill', freshStale, pick.id, { mode: 'combo', style: styleId })) continue;
         }
@@ -482,7 +526,7 @@ export function runBot(seed, options = {}) {
         if (st.money >= 260 + reserveMoney()) { if (act('class', weakXpMod, pick.id)) continue; }
         if (act('self', weakXpMod, pick.id)) continue;
       } else {
-        // 基本 S 之后：补熟练（顺带练最弱风格），再补风格
+        // 接近/达到潜力上限之后：补熟练（顺带练最弱风格），再补风格
         if (staleV >= 3 && freshMods.length) {
           if (act('drill', freshStale, pick.id, { mode: 'combo', style: styleId })) continue;
         }
@@ -494,7 +538,7 @@ export function runBot(seed, options = {}) {
         if (act('self', weakXpMod, pick.id)) continue;
       }
       // 最后兜底：任何可执行的知识课/复习，避免卡住
-      if (weakTier <= 3 && act('class', weakXpMod, pick.id)) continue;
+      if (!nearCap && weakTier <= 3 && act('class', weakXpMod, pick.id)) continue;
       if (act('self', weakXpMod, pick.id)) continue;
       break;
     }
@@ -565,7 +609,7 @@ export function runBot(seed, options = {}) {
       style: Object.fromEntries(STYLES.filter(stl => stl.gen <= 2).map(stl => [stl.id, Math.round((x.styleProf && x.styleProf[stl.id]) || 0)]))
     }))
   };
-  return { seed, years: simYears, events, seasons, final, weeks };
+  return { seed, years: simYears, events, seasons, final, weeks, teamLog };
 }
 
 /* ============================ CLI ============================ */

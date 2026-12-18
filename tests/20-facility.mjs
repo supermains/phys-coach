@@ -6,7 +6,17 @@ const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('
 const els = new Map();
 const document = { getElementById(id){ if(!els.has(id)) els.set(id,{innerHTML:'',textContent:'',style:{}}); return els.get(id); }, addEventListener(){} };
 const store = new Map();
-const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}, confirm:()=>true, console };
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const M = Object.create(Math);
+M.random = mulberry32(20260101);
+const sb = { document, Math: M, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}, confirm:()=>true, console };
 sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
 const C = G.constants;
@@ -80,7 +90,7 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
   check(g3 > g0 * 1.12, `Lv3 加成不够：${g0.toFixed(2)} vs ${g3.toFixed(2)}`);
 }
 
-/* 每级推迟潜能上限 */
+/* 触顶后不再增长：教练软加成已随上限规则一起取消，教练只在上限之前提高收益 */
 {
   const gainAtCap = (lvl) => {
     const arr = [];
@@ -100,7 +110,7 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
     return avg(arr);
   };
   const g0 = gainAtCap(0), g3 = gainAtCap(3);
-  check(g3 > g0 * 1.3, `延迟上限没生效：${g0.toFixed(2)} vs ${g3.toFixed(2)}`);
+  check(Math.abs(g3 - g0) <= 1.5, `触顶后教练仍在提供溢出收益：${g0.toFixed(2)} vs ${g3.toFixed(2)}`);
 }
 
 /* 习题库：提升习题课熟练（模块 + 风格），不影响复习/知识课 */

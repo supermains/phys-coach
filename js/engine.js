@@ -1388,19 +1388,30 @@
     return ceil;
   }
 
-  /** 当前模块是否已到上限；到了就把收益压到 CEIL_SOFT */
+  /**
+   * 潜力上限的平滑收益系数：
+   * - 距离上限越近，学习收益按四次方平滑递减到 0（不是到点突然打折）；
+   * - 到达/超过上限后不再增长，不能靠溢出硬刷；
+   * - 重点培养期间该科临时解除上限（昂贵的破格路线）。
+   */
   function ceilFactor(stu, mod) {
     if (stu.train && stu.train.left > 0 && stu.train.mod === mod) return 1;   // 重点培养：该科上限临时视为 S
     const cap = stu.ceil && stu.ceil[mod];
     if (!cap) return 1;
     const idx = TIERS.indexOf(cap);
-    const capXp = idx >= 0 ? TIER_XP[idx] : Infinity;
-    return (stu.xp[mod] || 0) >= capXp ? (CEIL_SOFT + coachSoftBonus(stu)) : 1;
+    if (idx < 0) return 1;
+    const capXp = TIER_XP[idx];
+    const soft = CEIL_SOFT + coachSoftBonus(stu);
+    if (capXp <= 0) return soft;
+    const xp = Math.max(0, Math.min(MAX_XP, stu.xp && stu.xp[mod] || 0));
+    if (xp >= capXp) return soft;
+    // 到上限前就平滑减速：r=0 时 1.0，r=1 时 soft（与触顶后的系数连续衔接）
+    const r = Math.max(0, Math.min(1, xp / capXp));
+    return 1 - (1 - soft) * r * r * r * r;
   }
 
   function newStudent(id, name, xp, stress, neutral, tier) {
     const t = tier || sourceTier();
-    let stuGenius = null;
     const apt = {};
     MODULES.forEach(m => { apt[m] = neutral ? 1 : rndAptIn(t.apt); });
     const ceil = {};
@@ -1408,25 +1419,6 @@
     if (!neutral) Object.assign(ceil, makeCeil(t.ceil));
     let curve = neutral ? 'normal' : makeCurve(t.curves);
     const disposition = neutral ? 1 : Math.round((0.2 + Math.random() * 1.8) * 100) / 100;
-
-    // 拖尾分布：极个别天才（不受档位上限限制）
-    if (!neutral) {
-      const r = Math.random();
-      const major = r < GENIUS_MAJOR_CHANCE;
-      const minor = !major && r < GENIUS_MAJOR_CHANCE + GENIUS_MINOR_CHANCE;
-      if (major || minor) {
-        const lo = major ? 1.35 : 1.20;
-        const hi = major ? 1.60 : 1.35;
-        MODULES.forEach(m => { apt[m] = Math.max(apt[m], Math.round((lo + Math.random() * (hi - lo)) * 100) / 100); });
-        const sCount = major ? 3 : 1;
-        const order = MODULES.slice();
-        for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-        order.slice(0, sCount).forEach(m => { ceil[m] = 'S'; });
-        MODULES.forEach(m => { xp[m] = Math.min(840, Math.round(xp[m] * (major ? 1.25 : 1.10))); });
-        if (major) curve = 'early';
-        stuGenius = major ? 'major' : 'minor';
-      }
-    }
 
     if (!neutral && SOURCE_TIERS.indexOf(t) >= 1) {
       // 市及以上：晚成型必须至少一个 S；每人至少一项突出，避免废牌
@@ -1512,7 +1504,6 @@
       weekActs: 0,
       joinSeason: 1,
       joinWeek: 1,
-      genius: stuGenius,
       contestLog: [],
       mockCount: 0,
       sickCount: 0,
@@ -1665,11 +1656,11 @@
       if (effects.disposition) coachAddDisposition(s, effects.disposition);
       if (effects.xpRandom) {
         const m = MODULES[Math.floor(Math.random() * MODULES.length)];
-        s.xp[m] = clampXP(s.xp[m] + effects.xpRandom);
+        s.xp[m] = clampXP(s.xp[m] + Math.round(effects.xpRandom * ceilFactor(s, m)));
       }
       if (effects.xpWeak) {
         const m = MODULES.slice().sort((a, b) => s.xp[a] - s.xp[b])[0];
-        s.xp[m] = clampXP(s.xp[m] + effects.xpWeak);
+        s.xp[m] = clampXP(s.xp[m] + Math.round(effects.xpWeak * ceilFactor(s, m)));
       }
       if (effects.leave) s.leave = Math.max(s.leave || 0, effects.leave);
       if (effects.bond) s.bond = Math.max(0, Math.min(100, (s.bond || 50) + effects.bond));
@@ -2550,7 +2541,7 @@
       const xpTotal = Math.round(diff.base * fit * examMul(stu, isModule ? mod : null));
       const sumScore = parts.reduce((n, p) => n + p.score, 0) || 1;
       const gains = parts.map(p => {
-        const share = Math.round(xpTotal * (p.score / sumScore));
+        const share = Math.round(xpTotal * (p.score / sumScore) * ceilFactor(stu, p.module));
         const before = clampXP(stu.xp[p.module]);
         stu.xp[p.module] = clampXP(before + share);
         return { module: p.module, gain: stu.xp[p.module] - before };
@@ -3861,7 +3852,7 @@
         const xpShare = (modeId === 'style' && !autoStyleMode) ? 0.25 : 1 / Math.max(1, xpMods.length);
         let xpSum = 0;
         xpMods.forEach(m => {
-          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * xpShare * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
+          const base = DRILL_XP_GAIN[tierIndex(s.xp[m] || 0)] * gainMode.eff * xpShare * ceilFactor(s, m) * (1 + coachBonus(s)) * learnMul() * moduleGainMul(m);
           const gain = Math.max(1, Math.round(base * (0.9 + Math.random() * 0.2)));
           const before = s.xp[m] || 0;
           s.xp[m] = clampXP(before + gain);
@@ -6147,7 +6138,7 @@
     giftCoachOf, makeGiftCoach, syncGiftCoach, unlockCamp, terminateContract, signContractor,
     processContract, coachLevelFor, coachValueFor, coachBonus, coachSoftBonus, bankBonus,
     roomCut, dormCut, virtualScores, competitionRoute, academicSensitivity, academicReadyOf,
-    studentBestAward, high3AcademicAvg, contractorHandover, recordHigh3Outcome, retireStudent, awardKey,
+    studentBestAward, ceilFactor, high3AcademicAvg, contractorHandover, recordHigh3Outcome, retireStudent, awardKey,
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,

@@ -5,7 +5,7 @@ const SCOUT_PIP_MIN = 6;    // 档位条至少画几格
 const SCOUT_PIP_MAX = 12;   // 档位条最多画几格，超出部分用 +N 表示（档位本身不设上限）
 const SOURCE_TIERS = [
   { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 6, stepCost: 560,   stepRep: 0,
-    xp: [30, 100], apt: [0.75, 1.15], ceil: [['B', 0.35], ['A', 0.60], ['S', 0.05]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
+    xp: [30, 100], apt: [0.75, 1.15], ceil: [['B', 0.35], ['A', 0.65]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
   { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 2100,  stepRep: 10,
     xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
   { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 5600,  stepRep: 21,
@@ -82,10 +82,6 @@ const ACHIEVEMENTS = [
     check: s => typeof measureDisplay === 'function' && (s.students || []).some(x => MODULES.some(m => measureDisplay(x, m).tier === 'S')) },
   { id: 'all_s', name: '全员 S', desc: '教练判断全队五科全 S', cat: '教学', tier: 'gold',
     check: s => typeof measureDisplay === 'function' && (s.students || []).length > 0 && s.students.every(x => MODULES.every(m => measureDisplay(x, m).tier === 'S')) },
-  { id: 'genius_minor', name: '小天才', desc: '招到一名小天才', cat: '教学', tier: 'silver',
-    check: s => (s.students || []).some(x => x.genius === 'minor') },
-  { id: 'genius_major', name: '天选之子', desc: '招到一名大天才', cat: '教学', tier: 'gold',
-    check: s => (s.students || []).some(x => x.genius === 'major') },
   { id: 'top2_first', name: '清北零的突破', desc: '培养出首位 top2 校友', cat: '教学', tier: 'gold',
     check: s => (s.alumni || []).some(a => a.university === 'top2') },
   { id: 'alumni20', name: '桃李满天下', desc: '校友累计 20 人', cat: '教学', tier: 'silver',
@@ -271,12 +267,8 @@ const TALENTS = {
   tough:        { name: '抗压狂魔', short: '抗压', cat: 'C', good: true,  desc: '压力 >=60 时压力增幅 ×0.85~0.95' }
 };
 const TALENT_IDS = Object.keys(TALENTS);
-// 拖尾分布：极个别天才不受档位限制
-const GENIUS_MINOR_CHANCE = 0.015;   // 小天才
-const GENIUS_MAJOR_CHANCE = 0.005;   // 大天才
-
 // 重点培养计划：花钱临时拔高一名学生的潜力上限
-const TRAIN_PROGRAM = { cost: 40000, turns: 4, maxPerTurn: 2 };
+const TRAIN_PROGRAM = { cost: 200000, turns: 4, maxPerTurn: 2 };
 
 // 外培资质：用关系点在行政楼一次性解锁
 const CAMP_UNLOCK_REP = 35;
@@ -328,7 +320,7 @@ const MOCK_SWING_MIN = 16;     // 模拟考“超常/失常”的最小判定带
 const CURVE_SPLIT_WEEK = 16;        // 前 16 周算“前期”
 const CURVES = { early: 0.3, normal: 0.4, late: 0.3 };
 
-const CEIL_SOFT = 0.2;     // 触到上限后，学习收益只剩 20%
+const CEIL_SOFT = 0;       // 到达潜力上限后，学习收益归零（不再靠溢出硬刷）；接近上限前按四次方平滑递减
 const CEIL_WEIGHTS = [['B', 0.30], ['A', 0.45], ['S', 0.25]];
 
 const APT_MIN = 0.5;      // 学习能力下限
@@ -450,9 +442,9 @@ const FACILITIES = {
     // 仅作「等级 → 加成」查表；招募/培训费用见 COACH_HIRE_COST / COACH_TRAIN（机构签约可打折）
     levels: [
       { bonus: 0,    soft: 0    },
-      { bonus: 0.10, soft: 0.05 },
-      { bonus: 0.18, soft: 0.10 },
-      { bonus: 0.25, soft: 0.25 }
+      { bonus: 0.10, soft: 0    },
+      { bonus: 0.18, soft: 0    },
+      { bonus: 0.25, soft: 0    }
     ],
     effect: v => `${v.bonus ? '+' : ''}${Math.round(v.bonus * 100)}% 学习收益 · 触顶后 ${Math.round((CEIL_SOFT + (v.soft || 0)) * 100)}%`,
     step: v => v.bonus ? `+${Math.round(v.bonus * 100)}%` : '—'
@@ -500,12 +492,13 @@ const CONTEST_REWARD = { 一等: 4700, 二等: 2200, 金牌: 13000, 银牌: 6200
 
 const CONTEST_FIELDS = {
   // 省/全国赛场：sd 是实际标准差（virtualScores 按此标定，不再乘 0.577）
-  // 省复赛：虚拟普通考生 1000 人（均值 70 / sd 21）+ 强赛场精英 200 人（均值 214 / sd 26）；
+  // 省复赛：虚拟普通考生 1000 人（均值 84 / sd 22）+ 强赛场精英 200 人（均值 228 / sd 26）；
   //   省一 10%、省二 25%、省队 1.5%（1200 人里 18 人）
-  // 全国决赛：500 人（均值 200 / sd 28）；金牌 30%、银牌 73.3%、集训队 10%
+  // 全国决赛：500 人（均值 216 / sd 28）；金牌 30%、银牌 73.3%、集训队 10%
   // 标定目标（整卷难度均衡后）：B 满熟练→省二；A 满熟练→省一/银牌；S→省队/金牌；集训队只在顶尖 S 中产生
-  prov:   { n: 1000, mean: 70, sd: 21, elite: { n: 200, mean: 214, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.015 },
-  nation: { n: 500, mean: 200, sd: 28, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10 }
+  // E6：整体拉高省赛/国赛强度（配合县生源无 S 上限：A 满配也够不到省队，需要市/省/全国的 S 潜力）
+  prov:   { n: 1000, mean: 84, sd: 22, elite: { n: 200, mean: 228, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.015 },
+  nation: { n: 500, mean: 216, sd: 28, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10 }
 };
 
 // 4 个均匀随机数取平均，sd 是 1/√48；乘 4√3 才能得到 sd = 标称值

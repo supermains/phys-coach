@@ -47,7 +47,7 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
   sb.GameUI.render();
   let html = els.get('app').innerHTML;
   check(html.includes('还差 ¥'), '行政楼没有显示还差金额');
-  check(html.includes('还差 ¥40,000'), '重点培养没有显示还差 ¥40,000');
+  check(html.includes('还差 ¥200,000'), '重点培养没有显示还差 ¥200,000');
   st.ui.adminTab = 'facility';
   sb.GameUI.render();
   html = els.get('app').innerHTML;
@@ -60,10 +60,10 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
   const st = G.getState();
   st.ui.tab = 'admin';
   st.ui.adminTab = 'staff';
-  st.money = 200000;
+  st.money = 300000;
   sb.GameUI.render();
   const html = els.get('app').innerHTML;
-  check(!html.includes('还差 ¥40,000'), '经费充足时仍显示培养还差');
+  check(!html.includes('还差 ¥200,000'), '经费充足时仍显示培养还差');
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }

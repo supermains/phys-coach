@@ -54,14 +54,14 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 {
   G.reset({ neutral: true });
   const st = G.getState();
-  st.money = 39999;
+  st.money = 199999;
   const stu = st.students[0];
   // 上限 B、已到 B 线
   MODS.forEach(m => { stu.ceil[m] = 'B'; stu.xp[m] = C.TIER_XP[2]; });
   check(G.train(stu.id, '力学') === false, '经费不足时不应开始培养');
-  st.money = 60000;
+  st.money = 260000;
   check(G.train(stu.id, '力学') === true, '重点培养没有启动');
-  check(st.money === 20000, '扣款不对：' + st.money);
+  check(st.money === 60000, '扣款不对：' + st.money);
   check(stu.train && stu.train.left === 4 && stu.train.mod === '力学', '培养状态不对：' + JSON.stringify(stu.train));
   check(G.train(stu.id, '力学') === false, '同一科目不应重复培养');
   check(G.train(stu.id, '光学') === false, '已在培养中不应再开新科目');
@@ -89,7 +89,7 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 {
   G.reset({ neutral: true });
   const st = G.getState();
-  st.money = 100000;
+  st.money = 300000;
   const m0 = C.learnMul();
   G.train('s1', '力学');
   const m1 = C.learnMul();

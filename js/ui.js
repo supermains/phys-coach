@@ -1052,7 +1052,7 @@
           <span class="card-note">${TRAIN_PROGRAM.turns} 回合 · 每人每科 1 次 · 同时最多 ${TRAIN_PROGRAM.maxPerTurn * 2} 人</span>
         </div>
         <div class="train-list">${rows || '<div class="roster-empty">还没有学生。</div>'}</div>
-        <div class="fac-note">指定学生的指定科目，<b>${TRAIN_PROGRAM.turns} 回合内该科潜力上限视为 S</b>（触顶惩罚临时取消），花 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}。不影响其他学生与学习收益。</div>
+        <div class="fac-note">指定学生的指定科目，<b>${TRAIN_PROGRAM.turns} 回合内该科潜力上限视为 S</b>（暂时解除上限，含触顶后不再增长的限制），花 ¥${TRAIN_PROGRAM.cost.toLocaleString('zh-CN')}。不影响其他学生与学习收益。</div>
       </div>`;
   }
 
