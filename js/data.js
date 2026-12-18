@@ -213,19 +213,21 @@ const ROUTES = [
   { id: 'gao',  name: '高考', short: '高', value: 0 }
 ];
 
-// 教育局年度评估
+// 教育局评估 / 学校评级
 const EDU = {
   startTrust: 50,
-  // 目标按学年序号取（第 3 年起沿用最后一档）
-  // 第 1 学年豁免省一（初始学生均为初三，尚无参赛年级）；省一目标整体后移一年
-  targets: [
-    { provFirst: 0, condition: 3, exemptContest: true },
-    { provFirst: 1, condition: 6 },
-    { provFirst: 2, condition: 13 },
-    { provFirst: 4, condition: 13 }
+  // 申报升级条件：按【目标评级 id】取（不是学年），见 update 说明
+  // provFirst = 当前评级期间累计省一（升级成功后清零，重新累计下一级）；condition = 办学条件；财务固定为本学年 0 赤字
+  // 低评级（普通/区重点）仅用于旧档/异常档迁移路径；正常开局 区重点 → 市重点 → 省示范
+  upgradeTargets: [
+    null,
+    { provFirst: 0, condition: 2 },   // → 普通
+    { provFirst: 0, condition: 5 },   // → 区重点
+    { provFirst: 3, condition: 11 },  // → 市重点
+    { provFirst: 6, condition: 15 }   // → 省示范
   ],
   trust: { excellent: 15, pass: 5, warn: -10, fail: -25 },
-  upgradeStrength: [0, 20, 40, 60, 80],   // 申请升级所需的学校实力
+  upgradeStrength: [0, 20, 40, 60, 80],   // 申请升级所需的学校实力（按目标评级 id）
   reward: { excellent: 8000, pass: 6000, repExcellent: 8, repPass: 3 },
   grants: [0, 0, 3000, 6000, 10000],
   ratings: [
@@ -418,6 +420,9 @@ const REP_FACILITY = {
   dorm:  [0, 0, 4, 10],
   classroom: 2
 };
+// 设施/实验室升级的成绩门槛：按【目标等级】需要累计获得的省一数（0→1 要 1 个；1→2 要累计 4 个；2→3 要累计 8 个）
+// 累计省一 = state.stats.provFirst（开局至今，不随学年清零）；临时降级后的“恢复”不重复检查此门槛
+const FACILITY_PROV_GATE = [0, 1, 4, 8];
 // 奖金发放：一次性 30% + 周期性 70%（按月发放：游戏内 1 个月 = 2 回合，共 12 期）
 const BONUS_PAYOUT = { immediateRatio: 0.3, months: 12 };
 const TEMP_RESTORE_RATIO = 0.5;  // 临时降级后恢复等级：按该级原价 50% 付恢复费（经费/关系点各 50%，关系点向上取整）

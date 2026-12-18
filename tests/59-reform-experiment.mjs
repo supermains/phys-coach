@@ -134,7 +134,7 @@ const addCoach = (level) => { st().coachList = [{ id: 'co1', name: '测试教练
   setWeek(API.effectiveWeekOfGen(2));
   const s = st();
   check(G.act('experiment', '力学', 's1') === false, '没有实验室也能上实验课');
-  s.money = 99999; s.reputation = 100;
+  s.money = 99999; s.reputation = 100; s.stats.provFirst = 1;   // 实验室 Lv.1 成绩门槛：累计 1 省一
   const beforeMaint = API.facilityMaintenance();
   check(G.upgradeLab().ok === true, '实验室升级失败');
   check(st().facilities.lab === 1, '实验室等级没有 +1');
@@ -152,7 +152,7 @@ const addCoach = (level) => { st().coachList = [{ id: 'co1', name: '测试教练
 {
   reset();
   setWeek(API.effectiveWeekOfGen(2));
-  st().money = 99999; st().reputation = 100;
+  st().money = 99999; st().reputation = 100; st().stats.provFirst = 1;
   G.upgradeLab();
   st().ui.campType = 'style';
   G.advance();

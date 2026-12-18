@@ -1189,22 +1189,30 @@
     return { facilities, coaches, schoolClass, total: facilities + coaches + schoolClass };
   }
 
-  function conditionTarget(season) {
-    const sn = Number(season) || seasonOf(state.week);
-    return EDU.targets[Math.min(EDU.targets.length, Math.max(1, sn)) - 1].condition;
+  /** 当前“下一级”的办学条件目标（按目标评级固定；已最高评级返回 0） */
+  function conditionTarget() {
+    const req = upgradeRequirements();
+    if (req.max) return 0;
+    return (req.target && req.target.condition) || 0;
   }
 
-  /** 升级申请条件（评级 +1 所需实力/检查项） */
+  /**
+   * 升级申请条件（评级 +1 所需实力 / 检查项）——全部按【目标评级】取，和当前学年无关。
+   * target.provFirst = 当前评级期间累计省一（state.ratingProvFirst，跨学年累计，升级成功后清零）；
+   * target.condition = 办学条件（设施 + 外校教练 + 竞赛班建制），当前快照；
+   * 财务检查固定为“本学年 0 周赤字”（年制红线，不随级别累计）。
+   */
   function upgradeRequirements() {
     const cur = typeof state.schoolRating === 'number' ? state.schoolRating : 2;
     const next = Math.min(EDU.ratings.length - 1, cur + 1);
-    if (next === cur) return { max: true, next, rating: eduRating(), strengthNeed: 0, target: null };
+    const progress = Math.max(0, state.ratingProvFirst || 0);
+    if (next === cur) return { max: true, next, rating: eduRating(), strengthNeed: 0, target: null, cur: EDU.ratings[cur], progress };
     const strengthNeed = EDU.upgradeStrength[next] || 0;
-    const t = EDU.targets[Math.min(EDU.targets.length, Math.max(1, seasonOf(state.week))) - 1];
-    return { max: false, next, rating: EDU.ratings[next], strengthNeed, target: t, cur: EDU.ratings[cur] };
+    const t = EDU.upgradeTargets[next] || { provFirst: 0, condition: 0 };
+    return { max: false, next, rating: EDU.ratings[next], strengthNeed, target: t, cur: EDU.ratings[cur], progress };
   }
 
-  /** 主动申请办学评估：通过则评级 +1，失败进入冷却 */
+  /** 主动申请办学评估：通过则评级 +1，失败进入冷却；检查项与进度按评级，不按学年 */
   function applyForUpgrade() {
     const req = upgradeRequirements();
     if (req.max) { setMsg('已经是最高评级了。', 'bad'); uiRender(); return false; }
@@ -1214,17 +1222,20 @@
     const t = req.target;
     const ye = state.yearEval || { provFirst: 0, deficits: 0 };
     const cond = schoolCondition();
-    const contestExempt = !!t.exemptContest || t.provFirst <= 0;
+    const progress = Math.max(0, state.ratingProvFirst || 0);
+    const contestExempt = t.provFirst <= 0;
     const checks = [
-      { id: 'contest', label: '竞赛', value: ye.provFirst || 0, target: t.provFirst, ok: contestExempt || (ye.provFirst || 0) >= t.provFirst, exempt: contestExempt, detail: contestExempt ? '本学年豁免省一' : '' },
+      { id: 'contest', label: '竞赛（省一）', value: progress, target: t.provFirst, ok: progress >= t.provFirst, exempt: contestExempt, detail: contestExempt ? '本目标不要求省一' : '当前评级期间累计（升级后重新累计）' },
       { id: 'condition', label: '办学条件', value: cond.total, target: t.condition, ok: cond.total >= t.condition, detail: `设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}` },
-      { id: 'finance', label: '财务', value: ye.deficits || 0, target: 0, ok: (ye.deficits || 0) === 0 }
+      { id: 'finance', label: '财务', value: ye.deficits || 0, target: 0, ok: (ye.deficits || 0) === 0, detail: '本学年赤字周数须为 0' }
     ];
     const passed = checks.every(c => c.ok);
+    const curName = req.cur ? req.cur.name : eduRating().name;
     const ev = {
       season: sn, mode: 'upgrade', checks,
       result: passed ? 'excellent' : 'fail',
-      rating: passed ? req.rating.name : eduRating().name,
+      rating: passed ? req.rating.name : curName,
+      fromName: curName,
       nextName: req.rating.name,
       strength: Math.round(playerStrengthOf()), strengthNeed: req.strengthNeed,
       reward: 0, grant: 0, condition: cond
@@ -1232,16 +1243,17 @@
     if (passed) {
       state.schoolRating = req.next;
       state.upgradeCd = 0;
+      state.ratingProvFirst = 0;   // 省一进度只属于当前评级；升上去后从 0 重新累计下一级
       state.reputation += 5;
       state.lastEval = ev;
       state.evalPopup = ev;
-      pushLog(`[[b:办学评估]]：通过！学校评级升为 [[b:${req.rating.name}]]。`);
+      pushLog(`[[b:办学评估]]：通过！学校评级升为 [[b:${req.rating.name}]]（${curName} → ${req.rating.name}）。省一进度已清零，下一级重新累计。`);
       buildSchoolsAfterUpgrade();
     } else {
       state.upgradeCd = state.week + 12;
       state.lastEval = ev;
       state.evalPopup = ev;
-      pushLog(`[[b:办学评估]]：未通过（竞赛 ${ye.provFirst || 0}/${t.provFirst}，办学条件 ${cond.total}/${t.condition}）。半年后可再申请。`);
+      pushLog(`[[b:办学评估]]：未通过（省一 ${progress}/${t.provFirst}（当前评级期间累计），办学条件 ${cond.total}/${t.condition}${(ye.deficits || 0) ? `，本学年赤字 ${ye.deficits} 周` : ''}）。半年后可再申请；省一进度保留。`);
     }
     save();
     uiRender();
@@ -2019,6 +2031,7 @@
       ratingLow: false,
       wasBroke: false,
       yearEval: { provFirst: 0, deficits: 0 },
+      ratingProvFirst: 0,   // 当前评级期间累计省一（申报升级用；学年切换不清零，升级成功后清零）
       deficitWarn: null,   // 黄牌整改：上一学年赤字达 8 周后记录；下一学年再达 8 周才撤并
       stats: { provFirst: 0, team: 0, natGold: 0, camp: 0 },
       ratingLow: false,
@@ -2158,7 +2171,9 @@
     const baseRep = repCostOf(id, lv + 1);
     const restore = isTempDown(id, lv + 1);
     const q = restore ? restoreQuote(next.cost, baseRep) : { money: next.cost, rep: baseRep };
-    return { id, from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep };
+    const provNeed = restore ? 0 : (FACILITY_PROV_GATE[lv + 1] || 0);
+    const provHave = Math.max(0, (state.stats && state.stats.provFirst) || 0);
+    return { id, from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep, provNeed, provHave, gateOk: provHave >= provNeed };
   }
   function facilityRestoreQuote(id, level) {
     const f = FACILITIES[id];
@@ -2176,7 +2191,9 @@
     const next = LAB_FACILITY.levels[lv + 1]; if (!next) return null;
     const restore = isTempDown('lab', lv + 1);
     const q = restore ? restoreQuote(next.cost, next.rep) : { money: next.cost, rep: next.rep };
-    return { from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep: next.rep };
+    const provNeed = restore ? 0 : (FACILITY_PROV_GATE[lv + 1] || 0);
+    const provHave = Math.max(0, (state.stats && state.stats.provFirst) || 0);
+    return { from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep: next.rep, provNeed, provHave, gateOk: provHave >= provNeed };
   }
 
   /** 每周固定支出（含助理教练薪资） */
@@ -3004,6 +3021,7 @@
       state.stats.camp += counts.集训队;
     }
     state.yearEval.provFirst = (state.yearEval.provFirst || 0) + counts.省一;
+    state.ratingProvFirst = (state.ratingProvFirst || 0) + counts.省一;   // 当前评级期间累计省一（升级用；学年不清零）
     gainCoachXp(counts.省一 * 15 + counts.省队 * 30 + counts.集训队 * 60);
     if (counts.省一 > 0) { coachMilestone('firstProvFirst', '首次省一'); queueArtOnce('first_prov_first'); }
     if (counts.省队 > 0) { coachMilestone('firstTeam', '首次省队'); queueArtOnce('first_team'); }
@@ -4266,6 +4284,7 @@
     const q = labUpgradeQuote();
     if (!q) return { ok: false, msg: '实验室已经满级。' };
     const next = LAB_FACILITY.levels[q.to];
+    if (!q.gateOk) return { ok: false, msg: `成绩不足：实验室升级到 Lv.${q.to} 需要累计获得 ${q.provNeed} 个省一（当前 ${q.provHave} 个，还差 ${q.provNeed - q.provHave} 个）。` };
     if ((state.money || 0) < q.money) return { ok: false, msg: `经费不足：实验室 Lv.${q.to} ${q.restore ? '恢复' : ''}需要 ¥${q.money.toLocaleString('zh-CN')}${q.restore ? `（临时降级恢复价，原价 ¥${q.baseMoney.toLocaleString('zh-CN')}）` : ''}。` };
     if ((state.reputation || 0) < q.rep) return { ok: false, msg: `关系点不足：需要 ${q.rep} 点。` };
     state.money -= q.money;
@@ -5367,6 +5386,7 @@
     const q = facilityUpgradeQuote(id);
     if (!q) return { ok: false, msg: '已经满级。' };
     const verb = q.restore ? '恢复' : '升级';
+    if (!q.gateOk) return { ok: false, msg: `成绩不足：升级到 Lv.${q.to} 需要累计获得 ${q.provNeed} 个省一（当前 ${q.provHave} 个，还差 ${q.provNeed - q.provHave} 个）。` };
     if (state.money < q.money) return { ok: false, msg: `经费不足：${verb}需要 ¥${q.money}${q.restore ? `（临时降级恢复价，原价 ¥${q.baseMoney}）` : ''}。` };
     if (q.rep && state.reputation < q.rep) {
       return { ok: false, msg: `关系点不足：${verb}到 Lv.${q.to} 需要 ${q.rep} 点关系点（当前 ${state.reputation}）。` };
@@ -5848,6 +5868,8 @@
       if (typeof obj.flavorSeed !== 'number') obj.flavorSeed = 0;
       if (typeof obj.lastFlavorWeek !== 'number') obj.lastFlavorWeek = -99;
       if (!obj.yearEval || typeof obj.yearEval !== 'object') obj.yearEval = { provFirst: 0, deficits: 0 };
+      if (typeof obj.ratingProvFirst !== 'number') obj.ratingProvFirst = Math.max(0, Math.floor((obj.yearEval && obj.yearEval.provFirst) || 0));
+      obj.ratingProvFirst = Math.max(0, Math.floor(obj.ratingProvFirst || 0));
       if (obj.deficitWarn === undefined) obj.deficitWarn = null;
       if (!obj.tempDown || typeof obj.tempDown !== 'object' || Array.isArray(obj.tempDown)) obj.tempDown = {};
       obj.bonusQueue = Array.isArray(obj.bonusQueue) ? obj.bonusQueue.filter(it => it && typeof it === 'object' && (it.left || 0) > 0 && (it.remaining || 0) > 0) : [];
@@ -6130,7 +6152,7 @@
     ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
-    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
+    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, FACILITY_PROV_GATE, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
     affinityPracticeOf, affinityKnown, affinityKey, rotatingStyleFor, rotatingModuleFor,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,

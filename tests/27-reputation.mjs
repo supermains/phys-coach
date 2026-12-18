@@ -63,6 +63,7 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   const st = G.getState();
   st.money = 50000;
   st.reputation = 0;
+  st.stats.provFirst = 8;   // 设施成绩门槛：累计 8 省一允许升到 Lv.3（本节测关系点，不测成绩门槛）
   G.upgrade('bank');
   check(G.getState().facilities.bank === 1, 'Lv1 不该要关系点：' + G.getState().facilities.bank);
   const lv1Money = G.getState().money;

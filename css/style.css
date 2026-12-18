@@ -2771,3 +2771,15 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
   html:not([data-theme="8bit"]) .start-logo{width:40px;height:40px;border-radius:8px}
   html:not([data-theme="8bit"]) .start-brand{gap:8px}
 }
+
+/* 办学评估：按评级固定的检查项进度 */
+.upg-checks{display:flex;flex-direction:column;gap:4px;margin:7px 0 4px}
+.upg-check{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:4px 8px;border-radius:6px;background:#f6f8fb;font-size:12px;line-height:1.55}
+.upg-check span{color:#4c5566}
+.upg-check b{color:#1d2433;font-variant-numeric:tabular-nums}
+.upg-check em{font-style:normal;color:#8a93a6;font-size:10.5px}
+.upg-check.ok b{color:#0b7a5b}
+.upg-check.bad b{color:#b42318}
+.upg-check.bad{background:#fff5f3}
+[data-theme="8bit"] .upg-check{background:#f4f1e8;border:1px solid #d9d2c0}
+[data-theme="8bit"] .upg-check.bad{background:#fbece8;border-color:#d9a79a}

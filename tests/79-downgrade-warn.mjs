@@ -85,7 +85,7 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   // 没临时降级过的升级仍是全价：全新 Lv0→Lv1 按 ¥1800（不是半价）
   reset();
   const s0 = G.getState();
-  s0.money = 5000; s0.reputation = 30;
+  s0.money = 5000; s0.reputation = 30; s0.stats.provFirst = 1;   // 新升级 Lv.1 的成绩门槛：1 省一
   const fresh = API.upgradeFacilityLevel('bank');
   check(fresh.ok === true && fresh.restore === false && s0.money === 5000 - 1800, '未降级过的全新升级应按全价 ¥1800：' + JSON.stringify(fresh));
 }
@@ -122,7 +122,7 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   check(rebuild.restore === true && st.money === beforeM - 1500 && st.reputation === beforeR - 3, `重建实验室 Lv1 应扣恢复价 ¥1500+3 关系点（原价 ¥3000+5 的 50%）：money=${st.money} rep=${st.reputation}`);
   // 全新实验室（没降级过）仍按全价
   reset();
-  const sf = G.getState(); sf.money = 20000; sf.reputation = 40;
+  const sf = G.getState(); sf.money = 20000; sf.reputation = 40; sf.stats.provFirst = 1;
   const fresh = API.upgradeLab();
   check(fresh.ok === true && fresh.restore === false && sf.money === 20000 - 3000 && sf.reputation === 40 - 5, '全新实验室 Lv1 应按全价 ¥3000+5');
 }

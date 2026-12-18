@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, eventMoneyCost, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, conditionTarget, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
+    weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, upgradeRequirements, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -1106,7 +1106,8 @@
       const maint = maintenanceOf(key, lv);
       const nextMaint = q ? maintenanceOf(key, q.to) : maint;
       const upHint = q ? cashHint(nextMaint - maint, q.money) : null;
-      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep : false;
+      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep && q.gateOk : false;
+      const gateTxt = q && !q.gateOk ? `成绩门槛：累计省一 ${q.provHave}/${q.provNeed}（还差 ${q.provNeed - q.provHave} 个）` : '';
       const downMaint = lv >= 1 ? maintenanceOf(key, lv - 1) : 0;
       const canDown = lv >= 1 && (maint - downMaint) > 0;
       const downQuote = canDown ? facilityRestoreQuote(key, lv) : null;
@@ -1123,11 +1124,11 @@
           <div class="fac-action">
             <div class="fac-btns">
               ${q
-                ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')}${q.baseRep ? ` + 关系点 ${q.baseRep}` : ''} 的 50%；已付费用不返还` : ''}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')}${q.rep ? ` · 关系点 ${q.rep}` : ''}</button>`
+                ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')}${q.baseRep ? ` + 关系点 ${q.baseRep}` : ''} 的 50%；已付费用不返还` : (!q.gateOk ? `升级到 Lv.${q.to} 需累计 ${q.provNeed} 个省一（当前 ${q.provHave} 个）` : '')}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')}${q.rep ? ` · 关系点 ${q.rep}` : ''}</button>`
                 : '<span class="fac-max">已满级</span>'}
               ${canDown ? `<button class="btn-ghost fac-down" data-facility-down="${key}" type="button" title="${downTip}">临时降级 Lv.${lv - 1} · 省 ¥${maint - downMaint}/周</button>` : ''}
             </div>
-            ${q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : ''}
+            ${gateTxt ? `<div class="fac-short">${gateTxt}</div>` : (q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : '')}
             ${upHint ? `<div class="fac-cash${upHint.risk ? ' bad' : ''}">${upHint.risk ? '⚠ ' : ''}${cashHintText(upHint, nextMaint - maint, q.restore ? '恢复' : '升级')}</div>` : ''}
           </div>
         </div>`);
@@ -1177,7 +1178,8 @@
       const curLabMaint = lv > 0 ? labMaintenance() : 0;
       const nextLabMaint = q ? (LAB_FACILITY.maintenance[q.to] || 0) : curLabMaint;
       const labHint = q ? cashHint(nextLabMaint - curLabMaint, q.money) : null;
-      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep : false;
+      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep && q.gateOk : false;
+      const labGateTxt = q && !q.gateOk ? `成绩门槛：累计省一 ${q.provHave}/${q.provNeed}（还差 ${q.provNeed - q.provHave} 个）` : '';
       const downLabMaint = lv >= 1 ? (LAB_FACILITY.maintenance[lv - 1] || 0) : 0;
       const labSaved = curLabMaint - downLabMaint;
       const labDownQuote = lv >= 1 ? labRestoreQuote(lv) : null;
@@ -1194,11 +1196,11 @@
           <div class="fac-action">
             <div class="fac-btns">
               ${q
-                ? `<button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')} + 关系点 ${q.baseRep} 的 50%；已付费用不返还` : ''}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')} · 关系点 ${q.rep}</button>`
+                ? `<button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')} + 关系点 ${q.baseRep} 的 50%；已付费用不返还` : (!q.gateOk ? `升级到 Lv.${q.to} 需累计 ${q.provNeed} 个省一（当前 ${q.provHave} 个）` : '')}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')} · 关系点 ${q.rep}</button>`
                 : '<span class="fac-max">已满级</span>'}
               ${lv >= 1 ? `<button class="btn-ghost fac-down" data-lab-down="1" type="button" title="${labDownTip}">临时降级 Lv.${lv - 1} · 省 ¥${labSaved}/周</button>` : ''}
             </div>
-            ${q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : ''}
+            ${labGateTxt ? `<div class="fac-short">${labGateTxt}</div>` : (q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : '')}
             ${labHint ? `<div class="fac-cash${labHint.risk ? ' bad' : ''}">${labHint.risk ? '⚠ ' : ''}${cashHintText(labHint, nextLabMaint - curLabMaint, q.restore ? '恢复' : '升级')}</div>` : ''}
           </div>
         </div>`);
@@ -1425,11 +1427,11 @@
     }).join('');
     return `<div class="eval-overlay">
       <div class="eval-panel">
-        <div class="eval-kicker">教育局 · 年度办学评估 <button class="btn-ghost eval-help" type="button" data-help-section="eval">说明</button></div>
-        <div class="eval-title">第 ${e.season} 学年 · ${e.mode === 'upgrade' ? '办学评估' : EVAL_LABEL[e.result]}</div>
+        <div class="eval-kicker">教育局 · ${e.mode === 'upgrade' ? '办学评估（申报升级）' : '年度办学评估'} <button class="btn-ghost eval-help" type="button" data-help-section="eval">说明</button></div>
+        <div class="eval-title">${e.mode === 'upgrade' ? `${e.fromName || e.rating} → ${e.nextName || e.rating} · 申报评估` : `第 ${e.season} 学年 · ${EVAL_LABEL[e.result]}`}</div>
         <div class="eval-checks">${rows}</div>
         <div class="eval-trust">评级 <b>${e.rating}</b>${e.mode === 'upgrade' ? ` · 实力 ${e.strength}/${e.strengthNeed}` : ''}</div>
-        <div class="eval-gain">${e.reward ? `奖金 ¥${e.reward.toLocaleString('zh-CN')} · ` : ''}${e.grant ? `评级拨款 ¥${e.grant.toLocaleString('zh-CN')}` : ''}${!e.reward && !e.grant ? '本次没有拨款' : ''}</div>
+        <div class="eval-gain">${e.mode === 'upgrade' ? (e.result === 'excellent' ? `评级提升：${e.fromName || ''} → ${e.nextName || e.rating}` : `维持 ${e.fromName || e.rating}（下次可再申请）`) : `${e.reward ? `奖金 ¥${e.reward.toLocaleString('zh-CN')} · ` : ''}${e.grant ? `评级拨款 ¥${e.grant.toLocaleString('zh-CN')}` : ''}${!e.reward && !e.grant ? '本次没有拨款' : ''}`}</div>
         <div class="eval-quote">“${EVAL_QUOTE[e.result]}”</div>
         <button class="btn-primary eval-continue" data-eval-close="1" type="button">知道了</button>
       </div>
@@ -1455,21 +1457,42 @@
     const req = upgradeRequirements ? upgradeRequirements() : null;
     if (!req) return '';
     if (req.max) {
-      return `<div class="card upgrade-card"><div class="card-head"><span class="card-title">办学评估</span><span class="card-note">已是最高评级</span></div>
-        <div class="upg-row">当前评级：<b>${eduRating().name}</b></div></div>`;
+      return `<div class="card upgrade-card"><div class="card-head"><span class="card-title">办学评估 · 申报升级</span><span class="card-note">已是最高评级</span></div>
+        <div class="upg-row">当前评级：<b>${eduRating().name}</b> · 没有更高评级可申报</div></div>`;
     }
     const left = Math.max(0, Math.round(req.strengthNeed - playerStrengthOf()));
     const cd = Math.max(0, (state.upgradeCd || 0) - state.week);
     const t = req.target || {};
-    const can = left <= 0 && cd <= 0 && !state.ended;
+    const cond = schoolCondition();
+    const ye = state.yearEval || { deficits: 0 };
+    const prog = req.progress != null ? req.progress : Math.max(0, state.ratingProvFirst || 0);
+    const provNeed = t.provFirst || 0;
+    const condNeed = t.condition || 0;
+    const provOk = prog >= provNeed;
+    const condOk = cond.total >= condNeed;
+    const financeOk = (ye.deficits || 0) === 0;
+    const can = left <= 0 && cd <= 0 && !state.ended && provOk && condOk && financeOk;
     return `<div class="card upgrade-card">
-      <div class="card-head"><span class="card-title">办学评估</span><span class="card-note">${eduRating().name} → ${req.rating.name}</span></div>
+      <div class="card-head"><span class="card-title">办学评估 · 申报升级</span><span class="card-note">${req.cur ? req.cur.name : eduRating().name} → ${req.rating.name}</span></div>
       <div class="upg-body">
         <div class="upg-row">实力：<b>${Math.round(playerStrengthOf())}</b> / 需要 <b>${req.strengthNeed}</b>${left > 0 ? `（还差 ${left}）` : ' ✓'}</div>
-        <div class="upg-row">检查项：省一 ${(state.yearEval && state.yearEval.provFirst) || 0}/${t.provFirst || 0} · 办学条件 ${schoolCondition().total}/${t.condition || 0} · 赤字 <b class="${(state.yearEval && state.yearEval.deficits) ? 'bad' : ''}">${(state.yearEval && state.yearEval.deficits) || 0}/8 周</b>（评估需 0 周；满 8 周先黄牌，整改期内再满 8 周撤并）</div>
+        <div class="upg-checks">
+          <div class="upg-check ${provOk ? 'ok' : 'bad'}">
+            <span>省一 · 当前评级期间累计</span><b>${prog} / ${provNeed}${provOk ? ' ✓' : ''}</b>
+            <em>${provOk ? '已达标' : `还差 ${provNeed - prog} 个`}${provNeed > 0 ? ' · 升级成功后重新累计下一级' : ''}</em>
+          </div>
+          <div class="upg-check ${condOk ? 'ok' : 'bad'}">
+            <span>办学条件</span><b>${cond.total} / ${condNeed}${condOk ? ' ✓' : ''}</b>
+            <em>${condOk ? '已达标' : `还差 ${condNeed - cond.total}`} · 设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}</em>
+          </div>
+          <div class="upg-check ${financeOk ? 'ok' : 'bad'}">
+            <span>财务 · 本学年赤字</span><b>${ye.deficits || 0} / 0 周${financeOk ? ' ✓' : ''}</b>
+            <em>${financeOk ? '本学年无赤字' : '本学年已有赤字，下学年清零后再申请'} · 满 8 周先黄牌，整改期内再满 8 周撤并</em>
+          </div>
+        </div>
         ${cd > 0 ? `<div class="upg-row bad">冷却中：还需 ${cd} 周</div>` : ''}
         <button class="btn-primary upg-btn" type="button" data-upgrade-apply="1" ${can ? '' : 'disabled'}>申请评估</button>
-        <div class="upg-note">通过后评级 +1，可进入更大的拨款池；失败半年后可再申请。</div>
+        <div class="upg-note">条件按「当前评级 → 下一评级」固定，不随学年变化；通过后评级 +1、省一进度清零，按下一级重新累计。失败冷却 12 周，省一进度保留。${!can && cd <= 0 && left <= 0 ? ' 检查项还有未达标项，达标后才能申请。' : ''}</div>
       </div>
     </div>`;
   }
@@ -1494,7 +1517,9 @@
         </div>`;
     } else if (adminTab === 'facility') {
       const cond = schoolCondition();
-      body = `<div class="cond-line">办学条件 <b>${cond.total}</b> / 目标 ${conditionTarget()} <span>设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}</span></div>${renderSchoolClassCard()}${renderFacilityCards()}`;
+      const uReq = upgradeRequirements ? upgradeRequirements() : null;
+      const condGoalTxt = uReq ? (uReq.max ? '已最高评级' : `目标 ${uReq.target.condition}（升${uReq.rating.name}）`) : '';
+      body = `<div class="cond-line">办学条件 <b>${cond.total}</b> / ${condGoalTxt} <span>设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}</span></div>${renderSchoolClassCard()}${renderFacilityCards()}`;
     } else {
       body = `<div class="grid single"><div class="col">${renderContractCard()}</div></div>`;
     }

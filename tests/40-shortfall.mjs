@@ -42,6 +42,7 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
   const st = G.getState();
   st.ui.tab = 'admin';
   st.money = 0;
+  st.stats.provFirst = 8;   // 成绩门槛已过，才能看到“还差 ¥1,800”
   st.student = st.students[0];
   st.ui.adminTab = 'staff';
   sb.GameUI.render();

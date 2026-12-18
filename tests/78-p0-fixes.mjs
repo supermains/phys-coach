@@ -144,14 +144,13 @@ const fundingOf = st => (st.log || []).filter(l => /教育局拨款/.test(l.text
   const helpHtml = helpEval ? helpEval.render() : '';
   check(helpHtml.includes('本学年赤字') && helpHtml.includes('8 周'), '帮助没有写明本学年赤字 8 周与信息条');
 
-  // 评估卡：赤字 X/8
+  // 评估卡：本学年赤字按「X / 0 周」检查项显示（升级要求 0 周）
   reset();
   const st3 = G.getState();
   st3.yearEval.deficits = 2;
   st3.ui.tab = 'admin';
   html = render();
-  if (!(html.includes('2/8 周') || html.includes('2/8'))) console.error('[dbg] tab=', st3.ui && st3.ui.tab, 'len=', html.length, 'hasAdmin=', html.includes('办学评估'), 'hasUpg=', html.includes('upgrade-card'), 'hasInfo=', html.includes('info-strip'));
-  check(html.includes('2/8 周') || html.includes('2/8'), '评估卡没有显示赤字 2/8');
+  check(html.includes('2 / 0 周') && /本学年已有赤字/.test(html), '评估卡没有显示本学年赤字 2 周（要求 0 周）');
 }
 
 /* ========== 4. 管理技能降低事件花费（学生事件 / 学校事件；含标签与锁定检查） ========== */
