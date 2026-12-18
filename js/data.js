@@ -537,7 +537,7 @@ const DIFFS = {
 const DIFF_ORDER = ['prelim', 'semi', 'final'];
 
 const DIFF_PENALTY = { D: 0, C: 0.11, B: 0.22, A: 0.33, S: 0.44 };   // 2024 参考分标定：由 EXAM_DIFFICULTY_ADD 统一附加
-const EXAM_DIFFICULTY_ADD = 0.16;
+const EXAM_DIFFICULTY_ADD = 0.11;
 
 const FIT_PEAK = 0.55;
 
