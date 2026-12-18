@@ -343,8 +343,9 @@
     let best = null;
     (stu.contestLog || []).forEach(l => {
       const nation = l.id === 'nation';
-      if (nation && l.qualified && (!best || rank['集训队'] > rank[best])) best = '集训队';
-      if (!nation && l.team && (!best || rank['省队'] > rank[best])) best = '省队';
+      // 省赛：qualified = 进省队；决赛：team = 进集训队（两套字段名不要混用）
+      if (nation && l.team && (!best || rank['集训队'] > rank[best])) best = '集训队';
+      if (!nation && l.qualified && (!best || rank['省队'] > rank[best])) best = '省队';
       if (!nation && l.award === '一等' && (!best || rank['省一'] > rank[best])) best = '省一';
       if (!nation && l.award === '二等' && (!best || rank['省二'] > rank[best])) best = '省二';
       if (nation && ['金牌','银牌','铜牌'].includes(l.award) && (!best || rank[l.award] > rank[best])) best = l.award;

@@ -384,7 +384,7 @@ const SCHOOL_CLASSES = [
 // 高三冲刺 / 高考 / 自招
 const SPRINT_BASE = 20;
 const SPRINT_COMP = [0, 3, 6, 10, 15];       // 五科平均等级 D/C/B/A/S
-const AWARD_BONUS = { 金牌: 35, 银牌: 26, 铜牌: 20, 省队: 18, 省一: 10, 省二: 4 };
+const AWARD_BONUS = { 集训队: 45, 金牌: 35, 银牌: 26, 铜牌: 20, 省队: 18, 省一: 10, 省二: 4 };
 const UNIVERSITY_LINES = [
   { min: 690, name: 'top2' },
   { min: 670, name: 'C9' },

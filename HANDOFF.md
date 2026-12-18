@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（60 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
+# 规则测试（82 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -34,7 +34,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `NOTES.md` | 完整设计文档（要改规则先看） |
 | `DESIGN-v8.md` | v8 训练/考试系统重构设计稿 + `design/` UI 稿（**未实现**） |
 | `HANDOFF.md` | 本文件 |
-| `tests/` | 60 个 Node 测试 + 6 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
+| `tests/` | 82 个 Node 测试 + 6 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all；已接入 `rng.js`，同种子与浏览器开局一致） |
 
 > 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。UI 状态（页签/选中学生/难度）的 `uiState` 实际定义在 `engine.js` 内（不在 `ui.js`），以非枚举 getter 挂在 `state.ui` 上，不进存档。全部是经典 script，`file://` 双击可玩。
@@ -71,6 +71,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 - **成就**：跨存档 24 个（赛场/教学/经营/评估），铜/银/金 = 1/3/8 分，顶栏「成就」查看；只给成就称号，不给资源。
 - **课内与高三出口**：课内准备度/课内辅导；高三冲刺；奖项折算；top2 自招；机构接手；大学档位；top2 奖励。折算分统一 ×0.95 校准，大学分数线不变。
 - **师生关系**：bond 影响退役概率、课内辅导、事件选择和毕业捐赠；新增「谈心」行动；名单显示关系等级。
+- **高三出口**：最高奖项识别修复（v9.34）：省赛 `qualified`=省队、决赛 `team`=集训队；集训队保送 top2、奖项加分 45；省队最高奖项加分 18。
 - **校友 UI**：顶栏「校友」查看毕业去向统计（top2/C9/985/211）、筛选和校友名单。
 - **年度报告/校史馆**：每年结束自动记录年度快照；顶栏「校史」查看学年明细、奖项、经费、全 S 与三张趋势图。
 - **竞赛班建制**：开局兴趣小组；竞赛班/拔尖班一次性投入，影响全队学习、课内压力/退役倾向、退役概率，无年费。
