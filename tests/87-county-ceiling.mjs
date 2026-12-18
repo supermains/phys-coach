@@ -1,4 +1,4 @@
-// 县生源上限 A（无 S）、天赋上限平滑递减、触顶后不再增长、取消小/大天才、重点培养提价
+// 县生源上限 A（无 S）、天赋上限平滑递减、触顶后仅保留 1% 象征性慢速增长、取消小/大天才、重点培养提价
 import fs from 'node:fs';
 import vm from 'node:vm';
 const code = ['rng', 'data', 'help', 'events', 'art', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
@@ -40,7 +40,7 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
   check(C.TRAIN_PROGRAM.cost === 200000, '重点培养新成本不是 ¥200,000：' + C.TRAIN_PROGRAM.cost);
 }
 
-/* 2. 平滑递减：未到上限就变慢，到上限归零，连续无断点 */
+/* 2. 平滑递减：未到上限就变慢，到上限后保留 1% 的象征性增长，连续无断点 */
 {
   G.reset({ neutral: true });
   const st = G.getState();
@@ -54,21 +54,22 @@ const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
   check(fHalf > 0.8 && fHalf < 0.99, '到一半上限前应已开始减速：' + fHalf);
   check(f80 < fHalf - 0.15, '接近上限前减速不够明显：' + fHalf + ' → ' + f80);
   check(fNear < 0.02 && Math.abs(fNear - fCap) < 0.02, '上限处出现断点：' + fNear + ' → ' + fCap);
-  check(fCap === 0 && fOver === 0, '到达/超过上限后收益没有归零：' + fCap + '/' + fOver);
+  check(fCap > 0 && fCap <= 0.02, '触顶后不是约 1% 的象征性增长：' + fCap);
+  check(Math.abs(fCap - C.CEIL_SOFT) < 1e-12 && fOver === fCap, '触顶后系数不是恒定的 CEIL_SOFT：' + fCap + '/' + fOver);
   check(factor(0) > factor(300) && factor(300) > factor(600) && factor(600) > factor(900) && factor(900) > factor(1100), '递减不是单调的');
   // 重点培养是唯一临时解除上限的路线
   stu.xp['力学'] = cap;
   stu.train = { mod: '力学', left: 1 };
   check(API.ceilFactor(stu, '力学') === 1, '重点培养期间没有解除上限');
   stu.train = null;
-  // 真正通过行动验证：到 A 上限后做复习/知识课，增长被压到最低（不会突破上限继续大幅涨）
+  // 真正通过行动验证：到 A 上限后做复习，仍保留至少 1 点的极慢增长，但不会明显上涨
   stu.xp = Object.fromEntries(MODS.map(m => [m, cap]));
   const before = stu.xp['力学'];
   G.getState().stamina = 3;
   G.act('self', '力学', stu.id);
   const after = G.getState().students[0].xp['力学'];
-  check(after - before <= 2, '到上限后复习仍能明显涨 XP：' + (after - before));
+  check(after - before >= 1 && after - before <= 3, '到上限后复习的慢速增长异常：' + (after - before));
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 县生源上限 A（无 S）/ 平滑递减至 0 / 取消天才拖尾 / 重点培养 ¥200,000');
+console.log('PASS: 县生源上限 A（无 S）/ 平滑递减 + 触顶后 1% 慢速增长 / 取消天才拖尾 / 重点培养 ¥200,000');

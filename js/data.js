@@ -320,7 +320,7 @@ const MOCK_SWING_MIN = 16;     // 模拟考“超常/失常”的最小判定带
 const CURVE_SPLIT_WEEK = 16;        // 前 16 周算“前期”
 const CURVES = { early: 0.3, normal: 0.4, late: 0.3 };
 
-const CEIL_SOFT = 0;       // 到达潜力上限后，学习收益归零（不再靠溢出硬刷）；接近上限前按四次方平滑递减
+const CEIL_SOFT = 0.01;    // 到达潜力上限后仍保留 1% 的象征性慢速增长；接近上限前按四次方平滑递减
 const CEIL_WEIGHTS = [['B', 0.30], ['A', 0.45], ['S', 0.25]];
 
 const APT_MIN = 0.5;      // 学习能力下限
