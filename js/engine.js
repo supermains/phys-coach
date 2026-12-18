@@ -1087,7 +1087,7 @@
     return q.total;
   }
 
-  /* ====================== 奖金发放：30% 即发 + 70% 按月分期 ====================== */
+  /* ====================== 奖金发放：40% 即发 + 60% 按月分期 ====================== */
   function bonusPending() {
     return (state.bonusQueue || []).reduce((n, it) => n + Math.max(0, it.remaining || 0), 0);
   }
@@ -1140,7 +1140,7 @@
     return { total: t, immediate, pool, months, per, remainder };
   }
   /**
-   * 发放一笔成绩奖金：30% 立即到账，70% 进入 bonusQueue，从下个月初起每月 1 期，共 12 期。
+   * 发放一笔成绩奖金：40% 立即到账，60% 进入 bonusQueue，从下个月初起每月 1 期，共 12 期。
    * meta 可带 source/contest/student 等，仅作记录。
    */
   function payBonus(total, label, meta) {
@@ -2003,13 +2003,13 @@
       log: [
         { w: 1, text: '新学期开始（第 1 年 7 月），本周有 [[b:3 点体力]]可用。' },
         { w: 1, text: `入学 ${MOCK_GRACE} 回合（2 个月）后开始模拟考（前 4 次为预赛难度）；达标线随生源提高（当前 ${MOCK_LINES[0]}）。` },
-        { w: 1, text: '教育局生均补贴：前 48 回合每周 ¥40/人（封顶 ¥300），到期自动结束。' }
+        { w: 1, text: '教育局生均补贴：前 72 回合每周 ¥40/人（封顶 ¥300），到期自动结束。' }
       ],
       lastExam: null,
       contests: {},
       facilities: { bank: 0, room: 0, dorm: 0, lab: 0 },
       tempDown: {},   // 临时降级记录：{ bank:[2], room:[], lab:[2] } → 恢复这些等级按 50% 恢复价
-      bonusQueue: [], // 待发奖金：成绩奖金 30% 即发，70% 分 12 个月发放（每月 1 期）
+      bonusQueue: [], // 待发奖金：成绩奖金 40% 即发，60% 分 12 个月发放（每月 1 期）
       bonusAutoCover: true,   // 出现赤字时自动提前兑现待发奖金补齐（可在 ⚙ 设置关闭）
       retire: null,
       retired: 0,
@@ -2993,7 +2993,7 @@
     const bonus = reward > 0 ? payBonus(reward, `${def.name}奖金`, { source: 'contest', contest: id, week: state.week }) : null;
     rec.bonus = bonus ? { immediate: bonus.immediate, pool: bonus.pool, months: bonus.months, per: bonus.per, remainder: bonus.remainder } : null;
     if (reward > 0) {
-      pushLog(`[[b:奖金发放]]：${def.name}奖金合计 [[good:+¥${reward.toLocaleString('zh-CN')}]]（含 ×1.25）；即发 30% ¥${bonus.immediate.toLocaleString('zh-CN')}，其余 ¥${bonus.pool.toLocaleString('zh-CN')} 分 ${bonus.months} 个月发放（每月约 ¥${bonus.per.toLocaleString('zh-CN')}${bonus.remainder ? `，末期含尾差 ¥${bonus.remainder}` : ''}）。`);
+      pushLog(`[[b:奖金发放]]：${def.name}奖金合计 [[good:+¥${reward.toLocaleString('zh-CN')}]]（含 ×1.25）；即发 40% ¥${bonus.immediate.toLocaleString('zh-CN')}，其余 ¥${bonus.pool.toLocaleString('zh-CN')} 分 ${bonus.months} 个月发放（每月约 ¥${bonus.per.toLocaleString('zh-CN')}${bonus.remainder ? `，末期含尾差 ¥${bonus.remainder}` : ''}）。`);
     }
     state.contests[key] = rec;
     state.lastContest = {
@@ -3118,7 +3118,7 @@
       money, rep, fame, bonus: bonusInfo, module: mod, best: best.name, bestScore: best.total, entries
     };
     pushLog(`[[b:${inv.name}]]：最好 ${best.name} ${best.total} 分，全省第 ${rank}/3000（${['前列', '中段', '参与'][tier]}），` +
-      `奖金 [[good:+¥${money}]]（即发 30% ¥${bonus.immediate}，其余 ¥${bonus.pool} 分 ${bonus.months} 个月发放）· 关系点 +${rep} · 名声 +${fame}；以赛代练：卷面各科 XP +${xpGain}、熟练 +${inv.diff === 'final' ? 4 : 3}。` +
+      `奖金 [[good:+¥${money}]]（即发 40% ¥${bonus.immediate}，其余 ¥${bonus.pool} 分 ${bonus.months} 个月发放）· 关系点 +${rep} · 名声 +${fame}；以赛代练：卷面各科 XP +${xpGain}、熟练 +${inv.diff === 'final' ? 4 : 3}。` +
       (good ? ' 学生士气回升。' : ''));
     save(); uiRender();
     return true;
@@ -4832,7 +4832,7 @@
         state.reform.generation = ri.gen;
       }
     }
-    if (state.week === SUBSIDY.early.weeks + 1) pushLog('财政补贴进入常规档：前 48 周的高补贴结束。');
+    if (state.week === SUBSIDY.early.weeks + 1) pushLog(`财政补贴进入常规档：前 ${SUBSIDY.early.weeks} 周的高补贴结束。`);
     processContract();
 
     // 退役判定：比赛后第三回合结算（只处理到期批次）

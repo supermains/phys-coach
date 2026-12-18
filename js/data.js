@@ -6,7 +6,7 @@ const SCOUT_PIP_MAX = 12;   // 档位条最多画几格，超出部分用 +N 表
 const SOURCE_TIERS = [
   { name: '县',   recruitCost: 0,    recruitRep: 0,  fameReq: 0,   startStep: 6, stepCost: 560,   stepRep: 0,
     xp: [30, 100], apt: [0.75, 1.15], ceil: [['B', 0.35], ['A', 0.65]], curves: { early: 0.25, normal: 0.40, late: 0.35 } },
-  { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 0, stepCost: 1200,  stepRep: 5,
+  { name: '市',   recruitCost: 400,  recruitRep: 0,  fameReq: 0,   startStep: 1, stepCost: 1200,  stepRep: 5,
     xp: [100, 230], apt: [0.90, 1.30], ceil: [['B', 0.05], ['A', 0.45], ['S', 0.50]], curves: { early: 0.30, normal: 0.40, late: 0.30 } },
   { name: '省',   recruitCost: 1200, recruitRep: 2,  fameReq: 60,  startStep: 0, stepCost: 5600,  stepRep: 21,
     xp: [150, 300], apt: [1.00, 1.40], ceil: [['B', 0.00], ['A', 0.40], ['S', 0.60]], curves: { early: 0.30, normal: 0.50, late: 0.20 } },
@@ -221,7 +221,7 @@ const EDU = {
     { provFirst: 0, condition: 2 },   // → 普通
     { provFirst: 0, condition: 5 },   // → 区重点
     { provFirst: 3, condition: 11 },  // → 市重点
-    { provFirst: 6, condition: 15 }   // → 省示范
+    { provFirst: 6, condition: 14 }   // → 省示范（E6.5：15→14，三设施满级+3教练+拔尖班即可）
   ],
   trust: { excellent: 15, pass: 5, warn: -10, fail: -25 },
   upgradeStrength: [0, 20, 40, 60, 80],   // 申请升级所需的学校实力（按目标评级 id）
@@ -247,7 +247,7 @@ const WEEKLY_COST_PER_STUDENT = 100;   // 每周每个学生的固定成本
 // 财政补贴（取代学费）：前 48 周高一点，之后进入稳态
 const SUBSIDY = {
   // 生均财政补贴 = min(cap, (base + 学校实力 × perStrength) × 学生数)
-  early: { base: 40, perStrength: 1.2, cap: 700, weeks: 48 },
+  early: { base: 40, perStrength: 1.2, cap: 700, weeks: 72 },
   late:  { base: 70, perStrength: 2.6, cap: 1300 }
 };
 
@@ -370,7 +370,7 @@ const SCHOOL_CLASSES = [
   { level: 2, name: '竞赛班', learnMul: 1.00, pressureMul: 1.00, retireMul: 1.00, stamina: 1,
     cost: { money: 60000, reputation: 150, fame: 80 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解；每周每组体力 +1。' },
   { level: 3, name: '拔尖班', learnMul: 1.05, pressureMul: 0.85, retireMul: 0.85, stamina: 2,
-    cost: { money: 300000, reputation: 900, fame: 150 }, desc: '学校重点支持，学生更稳定、训练更系统；每周每组体力 +2。' }
+    cost: { money: 200000, reputation: 900, fame: 150 }, desc: '学校重点支持，学生更稳定、训练更系统；每周每组体力 +2。' }
 ];
 
 // 高三冲刺 / 高考 / 自招
@@ -419,7 +419,7 @@ const REP_FACILITY = {
   classroom: 2
 };
 // 奖金发放：一次性 30% + 周期性 70%（按月发放：游戏内 1 个月 = 2 回合，共 12 期）
-const BONUS_PAYOUT = { immediateRatio: 0.3, months: 12 };
+const BONUS_PAYOUT = { immediateRatio: 0.4, months: 12 };
 const TEMP_RESTORE_RATIO = 0.5;  // 临时降级后恢复等级：按该级原价 50% 付恢复费（经费/关系点各 50%，关系点向上取整）
 const REP_TO_MONEY = 250;    // 1 点关系点可抵 ¥250
 const MONEY_TO_REP = 300;    // 反向：¥300 抵 1 点关系点
@@ -488,7 +488,7 @@ const FACILITIES = {
 };
 
 // 赛场更硬之后，单项奖金较旧版上调约 30%（E5 经济补偿：少而精，总额仍远低于旧版）
-const CONTEST_REWARD = { 一等: 4700, 二等: 2200, 金牌: 13000, 银牌: 6200, 铜牌: 2900, 集训队: 26000 };
+const CONTEST_REWARD = { 一等: 4700, 二等: 2600, 金牌: 13000, 银牌: 6200, 铜牌: 2900, 集训队: 26000 };
 
 const CONTEST_FIELDS = {
   // 省/全国赛场：sd 是实际标准差（virtualScores 按此标定，不再乘 0.577）

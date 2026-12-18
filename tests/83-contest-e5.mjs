@@ -46,10 +46,12 @@ function runProv(seed) {
   check(F.nation.n === 500 && F.nation.mean === 208 && F.nation.sd === 28, '全国池应为 500 人 / 208 / 28：' + JSON.stringify(F.nation));
   check(F.nation.advance === 0.10 && F.nation.medal[0][1] === 0.30 && F.nation.medal[1][1] === 0.733, '全国金/银/集训队比例不应改变');
   // 奖励 +30%（基础值，结算再 ×1.25）
-  const want = { 一等: 4700, 二等: 2200, 金牌: 13000, 银牌: 6200, 铜牌: 2900, 集训队: 26000 };
+  const want = { 一等: 4700, 二等: 2600, 金牌: 13000, 银牌: 6200, 铜牌: 2900, 集训队: 26000 };
   Object.entries(want).forEach(([k, v]) => check(R[k] === v, `奖金补偿 ${k} 应为 ${v}，实际 ${R[k]}`));
-  const ratios = [R['一等'] / 3600, R['二等'] / 1700, R['金牌'] / 10000, R['银牌'] / 4800, R['铜牌'] / 2200, R['集训队'] / 20000];
-  check(ratios.every(r => r >= 1.28 && r <= 1.33), '奖金应约为旧版的 130%：' + ratios.map(r => r.toFixed(2)).join('/'));
+  const old = { 一等: 3600, 二等: 1700, 金牌: 10000, 银牌: 4800, 铜牌: 2200, 集训队: 20000 };
+  const ratios = Object.keys(old).map(k => R[k] / old[k]);
+  check(ratios.every(r => r >= 1.28 && r <= 1.56), '奖金应不低于旧版的 130%（省二单独提到约153%）：' + ratios.map(r => r.toFixed(2)).join('/'));
+  check(Math.abs(R['二等'] - 1700 * 1.53) < 30, '省二奖励应提高到约 ¥2,600：' + R['二等']);
 }
 
 /* ========== 2. 正式比赛卷面：难度档位整卷均衡（C/B/A 各约 1/3），不再逐题随机偏科 ========== */
@@ -90,8 +92,8 @@ function runProv(seed) {
     check(rec.reward === expected, `省赛奖金结算不对：${rec.reward}，应为 ${expected}（按新奖金基础值 ×1.25）`);
     if (rec.reward > 0) {
       rewardChecked = true;
-      check(rec.bonus && rec.bonus.immediate === Math.round(rec.reward * 0.3), '奖金仍应 30% 即发：' + JSON.stringify(rec.bonus));
-      check(rec.bonus.pool === rec.reward - rec.bonus.immediate, '待发奖金应为 70%');
+      check(rec.bonus && rec.bonus.immediate === Math.round(rec.reward * 0.4), '奖金应 40% 即发：' + JSON.stringify(rec.bonus));
+      check(rec.bonus.pool === rec.reward - rec.bonus.immediate, '待发奖金应为 60%');
     }
   }
   check(rewardChecked, '强学生样本里应至少有奖励可校验');

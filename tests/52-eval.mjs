@@ -74,7 +74,7 @@ const fresh = () => { G.reset({ neutral: true }); return G.getState(); };
   check(st.schools.level === 'city', '升市重点后同区间应切换到市级：' + st.schools.level);
   check(st.schools.list.length >= 6, '升格后学校列表异常');
   const nextReq = G.upgradeRequirements();
-  check(nextReq.next === 4 && nextReq.strengthNeed === 80 && nextReq.target.provFirst === 6 && nextReq.target.condition === 15, '省示范条件应为实力 80 / 省一 6 / 条件 15：' + JSON.stringify(nextReq));
+  check(nextReq.next === 4 && nextReq.strengthNeed === 80 && nextReq.target.provFirst === 6 && nextReq.target.condition === 14, '省示范条件应为实力 80 / 省一 6 / 条件 14：' + JSON.stringify(nextReq));
 }
 
 /* 最高评级 */

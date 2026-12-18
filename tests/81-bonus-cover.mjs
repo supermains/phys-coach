@@ -39,7 +39,7 @@ const logsOf = st => st.log.map(l => l.text).join('\n');
   check(st.bonusAutoCover === true, '默认应开启“赤字时自动提前兑现待发奖金”');
   st.week = 4;
   const plan = API.payBonus(1000, '测试奖金', {});
-  check(plan.immediate === 300 && st.bonusQueue[0].remaining === 700, '准备奖金队列失败');
+  check(plan.immediate === 400 && st.bonusQueue[0].remaining === 600, '准备奖金队列失败');
   st.bonusQueue[0].startWeek = 99;      // 本周没有分期到期，纯粹靠“提前兑现”补缺口
   makeGapEnv(st);
   st.week = 7;
@@ -61,8 +61,8 @@ const logsOf = st => st.log.map(l => l.text).join('\n');
   reset();
   const st = G.getState();
   st.week = 4;
-  API.payBonus(130, '小额奖金', {});     // 即发 39，待发 91
-  check(st.bonusQueue[0].remaining === 91, '准备小额待发奖金失败');
+  API.payBonus(130, '小额奖金', {});     // 即发 52，待发 78
+  check(st.bonusQueue[0].remaining === 78, '准备小额待发奖金失败');
   st.bonusQueue[0].startWeek = 99;
   makeGapEnv(st);
   st.week = 7;
@@ -87,7 +87,7 @@ const logsOf = st => st.log.map(l => l.text).join('\n');
   st.week = 7;
   G.advance();
   check(st.yearEval.deficits === 1, '关闭后应照常记 1 个赤字周：' + st.yearEval.deficits);
-  check(API.bonusPending() === 700 && st.bonusQueue.length === 1, '关闭后不应动用待发奖金：' + API.bonusPending());
+  check(API.bonusPending() === 600 && st.bonusQueue.length === 1, '关闭后不应动用待发奖金：' + API.bonusPending());
   check(!/奖金提前兑现/.test(logsOf(st)), '关闭后不应出现“奖金提前兑现”日志');
   check(/经费不足/.test(logsOf(st)), '关闭后应照常写经费不足');
 }
@@ -96,8 +96,8 @@ const logsOf = st => st.log.map(l => l.text).join('\n');
 {
   reset();
   const st = G.getState();
-  st.week = 4; API.payBonus(1000, 'A 奖金', {});      // 待发 700，startWeek 5
-  st.week = 6; API.payBonus(2000, 'B 奖金', {});      // 待发 1400，startWeek 7
+  st.week = 4; API.payBonus(1000, 'A 奖金', {});      // 待发 600，startWeek 5
+  st.week = 6; API.payBonus(2000, 'B 奖金', {});      // 待发 1200，startWeek 7
   st.bonusQueue.forEach(it => { it.startWeek = 99; }); // 本周都不到期，只看提前兑现顺序
   st.money = 0;
   st.coachList = [
@@ -115,9 +115,9 @@ const logsOf = st => st.log.map(l => l.text).join('\n');
   const txt = logsOf(st);
   const mTake = /自动提前兑现待发奖金 .*?\+¥([\d,]+)/.exec(txt);
   const taken = mTake ? +mTake[1].replace(/,/g, '') : 0;
-  check(taken > 700 && taken < 1400, '提前兑现总额应大于 A 的 700 且小于 A+B：' + taken);
-  check(remB && remB.remaining === 1400 - (taken - 700), `B 奖金剩余应为 ${1400 - (taken - 700)}（1400 - (${taken} - 700)）：` + (remB && remB.remaining));
-  check(/A 奖金 ¥700/.test(txt) && new RegExp('B 奖金 ¥' + (taken - 700)).test(txt), '提前兑现日志应按到期先后列出明细：' + (txt.match(/自动提前兑现[^\n]{0,120}/) || [''])[0]);
+  check(taken > 600 && taken < 1200, '提前兑现总额应大于 A 的 600 且小于 A+B：' + taken);
+  check(remB && remB.remaining === 1200 - (taken - 600), `B 奖金剩余应为 ${1200 - (taken - 600)}（1200 - (${taken} - 600)）：` + (remB && remB.remaining));
+  check(/A 奖金 ¥600/.test(txt) && new RegExp('B 奖金 ¥' + (taken - 600)).test(txt), '提前兑现日志应按到期先后列出明细：' + (txt.match(/自动提前兑现[^\n]{0,120}/) || [''])[0]);
   check(API.bonusPending() === remB.remaining, '待发奖金合计应等于 B 的剩余：' + API.bonusPending());
 }
 
@@ -147,12 +147,12 @@ const logsOf = st => st.log.map(l => l.text).join('\n');
   check(pOff && pOff.key === 'money', '关闭自动提前兑现后，预计赤字应被拦住：' + JSON.stringify(pOff));
   // 待发奖金不足：暂停文案写明可提前兑现的金额与仍缺
   st.bonusAutoCover = true;
-  st.bonusQueue[0].remaining = 91;
+  st.bonusQueue[0].remaining = 78;
   const pPart = API.autoBlockReason();
   check(pPart && pPart.key === 'money', '待发奖金不足时仍应拦住：' + JSON.stringify(pPart));
   html = render();
   check(/赤字垫付/.test(html) && /仍缺 ¥\d+/.test(html), '部分补齐时信息条应显示“赤字垫付 ¥X · 仍缺 ¥Y”');
-  check(/待发奖金提前兑现 ¥91/.test(pPart.text || ''), '暂停文案没有写可提前兑现的金额：' + (pPart && pPart.text));
+  check(/待发奖金提前兑现 ¥78/.test(pPart.text || ''), '暂停文案没有写可提前兑现的金额：' + (pPart && pPart.text));
   check(/¥-\d+/.test(pPart.text || ''), '暂停文案应给出垫付后的仍缺金额：' + (pPart && pPart.text));
 }
 

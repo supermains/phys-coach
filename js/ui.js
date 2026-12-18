@@ -516,7 +516,7 @@
         <div class="invite-row"><span>符合条件</span><b>${info.list.length} 人</b></div>
         <div class="invite-row"><span>消耗</span><b>本周全部体力（${info.cap} 点）</b></div>
         <div class="invite-row"><span>奖金</span><b>${tierTxt}</b></div>
-        <div class="invite-row"><span>发放</span><b>即发 30% · 其余 70% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月</b></div>
+        <div class="invite-row"><span>发放</span><b>即发 40% · 其余 60% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月</b></div>
         <div class="invite-row"><span>附带</span><b>关系点 + 名声 + 随机模块熟练 +${inv.prof}</b></div>
         <button class="btn-primary invite-btn" type="button" data-invite="${inv.id}" ${info.canRun ? '' : 'disabled'}>参赛 ▸</button>
         ${why ? `<div class="invite-why">${why}</div>` : ''}
@@ -561,7 +561,7 @@
       <div class="is-item${moneyCls}" title="${esc(moneyTitle)}">
         <span class="is-label">经费</span><span class="is-val">¥${state.money.toLocaleString('zh-CN')}</span>
       </div>
-      ${bonusPending() > 0 ? `<div class="is-item is-bonus" title="成绩奖金 30% 已即发，其余 70% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月发放（每月月初到账）；待发 ¥${bonusPending().toLocaleString('zh-CN')}，下月约 +¥${bonusMonthly().toLocaleString('zh-CN')}${state.bonusAutoCover !== false ? '；周结算出现赤字时自动提前兑现补齐（可在 ⚙ 关闭）' : '；赤字自动提前兑现已关闭'}"><span class="is-label">待发奖金</span><span class="is-val">¥${bonusPending().toLocaleString('zh-CN')}<small> · 月发约 ¥${bonusMonthly().toLocaleString('zh-CN')}</small></span></div>` : ''}
+      ${bonusPending() > 0 ? `<div class="is-item is-bonus" title="成绩奖金 40% 已即发，其余 60% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月发放（每月月初到账）；待发 ¥${bonusPending().toLocaleString('zh-CN')}，下月约 +¥${bonusMonthly().toLocaleString('zh-CN')}${state.bonusAutoCover !== false ? '；周结算出现赤字时自动提前兑现补齐（可在 ⚙ 关闭）' : '；赤字自动提前兑现已关闭'}"><span class="is-label">待发奖金</span><span class="is-val">¥${bonusPending().toLocaleString('zh-CN')}<small> · 月发约 ¥${bonusMonthly().toLocaleString('zh-CN')}</small></span></div>` : ''}
       ${state.deficitWarn ? `<div class="is-item is-warn danger" title="上一学年累计赤字达 8 周，已发黄牌；本学年再达 8 周学年末撤并，回到 8 周以下则解除黄牌"><span class="is-label">黄牌整改</span><span class="is-val">再满 8 周撤并</span></div>` : ''}
       ${wCover > 0 ? `<div class="is-item is-cover" title="周结算出现缺口时，自动从待发奖金按到期先后提前兑现补齐；补齐部分不计赤字周（可在 ⚙ 关闭）"><span class="is-label">赤字垫付</span><span class="is-val">¥${wCover}<small>${wGapAfter < 0 ? ` · 仍缺 ¥${-wGapAfter}` : ' · 本周不计赤字'}</small></span></div>` : ''}
       ${dz > 0 ? `<div class="is-item is-deficit${dz >= 5 ? ' danger' : ''}" title="一学年内累计赤字达到 8 周会先黄牌整改；整改期内再达 8 周学年末撤并；每次周结算缺口记 1 周，可在帮助 → 办学评估查看"><span class="is-label">本学年赤字</span><span class="is-val">${dz}<small>/8 周</small></span></div>` : ''}
@@ -3485,7 +3485,7 @@
       + '<div class="rv-names">' + (advNames || '<div class="rv-none">本届无人晋级</div>') + '</div>'
       + '<div class="live-sec">奖金结算</div>'
       + '<div class="rv-money">' + (moneyRows || '<div><span>本场无奖金</span><b>+¥0</b></div>') + '<div class="rv-sum"><span>本场合计（含 ×1.25 结算）</span><b>+¥' + (rec.reward || 0) + '</b></div></div>'
-      + (rec.bonus ? '<div class="rv-bonus-note">奖金发放：即发 30% <b>¥' + (rec.bonus.immediate || 0).toLocaleString('zh-CN') + '</b>；其余 70% <b>¥' + (rec.bonus.pool || 0).toLocaleString('zh-CN') + '</b> 分 ' + (rec.bonus.months || 12) + ' 个月发放（每月约 <b>¥' + (rec.bonus.per || 0).toLocaleString('zh-CN') + '</b>' + (rec.bonus.remainder ? '，末期含尾差 ¥' + rec.bonus.remainder.toLocaleString('zh-CN') : '') + '），每月月初到账；待发金额见顶部「待发奖金」。</div>' : '')
+      + (rec.bonus ? '<div class="rv-bonus-note">奖金发放：即发 40% <b>¥' + (rec.bonus.immediate || 0).toLocaleString('zh-CN') + '</b>；其余 60% <b>¥' + (rec.bonus.pool || 0).toLocaleString('zh-CN') + '</b> 分 ' + (rec.bonus.months || 12) + ' 个月发放（每月约 <b>¥' + (rec.bonus.per || 0).toLocaleString('zh-CN') + '</b>' + (rec.bonus.remainder ? '，末期含尾差 ¥' + rec.bonus.remainder.toLocaleString('zh-CN') : '') + '），每月月初到账；待发金额见顶部「待发奖金」。</div>' : '')
       + (artHtml ? '<div class="live-sec">里程碑</div>' + artHtml : '')
       + '<div class="rv-note">' + (isNation ? '全国决赛放榜：金牌 / 银牌 / 铜牌线 + 集训队名单，并播放对应的里程碑插画。' : '省复赛放榜：省一 / 省二 / 省队线；晋级者进入全国决赛。') + ((rec.paper || []).some(q => q && (q.special === 'experiment' || q.module === '实验操作')) ? '<br>卷面含实验操作 80 分：理论 240 分（3 小时）+ 实验 80 分（独立 1 小时，2~3 题）。' : '') + '</div>'
       + '</div></div>'
@@ -3495,7 +3495,7 @@
       + '</div></div></div>';
   }
   // 奖金基础值（与 CONTEST_REWARD 对齐：按奖项列，合计以 rec.reward 为准）
-  const COUNTS_BASE = { 省一: CONTEST_REWARD['一等'] || 4700, 省二: CONTEST_REWARD['二等'] || 2200, 金牌: CONTEST_REWARD['金牌'] || 13000, 银牌: CONTEST_REWARD['银牌'] || 6200, 铜牌: CONTEST_REWARD['铜牌'] || 2900, 集训队: CONTEST_REWARD['集训队'] || 26000 };
+  const COUNTS_BASE = { 省一: CONTEST_REWARD['一等'] || 4700, 省二: CONTEST_REWARD['二等'] || 2600, 金牌: CONTEST_REWARD['金牌'] || 13000, 银牌: CONTEST_REWARD['银牌'] || 6200, 铜牌: CONTEST_REWARD['铜牌'] || 2900, 集训队: CONTEST_REWARD['集训队'] || 26000 };
 
   /* ===== 标题页 ===== */
   function renderStartScreen() {

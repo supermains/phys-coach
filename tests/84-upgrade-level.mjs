@@ -29,7 +29,7 @@ const strong = st => st.students.forEach(s => {
   s.styleProf = { est: 100, sym: 100, crit: 100, math: 100 };
 });
 
-/* ========== 1. 升级条件按级别固定：区重点→市重点 3 省一/11 条件；市重点→省示范 6 省一/15 条件；不随学年变 ========== */
+/* ========== 1. 升级条件按级别固定：区重点→市重点 3 省一/11 条件；市重点→省示范 6 省一/14 条件；不随学年变 ========== */
 {
   const st = fresh();
   const r1 = G.upgradeRequirements();
@@ -42,10 +42,10 @@ const strong = st => st.students.forEach(s => {
   }
   st.schoolRating = 3;
   const r2 = G.upgradeRequirements();
-  check(r2.next === 4 && r2.strengthNeed === 80 && r2.target.provFirst === 6 && r2.target.condition === 15, '市重点→省示范应为 实力80/省一6/条件15：' + JSON.stringify(r2.target));
+  check(r2.next === 4 && r2.strengthNeed === 80 && r2.target.provFirst === 6 && r2.target.condition === 14, '市重点→省示范应为 实力80/省一6/条件14：' + JSON.stringify(r2.target));
   for (const w of [1, 80, 150]) {
     st.week = w;
-    check(G.upgradeRequirements().target.provFirst === 6 && G.upgradeRequirements().target.condition === 15, '省示范条件不应随学年变化');
+    check(G.upgradeRequirements().target.provFirst === 6 && G.upgradeRequirements().target.condition === 14, '省示范条件不应随学年变化');
   }
 }
 
@@ -84,7 +84,7 @@ const strong = st => st.students.forEach(s => {
   check(st.ratingProvFirst === 0, '升级成功后省一进度应清零，不能连升两级');
   const next = G.upgradeRequirements();
   check(next.next === 4 && next.progress === 0 && next.target.provFirst === 6, '清零后省示范应重新从 0/6 累计：' + JSON.stringify(next));
-  // 下一级 6 省一 + 条件 15 + 实力 80
+  // 下一级 6 省一 + 条件 14 + 实力 80（三设施满级9+3教练+拔尖班2=14）
   st.ratingProvFirst = 5;
   st.facilities.bank = 3; st.facilities.room = 3; st.facilities.dorm = 3;   // 9
   st.coachList = [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }, { id: 'c4' }];  // +4
@@ -93,7 +93,7 @@ const strong = st => st.students.forEach(s => {
   check(st.ratingProvFirst === 5, '失败保留 5/6');
   st.week = st.upgradeCd;
   st.ratingProvFirst = 6;
-  check(G.evaluate() === true, '省一 6/6 + 条件 15 + 实力 80 应通过省示范');
+  check(G.evaluate() === true, '省一 6/6 + 条件 14 + 实力 80 应通过省示范');
   check(st.schoolRating === 4 && G.upgradeRequirements().max === true, '通过后应为省示范（最高）');
   check(st.ratingProvFirst === 0, '升省示范后进度清零');
 }

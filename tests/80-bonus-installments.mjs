@@ -1,4 +1,4 @@
-// 奖金分期：一次性 30% + 按月 70%（12 期；每月 = 2 回合，随月初到账；总额严格守恒）
+// 奖金分期：一次性 40% + 按月 60%（12 期；每月 = 2 回合，随月初到账；总额严格守恒）
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -29,15 +29,15 @@ const strong = st => st.students.forEach(s => {
   s.styleProf = { est: 100, sym: 100, crit: 100, math: 100 };
 });
 
-/* ========== 1. 奖金拆分算法：30% 即发 / 70% 分 12 期，尾差进末期，总额守恒 ========== */
+/* ========== 1. 奖金拆分算法：40% 即发 / 60% 分 12 期，尾差进末期，总额守恒 ========== */
 {
   const p = API.bonusPlan(1000);
-  check(p.immediate === 300 && p.pool === 700, `1000 应拆成 300/700：${JSON.stringify(p)}`);
-  check(p.months === 12 && p.per === 58 && p.remainder === 4, `700/12 应为 58×12+4：${JSON.stringify(p)}`);
+  check(p.immediate === 400 && p.pool === 600, `1000 应拆成 400/600：${JSON.stringify(p)}`);
+  check(p.months === 12 && p.per === 50 && p.remainder === 0, `600/12 应为 50×12：${JSON.stringify(p)}`);
   check(p.immediate + p.per * p.months + p.remainder === 1000, '拆分后总额不守恒（1000）');
-  const p2 = API.bonusPlan(2125);          // 省二常见档（1700×1.25）
-  check(p2.immediate === 638 && p2.pool === 1487, `2125 应拆成 638/1487：${JSON.stringify(p2)}`);
-  check(p2.per === 123 && p2.remainder === 11, `1487/12 应为 123×12+11：${JSON.stringify(p2)}`);
+  const p2 = API.bonusPlan(2125);          // 省二旧档样例（1700×1.25）
+  check(p2.immediate === 850 && p2.pool === 1275, `2125 应拆成 850/1275：${JSON.stringify(p2)}`);
+  check(p2.per === 106 && p2.remainder === 3, `1275/12 应为 106×12+3：${JSON.stringify(p2)}`);
   check(p2.immediate + p2.per * p2.months + p2.remainder === 2125, '拆分后总额不守恒（2125）');
 }
 
@@ -48,31 +48,30 @@ const strong = st => st.students.forEach(s => {
   st.week = 4;                                  // 偶数周 → 下个月初为第 5 周
   const money0 = st.money;
   const plan = API.payBonus(1000, '测试奖金', { source: 'test' });
-  check(st.money === money0 + 300, 'payBonus 应立即到账 30%：' + st.money);
-  check(API.bonusPending() === 700, '待发奖金应为 700：' + API.bonusPending());
+  check(st.money === money0 + 400, 'payBonus 应立即到账 40%：' + st.money);
+  check(API.bonusPending() === 600, '待发奖金应为 600：' + API.bonusPending());
   check(st.bonusQueue.length === 1, '应生成 1 条分期队列');
   const it = st.bonusQueue[0];
-  check(it.startWeek === 5 && it.left === 12 && it.per === 58 && it.remainder === 4, '分期计划字段不对：' + JSON.stringify(it));
+  check(it.startWeek === 5 && it.left === 12 && it.per === 50 && it.remainder === 0, '分期计划字段不对：' + JSON.stringify(it));
 
   // 非月初（偶数周）不发；月初（奇数周）发；同一周重复调用不重复发
   st.week = 6; check(API.payBonusInstallments() === 0, '偶数周不应发分期');
   st.week = 5;
   const m1 = st.money;
-  check(API.payBonusInstallments() === 58 && st.money === m1 + 58, '第 1 期应发 58');
+  check(API.payBonusInstallments() === 50 && st.money === m1 + 50, '第 1 期应发 50');
   check(API.payBonusInstallments() === 0, '同一周重复调用不应重复发');
-  check(it.left === 11 && API.bonusPending() === 700 - 58, '第 1 期后剩余不对');
-  // 后面 10 期各 58，最后一期 58+4=62
+  check(it.left === 11 && API.bonusPending() === 600 - 50, '第 1 期后剩余不对');
+  // 后面 11 期各 50
   const weeks = [7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27];
-  let sum = 58;
+  let sum = 50;
   for (const w of weeks) {
     st.week = w;
     const got = API.payBonusInstallments();
     sum += got;
-    if (w < 27) check(got === 58, `第 ${w} 周应发 58，实际 ${got}`);
-    else check(got === 62, '最后一期应含尾差 62，实际：' + got);
+    check(got === 50, `第 ${w} 周应发 50，实际 ${got}`);
     check(API.payBonusInstallments() === 0, `第 ${w} 周重复调用不应再发`);
   }
-  check(sum === 700, '12 期合计应等于 700：' + sum);
+  check(sum === 600, '12 期合计应等于 600：' + sum);
   check(API.bonusPending() === 0 && st.bonusQueue.length === 0, '发完后待发奖金/队列应清空');
   check(st.money === money0 + 1000, '累计到账应等于奖金总额 1000：' + st.money);
 
@@ -84,7 +83,7 @@ const strong = st => st.students.forEach(s => {
   check(s2.bonusQueue[0].startWeek === 7, '奇数周发奖应从下下个奇数周（+2）开始：' + s2.bonusQueue[0].startWeek);
 }
 
-/* ========== 3. 省复赛奖金：30% 立即到账、70% 入队；自动月初到账；待发奖金 UI ========== */
+/* ========== 3. 省复赛奖金：40% 立即到账、60% 入队；自动月初到账；待发奖金 UI ========== */
 {
   reset();
   const st = G.getState();
@@ -97,15 +96,15 @@ const strong = st => st.students.forEach(s => {
   check(rec && rec.id === 'prov' && rec.reward > 0, '省复赛没有结算出奖金：' + (rec && rec.reward));
   check(rec.bonus && rec.bonus.months === 12, '省复赛结果缺少分期信息');
   const b = rec.bonus;
-  check(b.immediate === Math.round(rec.reward * 0.3), `即发应为总额 30%：${b.immediate} / ${rec.reward}`);
-  check(b.pool === rec.reward - b.immediate, '待发池应为 70%：' + b.pool);
+  check(b.immediate === Math.round(rec.reward * 0.4), `即发应为总额 40%：${b.immediate} / ${rec.reward}`);
+  check(b.pool === rec.reward - b.immediate, '待发池应为 60%：' + b.pool);
   check(b.per === Math.floor(b.pool / 12) && b.remainder === b.pool - b.per * 12, '分期每期/尾差不对：' + JSON.stringify(b));
-  check(st.money === 50000 + b.immediate, '结算当期只应到账 30%：' + st.money);
-  check(API.bonusPending() === b.pool, '待发奖金应等于 70%：' + API.bonusPending());
+  check(st.money === 50000 + b.immediate, '结算当期只应到账 40%：' + st.money);
+  check(API.bonusPending() === b.pool, '待发奖金应等于 60%：' + API.bonusPending());
   check(st.bonusQueue.length === 1 && /省复赛奖金/.test(st.bonusQueue[0].label), '分期队列没有省复赛奖金');
   check(st.bonusQueue[0].startWeek === 7, '省复赛（第 6 周）首期应在第 7 周：' + st.bonusQueue[0].startWeek);
   const logs = st.log.map(l => l.text).join('\n');
-  check(/奖金发放/.test(logs) && /即发 30%/.test(logs), '奖金发放日志缺失');
+  check(/奖金发放/.test(logs) && /即发 40%/.test(logs), '奖金发放日志缺失');
   check(/奖金分期/.test(logs) === false, '尚未到月初不应有分期日志');
   check(!/奖金 \[\[good:\+¥/.test(logs), '旧的“奖金 +¥（基础值）”日志不应再出现');
 
@@ -131,7 +130,7 @@ const strong = st => st.students.forEach(s => {
   check(st.log.some(l => /奖金分期/.test(l.text) && /省复赛奖金/.test(l.text)), '分期到账日志缺失');
 }
 
-/* ========== 4. 邀请赛奖金同样 30% 即发 + 70% 分期；卡片/结果/日志说明 ========== */
+/* ========== 4. 邀请赛奖金同样 40% 即发 + 60% 分期；卡片/结果/日志说明 ========== */
 {
   reset();
   const st = G.getState();
@@ -141,15 +140,15 @@ const strong = st => st.students.forEach(s => {
   st.stamina = C.MAX_STAMINA;
   // 参赛前卡片写明发放方式
   let html = render();
-  check(html.includes('即发 30%') && html.includes('其余 70% 分 12 个月'), '邀请赛卡片没有说明奖金发放方式');
+  check(html.includes('即发 40%') && html.includes('其余 60% 分 12 个月'), '邀请赛卡片没有说明奖金发放方式');
   const money0 = st.money;
   check(G.runInvitational('gold') === true, '邀请赛参赛失败');
   const e = st.lastInvite;
   check(e && e.bonus && e.bonus.months === 12, '邀请赛结果缺少分期信息');
-  check(st.money === money0 + e.bonus.immediate, '邀请赛应只即发 30%：' + (st.money - money0));
+  check(st.money === money0 + e.bonus.immediate, '邀请赛应只即发 40%：' + (st.money - money0));
   check(e.money === e.bonus.immediate + e.bonus.pool, '邀请赛总额应 = 即发 + 待发');
   check(API.bonusPending() === e.bonus.pool, '邀请赛待发奖金不对：' + API.bonusPending());
-  check(st.log.some(l => /邀请赛|金牌联盟/.test(l.text) && /即发 30%/.test(l.text)), '邀请赛日志没有说明 30/70');
+  check(st.log.some(l => /邀请赛|金牌联盟/.test(l.text) && /即发 40%/.test(l.text)), '邀请赛日志没有说明 40/60');
   // 结果卡（lastInvite）在下一周弹出，显示即发/月发
   st.ui.tab = 'coach';
   st.week = 5;
@@ -199,4 +198,4 @@ const strong = st => st.students.forEach(s => {
 }
 
 if (fail.length) { console.error('FAIL 奖金分期：\n' + fail.map(x => ' - ' + x).join('\n')); process.exit(1); }
-console.log('PASS 奖金分期：30% 即发 / 70% 分 12 期 / 尾差 / 同周不重发 / 省复赛与邀请赛 / 待发奖金 UI 全部通过');
+console.log('PASS 奖金分期：40% 即发 / 60% 分 12 期 / 尾差 / 同周不重发 / 省复赛与邀请赛 / 待发奖金 UI 全部通过');
