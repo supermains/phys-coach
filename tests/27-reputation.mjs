@@ -1,4 +1,4 @@
-// 关系点：模拟考按超出达标线的幅度给 1~5；比赛按年级倍率；行政楼 Lv2/3 要关系点；Lv3 每 4 回合扣 1
+// 关系点：模拟考按超出达标线的幅度给 1~5；比赛按年级倍率；设施 Lv1/2/3 一次性扣 30/100/200 关系点；Lv3 每 4 回合扣 1
 import fs from 'node:fs';
 import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -57,23 +57,30 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   check(st.reputation > rep0, '邀请赛没有给关系点');
 }
 
-/* 行政楼：Lv1 免关系点，Lv2 要关系点 */
+/* 行政楼：设施一次性关系点代价 → Lv1 30 / Lv2 100（约 1 个省一 / 3~4 个省一奖励） */
 {
   G.reset({ neutral: true });
   const st = G.getState();
-  st.money = 50000;
+  st.money = 500000;
   st.reputation = 0;
-  st.stats.provFirst = 8;   // 设施成绩门槛：累计 8 省一允许升到 Lv.3（本节测关系点，不测成绩门槛）
   G.upgrade('bank');
-  check(G.getState().facilities.bank === 1, 'Lv1 不该要关系点：' + G.getState().facilities.bank);
+  check(G.getState().facilities.bank === 0, '关系点不足时不应升 Lv1：' + G.getState().facilities.bank);
+  check(G.getState().money === 500000, '关系点不足却扣钱了');
+  st.reputation = 30;
+  G.upgrade('bank');
+  check(G.getState().facilities.bank === 1, '30 关系点应能升 Lv1：' + G.getState().facilities.bank);
+  check(G.getState().reputation === 0, 'Lv1 应扣 30 关系点：' + G.getState().reputation);
   const lv1Money = G.getState().money;
-  G.upgrade('bank');   // Lv2 需要 5 点关系点
+  G.upgrade('bank');   // Lv2 需要 100 点关系点
   check(G.getState().facilities.bank === 1, '关系点不足却升到 Lv2');
   check(G.getState().money === lv1Money, '关系点不足却扣钱了');
-  G.getState().reputation = 5;
+  G.getState().reputation = 99;
+  G.upgrade('bank');
+  check(G.getState().facilities.bank === 1, '99 关系点不应够升 Lv2');
+  G.getState().reputation = 100;
   G.upgrade('bank');
   check(G.getState().facilities.bank === 2, '关系点够了却没升到 Lv2');
-  check(G.getState().reputation === 0, 'Lv2 没有扣关系点：' + G.getState().reputation);
+  check(G.getState().reputation === 0, 'Lv2 应扣 100 关系点：' + G.getState().reputation);
 }
 
 /* Lv3 维护：每 4 回合、每个 Lv3 设施扣 1 关系点；付不起的降档 */
@@ -123,4 +130,4 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 关系点（成长评审 / 邀请赛 / Lv1 免费 / Lv2 要关系点 / Lv3 维护与降档）');
+console.log('PASS: 关系点（成长评审 / 邀请赛 / 设施 Lv1·Lv2 关系点代价 / Lv3 维护与降档）');

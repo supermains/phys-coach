@@ -1,4 +1,4 @@
-// 申报升级按级别（不按学年）+ 设施/实验室升级的累计省一成绩门槛 + 旧档迁移
+// 申报升级按级别（不按学年）+ 设施/实验室一次性关系点代价（Lv1 30 / Lv2 100 / Lv3 200）+ 旧档迁移
 import fs from 'node:fs';
 import vm from 'node:vm';
 
@@ -130,89 +130,94 @@ const strong = st => st.students.forEach(s => {
   check(ok, '强学生样本里应至少拿到一次省一');
 }
 
-/* ========== 5. 设施/实验室成绩门槛：累计省一 1 / 4 / 8（升 Lv.1 / Lv.2 / Lv.3）；临时降级恢复不检查 ========== */
+/* ========== 5. 设施/实验室：不再用累计省一前置门槛，改为高额一次性关系点代价（Lv1 30 / Lv2 100 / Lv3 200） ========== */
 {
   const st = fresh();
-  st.money = 1e6; st.reputation = 1000;
-  check(Array.isArray(C.FACILITY_PROV_GATE) && C.FACILITY_PROV_GATE.join(',') === '0,1,4,8', 'FACILITY_PROV_GATE 应为 [0,1,4,8]：' + JSON.stringify(C.FACILITY_PROV_GATE));
-  // 0 省一：四个设施都不能升 Lv.1
+  st.money = 1e6; st.reputation = 0;
   for (const key of ['bank', 'room', 'dorm']) {
     const q = API.facilityUpgradeQuote(key);
-    check(q && q.to === 1 && q.provNeed === 1 && q.provHave === 0 && q.gateOk === false, `${key} 升 Lv.1 应需 1 个省一：` + JSON.stringify(q));
+    check(q && q.to === 1 && q.rep === 30, `${key} 升 Lv.1 应需 30 关系点：` + JSON.stringify(q));
+    check(API.upgradeFacilityLevel(key).ok === false && st.facilities[key] === 0, `${key} 关系点不足不应升 Lv.1`);
   }
-  check(API.upgradeFacilityLevel('bank').ok === false && st.facilities.bank === 0, '0 省一时题库不应升到 Lv.1');
-  check(st.money === 1e6 && st.reputation === 1000, '成绩不足不应扣钱/关系点');
-  check(API.upgradeLab().ok === false && st.facilities.lab === 0, '0 省一时实验室不应升到 Lv.1');
-  const ql = API.labUpgradeQuote();
-  check(ql.provNeed === 1 && ql.gateOk === false, '实验室 Lv.1 成绩门槛应为 1 省一');
+  check(st.money === 1e6, '关系点不足不应扣经费');
+  check(API.labUpgradeQuote().rep === 30 && API.upgradeLab().ok === false, '实验室 Lv.1 应需 30 关系点');
 
-  // 1 省一：可升 Lv.1；升 Lv.2 要累计 4
-  st.stats.provFirst = 1;
-  check(API.facilityUpgradeQuote('bank').gateOk === true, '1 省一时应允许升 Lv.1');
-  check(API.upgradeFacilityLevel('bank').ok === true && st.facilities.bank === 1, '1 省一时题库应可升 Lv.1');
-  const q2 = API.facilityUpgradeQuote('bank');
-  check(q2.to === 2 && q2.provNeed === 4 && q2.gateOk === false, '累计 1 省一时升 Lv.2 应被拦：' + JSON.stringify(q2));
-  check(API.upgradeFacilityLevel('bank').ok === false && st.facilities.bank === 1, '未到 4 省一不应升 Lv.2');
-  check(API.upgradeLab().ok === true && st.facilities.lab === 1, '1 省一时实验室应可升 Lv.1');
-  check(API.upgradeLab().ok === false && st.facilities.lab === 1, '1 省一时实验室不应升 Lv.2');
+  // 题库：Lv1 30 → Lv2 100 → Lv3 200
+  st.reputation = 30;
+  check(API.upgradeFacilityLevel('bank').ok === true && st.facilities.bank === 1 && st.reputation === 0, '30 关系点时题库应可升 Lv.1，并扣 30 点');
+  let q = API.facilityUpgradeQuote('bank');
+  check(q.to === 2 && q.rep === 100, '题库升 Lv.2 应需 100 关系点：' + JSON.stringify(q));
+  st.reputation = 99;
+  check(API.upgradeFacilityLevel('bank').ok === false && st.facilities.bank === 1, '99 关系点不应够升 Lv.2');
+  st.reputation = 100;
+  const beforeMoney = st.money;
+  check(API.upgradeFacilityLevel('bank').ok === true && st.facilities.bank === 2 && st.reputation === 0, '100 关系点时题库应可升 Lv.2，并扣 100 点');
+  check(st.money === beforeMoney - 2600, '题库 Lv.2 经费扣款不对');
+  q = API.facilityUpgradeQuote('bank');
+  check(q.to === 3 && q.rep === 200, '题库升 Lv.3 应需 200 关系点：' + JSON.stringify(q));
+  st.reputation = 199;
+  check(API.upgradeFacilityLevel('bank').ok === false && st.facilities.bank === 2, '199 关系点不应够升 Lv.3');
+  st.reputation = 200;
+  check(API.upgradeFacilityLevel('bank').ok === true && st.facilities.bank === 3 && st.reputation === 0, '200 关系点时题库应可升 Lv.3，并扣 200 点');
 
-  // 4 省一：升 Lv.2；升 Lv.3 要累计 8
-  st.stats.provFirst = 4;
-  check(API.facilityUpgradeQuote('room').gateOk === true, '4 省一时应允许升 Lv.1');
-  check(API.upgradeFacilityLevel('bank').ok === true && st.facilities.bank === 2, '4 省一时题库应可升 Lv.2');
-  const q3 = API.facilityUpgradeQuote('bank');
-  check(q3.to === 3 && q3.provNeed === 8 && q3.gateOk === false, '累计 4 省一时升 Lv.3 应被拦：' + JSON.stringify(q3));
-  check(API.upgradeFacilityLevel('bank').ok === false && st.facilities.bank === 2, '未到 8 省一不应升 Lv.3');
-  check(API.upgradeLab().ok === true && st.facilities.lab === 2, '4 省一时实验室应可升 Lv.2');
-  check(API.upgradeLab().ok === false && st.facilities.lab === 2, '4 省一时实验室不应升 Lv.3');
+  // 教室设施 / 宿舍同价；实验室同价
+  st.reputation = 30;
+  check(API.upgradeFacilityLevel('room').ok === true && st.facilities.room === 1, '教室设施 Lv.1 应扣 30 关系点');
+  st.reputation = 30;
+  check(API.upgradeFacilityLevel('dorm').ok === true && st.facilities.dorm === 1, '宿舍 Lv.1 应扣 30 关系点');
+  st.reputation = 30;
+  check(API.upgradeLab().ok === true && st.facilities.lab === 1 && st.reputation === 0, '实验室 Lv.1 应扣 30 关系点');
+  st.reputation = 100;
+  check(API.upgradeLab().ok === true && st.facilities.lab === 2 && st.reputation === 0, '实验室 Lv.2 应扣 100 关系点');
+  st.reputation = 200;
+  check(API.upgradeLab().ok === true && st.facilities.lab === 3 && st.reputation === 0, '实验室 Lv.3 应扣 200 关系点');
 
-  // 8 省一：升 Lv.3
-  st.stats.provFirst = 8;
-  check(API.upgradeFacilityLevel('bank').ok === true && st.facilities.bank === 3, '8 省一时题库应可升 Lv.3');
-  check(API.upgradeLab().ok === true && st.facilities.lab === 3, '8 省一时实验室应可升 Lv.3');
-  check(API.facilityUpgradeQuote('bank') === null, '满级后报价应为 null');
-
-  // 临时降级后的恢复不重复检查成绩门槛（旧档设施没有省一也能恢复）
-  st.stats.provFirst = 0;
-  st.facilities.bank = 2; st.money = 1e6; st.reputation = 1000;
+  // 恢复仍按原价 50% 关系点：Lv.2 恢复 50、Lv.1 恢复 15
+  st.facilities.bank = 2; st.reputation = 0; st.money = 1e6;
   check(API.downgradeFacilityLevel('bank').ok === true && st.facilities.bank === 1, '降级准备失败');
   const rq = API.facilityUpgradeQuote('bank');
-  check(rq.restore === true && rq.provNeed === 0 && rq.gateOk === true, '恢复不应检查成绩门槛：' + JSON.stringify(rq));
+  check(rq.restore === true && rq.rep === 50 && rq.money === 1300, '恢复 Lv.2 应为半价 ¥1300 + 50 关系点：' + JSON.stringify(rq));
+  st.reputation = 49;
+  check(API.upgradeFacilityLevel('bank').ok === false, '49 关系点不应够恢复 Lv.2');
+  st.reputation = 50;
   const back = API.upgradeFacilityLevel('bank');
-  check(back.ok === true && back.restore === true && st.facilities.bank === 2, '0 省一时恢复 Lv.2 应放行：' + JSON.stringify(back));
-  st.facilities.lab = 1;
-  check(API.downgradeLab().ok === true && st.facilities.lab === 0, '实验室降级准备失败');
-  const lq = API.labUpgradeQuote();
-  check(lq.restore === true && lq.provNeed === 0 && lq.gateOk === true, '实验室恢复不应检查成绩门槛');
-  check(API.upgradeLab().ok === true && st.facilities.lab === 1, '0 省一时实验室恢复 Lv.1 应放行');
+  check(back.ok === true && back.restore === true && st.facilities.bank === 2 && st.reputation === 0, '50 关系点时恢复 Lv.2 应成功并扣 50 点');
+  st.facilities.bank = 1; st.reputation = 0;
+  // Lv1 降级再恢复：15 关系点
+  st.facilities.bank = 2; st.reputation = 0;
+  API.downgradeFacilityLevel('bank');  // → Lv1，记录 Lv2 待恢复
+  // 直接把 bank=1 的情况换为降级到 0：先撤销 Lv2 待恢复（再降一级会再记 Lv1）
+  API.downgradeFacilityLevel('bank');  // → Lv0，记录 [2,1]
+  const rq1 = API.facilityUpgradeQuote('bank');
+  check(rq1.restore === true && rq1.to === 1 && rq1.rep === 15, '恢复 Lv.1 应为 15 关系点：' + JSON.stringify(rq1));
+  st.reputation = 15;
+  check(API.upgradeFacilityLevel('bank').ok === true && st.facilities.bank === 1 && st.reputation === 0, '15 关系点时恢复 Lv.1 应成功');
 }
 
-/* ========== 6. UI / 帮助：升级卡按级别显示进度；设施卡显示成绩门槛 ========== */
+/* ========== 6. UI / 帮助：关系点代价显示；升级卡按级别显示进度；不再有“成绩门槛”文案 ========== */
 {
   const st = fresh();
   st.ui.tab = 'admin'; st.ui.adminTab = 'facility';
-  st.money = 50000;
+  st.money = 50000; st.reputation = 0;
   let html = render();
-  check(html.includes('成绩门槛：累计省一 0/1'), '设施卡没有显示 Lv.1 成绩门槛');
-  check((html.match(/成绩门槛：累计省一 0\/1/g) || []).length >= 4, '题库/教室/宿舍/实验室都应显示成绩门槛');
+  check(html.includes('升级 Lv.1 · ¥1,800 · 关系点 30'), '题库 Lv.1 卡片应显示 ¥1,800 · 关系点 30');
+  check(html.includes('还差 30 关系点'), '关系点不足应显示“还差 30 关系点”');
+  check(!html.includes('成绩门槛'), '设施卡不应再出现旧的“成绩门槛”文案');
+  st.reputation = 30;
+  html = render();
+  check(!html.includes('还差 30 关系点'), '关系点够了不应再显示还差');
   st.ui.adminTab = 'source';
+  st.ratingProvFirst = 2; st.stats.provFirst = 1;
   html = render();
   check(html.includes('办学评估 · 申报升级') && html.includes('区重点 → 市重点'), '升级卡未显示当前→下一评级');
-  check(html.includes('省一 · 当前评级期间累计') && html.includes('0 / 3'), '升级卡没有按级别显示省一进度 0/3');
+  check(html.includes('省一 · 当前评级期间累计') && html.includes('2 / 3') && /还差 1 个/.test(html), '升级卡应按级别显示省一进度 2/3');
   check(html.includes('0 / 11') && html.includes('本学年赤字') && html.includes('0 / 0 周'), '升级卡检查项应显示 条件 0/11 与 赤字 0/0 周');
   check(html.includes('不随学年变化') && html.includes('升级成功后重新累计'), '升级卡说明没有写清按级别/进度规则');
-  st.ratingProvFirst = 2;
-  st.stats.provFirst = 1;
-  html = render();
-  check(html.includes('2 / 3') && /还差 1 个/.test(html), '省一进度 2/3 显示不对');
-  // 四类设施都已有 Lv.1：再升 Lv.2 需累计 4 省一（当前 1）→ 卡片显示 1/4
-  st.facilities.bank = 1; st.facilities.room = 1; st.facilities.dorm = 1; st.facilities.lab = 1;
-  st.ui.adminTab = 'facility';
-  html = render();
-  check((html.match(/成绩门槛：累计省一 1\/4/g) || []).length >= 4, '题库/教室/宿舍/实验室 Lv.2 都应显示累计省一 1/4');
 
   const help = fs.readFileSync(new URL('../js/help.js', import.meta.url), 'utf8');
-  check(help.includes('当前评级期间') && /升级成功后.{0,3}清零/.test(help) && help.includes('升 Lv.2 需累计 4 个省一'), '帮助没有同步按级别进度与设施成绩门槛');
+  check(help.includes('当前评级期间') && /升级成功后.{0,3}清零/.test(help), '帮助没有同步按级别进度规则');
+  check(help.includes('升 Lv.1 30、升 Lv.2 100、升 Lv.3 200 关系点') && help.includes('3～4 个省一') && help.includes('6～8 个省一'), '帮助没有同步设施一次性关系点代价');
+  check(!help.includes('成绩门槛：累计省一'), '帮助仍残留旧的设施成绩门槛文案');
 }
 
 /* ========== 7. 旧档迁移：缺 ratingProvFirst 时取当前 yearEval.provFirst ========== */
@@ -223,8 +228,7 @@ const strong = st => st.students.forEach(s => {
   API.save();
   const back = API.load();
   check(back && back.ratingProvFirst === 2, '旧档缺 ratingProvFirst 时应取 yearEval.provFirst=2：' + (back && back.ratingProvFirst));
-  check(C.FACILITY_PROV_GATE[0] === 0 && C.FACILITY_PROV_GATE[3] === 8, '门槛常量异常');
 }
 
-if (fail.length) { console.error('FAIL 申报升级按级别 + 设施成绩门槛：\n' + fail.map(x => ' - ' + x).join('\n')); process.exit(1); }
-console.log('PASS 申报升级按级别 + 设施成绩门槛：条件不随学年变 / 进度按当前评级累计 / 升级清零 / 设施 1·4·8 省一门槛 / 恢复免检 / UI·帮助 / 旧档迁移 全部通过');
+if (fail.length) { console.error('FAIL 申报升级按级别 + 设施关系点代价：\n' + fail.map(x => ' - ' + x).join('\n')); process.exit(1); }
+console.log('PASS 申报升级按级别 + 设施关系点代价：条件不随学年变 / 进度按当前评级累计 / 升级清零 / 设施 Lv1·Lv2·Lv3=30·100·200 关系点 / 恢复半价 / UI·帮助 / 旧档迁移 全部通过');

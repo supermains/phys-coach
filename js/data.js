@@ -36,6 +36,7 @@ const CLASSROOM_COST_PER_HEAD = 100;   // 扩建费用 = 100 × 学生数 × 1.6
 const MAX_STAMINA = 3;              // 每个分组每周的基础体力
 const ELITE_GROUP_CAP = 3;          // 少于这个人数算“尖子组”，每少 1 人 +1 体力
 const MAX_GROUPS = 6;
+const MAX_STAMINA_TOTAL = MAX_STAMINA + (ELITE_GROUP_CAP - 1) + 2;   // 单组体力上限：基础 3 + 尖子组最多 2（1 人组）+ 拔尖班 2 = 7
 const MAX_PLAN_ACTIONS = 24;
 const ACADEMIC = {
   base: 600, span: 150, noise: 0.05,      // 750 分制（600 + 150q）
@@ -370,12 +371,12 @@ const COACH_RESPEC = { money: 5000, rep: 3, cd: 12 };
 
 // 学校支持 / 竞赛班建制：开局兴趣小组，逐级一次性升级
 const SCHOOL_CLASSES = [
-  { level: 1, name: '兴趣小组', learnMul: 0.94, pressureMul: 1.20, retireMul: 1.05,
+  { level: 1, name: '兴趣小组', learnMul: 0.94, pressureMul: 1.20, retireMul: 1.05, stamina: 0,
     cost: null, desc: '零散训练，课内仍是主要任务。' },
-  { level: 2, name: '竞赛班', learnMul: 1.00, pressureMul: 1.00, retireMul: 1.00,
-    cost: { money: 45000, reputation: 35, fame: 40 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解。' },
-  { level: 3, name: '拔尖班', learnMul: 1.05, pressureMul: 0.85, retireMul: 0.85,
-    cost: { money: 150000, reputation: 90, fame: 100 }, desc: '学校重点支持，学生更稳定、训练更系统。' }
+  { level: 2, name: '竞赛班', learnMul: 1.00, pressureMul: 1.00, retireMul: 1.00, stamina: 1,
+    cost: { money: 100000, reputation: 80, fame: 80 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解；每周每组体力 +1。' },
+  { level: 3, name: '拔尖班', learnMul: 1.05, pressureMul: 0.85, retireMul: 0.85, stamina: 2,
+    cost: { money: 300000, reputation: 180, fame: 150 }, desc: '学校重点支持，学生更稳定、训练更系统；每周每组体力 +2。' }
 ];
 
 // 高三冲刺 / 高考 / 自招
@@ -414,15 +415,15 @@ const FAME_TITLES = [
   { min: 0,   name: '无名之辈', line: '还没人知道你的名字' }
 ];
 // 行政楼声望价目：Lv1 免费，Lv2/Lv3 需要声望
+// 设施/实验室的一次性关系点代价（替代“累计省一”前置门槛；临时降级恢复仍按原价 50%）
+// 省一关系点 = 18 × 年级倍率（初三/高一 3、高二 1.5、高三 1）→ 高一 54 / 高二 27 / 高三 18；按主力获奖年级高二（约 27~30/个）折算：
+//   升 Lv.1：30 ≈ 1 个省一；升 Lv.2：100 ≈ 3.7 个（3~4 区间）；升 Lv.3：200 ≈ 7.4 个（6~8 区间）
 const REP_FACILITY = {
-  bank:  [0, 0, 5, 12],
-  room:  [0, 0, 4, 10],
-  dorm:  [0, 0, 4, 10],
+  bank:  [0, 30, 100, 200],
+  room:  [0, 30, 100, 200],
+  dorm:  [0, 30, 100, 200],
   classroom: 2
 };
-// 设施/实验室升级的成绩门槛：按【目标等级】需要累计获得的省一数（0→1 要 1 个；1→2 要累计 4 个；2→3 要累计 8 个）
-// 累计省一 = state.stats.provFirst（开局至今，不随学年清零）；临时降级后的“恢复”不重复检查此门槛
-const FACILITY_PROV_GATE = [0, 1, 4, 8];
 // 奖金发放：一次性 30% + 周期性 70%（按月发放：游戏内 1 个月 = 2 回合，共 12 期）
 const BONUS_PAYOUT = { immediateRatio: 0.3, months: 12 };
 const TEMP_RESTORE_RATIO = 0.5;  // 临时降级后恢复等级：按该级原价 50% 付恢复费（经费/关系点各 50%，关系点向上取整）
@@ -907,9 +908,9 @@ const LAB_FACILITY = {
   name: '实验室',
   levels: [
     { cost: 0,    rep: 0,  gain: 0,    knowledgeCap: 0,    profCap: 0  },
-    { cost: 3000, rep: 5,  gain: 0.8,  knowledgeCap: 600,  profCap: 60 },
-    { cost: 5000, rep: 12, gain: 1.0,  knowledgeCap: 1000, profCap: 70 },
-    { cost: 8000, rep: 20, gain: 1.2,  knowledgeCap: 1200, profCap: 80 }
+    { cost: 3000, rep: 30,  gain: 0.8,  knowledgeCap: 600,  profCap: 60 },
+    { cost: 5000, rep: 100, gain: 1.0,  knowledgeCap: 1000, profCap: 70 },
+    { cost: 8000, rep: 200, gain: 1.2,  knowledgeCap: 1200, profCap: 80 }
   ],
   maintenance: [0, 120, 200, 300]
 };

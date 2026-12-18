@@ -199,10 +199,11 @@ const avg = a => a.reduce((x,y)=>x+y,0)/a.length;
 {
   G.reset({ neutral: true });
   G.getState().money = 2000;
-  G.getState().stats.provFirst = 1;   // 设施成绩门槛：升 Lv.1 需累计 1 个省一
+  G.getState().reputation = 30;   // 设施一次性关系点代价：升 Lv.1 需 30 关系点
   G.upgrade('dorm');
   check(G.getState().facilities.dorm === 1, '宿舍没升到 1 级');
   check(G.getState().money === 400, '宿舍扣款不对：' + G.getState().money);
+  check(G.getState().reputation === 0, '宿舍升 Lv.1 没扣 30 关系点：' + G.getState().reputation);
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }

@@ -7,7 +7,7 @@
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, eventMoneyCost, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
-    weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, upgradeRequirements, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
+    weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, upgradeRequirements, classStaminaBonus, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
     weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
@@ -309,16 +309,19 @@
   }
 
   function renderGroupBar() {
+    const clsBonus = classStaminaBonus ? classStaminaBonus() : 0;
+    const clsName = clsBonus ? schoolClassDef(state.schoolClass || 1).name : '';
     const tabs = state.groups.map(g => {
       const on = g.id === uiState.groupId;
       const cap = groupStaminaMax(g);
+      const elite = cap > MAX_STAMINA + clsBonus;
       const pips = Array.from({ length: cap }, (_, i) =>
         `<i class="gpip${i < g.stamina ? ' on' : ''}${i >= MAX_STAMINA ? ' elite' : ''}"></i>`).join('');
       return `
-        <button class="gtab${on ? ' sel' : ''}" type="button" data-group="${g.id}" aria-pressed="${on}" title="${esc(g.name)} · 体力 ${g.stamina}/${cap} · ${groupMembers(g).length} 人">
+        <button class="gtab${on ? ' sel' : ''}" type="button" data-group="${g.id}" aria-pressed="${on}" title="${esc(g.name)} · 体力 ${g.stamina}/${cap} · ${groupMembers(g).length} 人${elite ? ' · 尖子组' : ''}${clsBonus ? ` · ${clsName} +${clsBonus}` : ''}">
           <span class="gname">${esc(g.name)}${(() => { const c = coachOfGroup(g.id); return c ? `<span class="gcoach">Lv${c.level}</span>` : ""; })()}</span>
           <span class="gpips">${pips}</span>
-          <span class="gcount">${groupMembers(g).length}/${state.capacity} 人${cap > MAX_STAMINA ? ` · 尖子组` : ''}</span>
+          <span class="gcount">${groupMembers(g).length}/${state.capacity} 人${elite ? ` · 尖子组` : ''}${clsBonus ? ` · 班制+${clsBonus}` : ''}</span>
         </button>`;
     }).join('');
 
@@ -590,7 +593,7 @@
         <div>
           <div class="stat-label">本组体力 · ${esc(currentGroup().name)}</div>
           <div class="stat-value tabnum">${state.stamina} <span class="stat-unit">/ ${cap}</span></div>
-          <div class="stat-sub">教练时间，全队共用${cap > MAX_STAMINA ? `（尖子组 ${groupMembers().length} 人，+${cap - MAX_STAMINA}）` : ''}</div>
+          <div class="stat-sub">教练时间，全队共用${(() => { const cb = classStaminaBonus(); const eb = Math.max(0, cap - MAX_STAMINA - cb); return `${eb > 0 ? `（尖子组 ${groupMembers().length} 人，+${eb}）` : ''}${cb > 0 ? `（${schoolClassDef(state.schoolClass || 1).name} +${cb}）` : ''}`; })()}</div>
         </div>
         <div class="pips">${pips}</div>
       </div>
@@ -1064,7 +1067,7 @@
         : state.fame < (cost.fame || 0) ? `名声还差 ${(cost.fame || 0) - state.fame}` : '')
       : '';
     const can = !!cost && !reason;
-    const effect = x => `<span class="class-eff">学习 ×${x.learnMul.toFixed(2)}</span><span class="class-eff">课内压力 ×${x.pressureMul.toFixed(2)}</span><span class="class-eff">退役概率 ×${x.retireMul.toFixed(2)}</span>`;
+    const effect = x => `<span class="class-eff">学习 ×${x.learnMul.toFixed(2)}</span><span class="class-eff">课内压力 ×${x.pressureMul.toFixed(2)}</span><span class="class-eff">退役概率 ×${x.retireMul.toFixed(2)}</span>${x.stamina ? `<span class="class-eff">体力 +${x.stamina}/组</span>` : ''}`;
     return `
       <div class="card school-class">
         <div class="card-head">
@@ -1106,8 +1109,7 @@
       const maint = maintenanceOf(key, lv);
       const nextMaint = q ? maintenanceOf(key, q.to) : maint;
       const upHint = q ? cashHint(nextMaint - maint, q.money) : null;
-      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep && q.gateOk : false;
-      const gateTxt = q && !q.gateOk ? `成绩门槛：累计省一 ${q.provHave}/${q.provNeed}（还差 ${q.provNeed - q.provHave} 个）` : '';
+      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep : false;
       const downMaint = lv >= 1 ? maintenanceOf(key, lv - 1) : 0;
       const canDown = lv >= 1 && (maint - downMaint) > 0;
       const downQuote = canDown ? facilityRestoreQuote(key, lv) : null;
@@ -1124,11 +1126,11 @@
           <div class="fac-action">
             <div class="fac-btns">
               ${q
-                ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')}${q.baseRep ? ` + 关系点 ${q.baseRep}` : ''} 的 50%；已付费用不返还` : (!q.gateOk ? `升级到 Lv.${q.to} 需累计 ${q.provNeed} 个省一（当前 ${q.provHave} 个）` : '')}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')}${q.rep ? ` · 关系点 ${q.rep}` : ''}</button>`
+                ? `<button class="btn-primary" data-facility="${key}" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')}${q.baseRep ? ` + 关系点 ${q.baseRep}` : ''} 的 50%；已付费用不返还` : ''}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')}${q.rep ? ` · 关系点 ${q.rep}` : ''}</button>`
                 : '<span class="fac-max">已满级</span>'}
               ${canDown ? `<button class="btn-ghost fac-down" data-facility-down="${key}" type="button" title="${downTip}">临时降级 Lv.${lv - 1} · 省 ¥${maint - downMaint}/周</button>` : ''}
             </div>
-            ${gateTxt ? `<div class="fac-short">${gateTxt}</div>` : (q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : '')}
+            ${q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : ''}
             ${upHint ? `<div class="fac-cash${upHint.risk ? ' bad' : ''}">${upHint.risk ? '⚠ ' : ''}${cashHintText(upHint, nextMaint - maint, q.restore ? '恢复' : '升级')}</div>` : ''}
           </div>
         </div>`);
@@ -1178,8 +1180,7 @@
       const curLabMaint = lv > 0 ? labMaintenance() : 0;
       const nextLabMaint = q ? (LAB_FACILITY.maintenance[q.to] || 0) : curLabMaint;
       const labHint = q ? cashHint(nextLabMaint - curLabMaint, q.money) : null;
-      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep && q.gateOk : false;
-      const labGateTxt = q && !q.gateOk ? `成绩门槛：累计省一 ${q.provHave}/${q.provNeed}（还差 ${q.provNeed - q.provHave} 个）` : '';
+      const canBuy = q ? state.money >= q.money && state.reputation >= q.rep : false;
       const downLabMaint = lv >= 1 ? (LAB_FACILITY.maintenance[lv - 1] || 0) : 0;
       const labSaved = curLabMaint - downLabMaint;
       const labDownQuote = lv >= 1 ? labRestoreQuote(lv) : null;
@@ -1196,11 +1197,11 @@
           <div class="fac-action">
             <div class="fac-btns">
               ${q
-                ? `<button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')} + 关系点 ${q.baseRep} 的 50%；已付费用不返还` : (!q.gateOk ? `升级到 Lv.${q.to} 需累计 ${q.provNeed} 个省一（当前 ${q.provHave} 个）` : '')}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')} · 关系点 ${q.rep}</button>`
+                ? `<button class="btn-primary" data-lab-upgrade="1" type="button" ${canBuy ? '' : 'disabled'} title="${q.restore ? `临时降级恢复价：原价 ¥${q.baseMoney.toLocaleString('zh-CN')} + 关系点 ${q.baseRep} 的 50%；已付费用不返还` : ''}">${q.restore ? '恢复' : '升级'} Lv.${q.to} · ¥${q.money.toLocaleString('zh-CN')} · 关系点 ${q.rep}</button>`
                 : '<span class="fac-max">已满级</span>'}
               ${lv >= 1 ? `<button class="btn-ghost fac-down" data-lab-down="1" type="button" title="${labDownTip}">临时降级 Lv.${lv - 1} · 省 ¥${labSaved}/周</button>` : ''}
             </div>
-            ${labGateTxt ? `<div class="fac-short">${labGateTxt}</div>` : (q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : '')}
+            ${q && !canBuy ? `<div class="fac-short">${shortfallText(q.money, q.rep)}</div>` : ''}
             ${labHint ? `<div class="fac-cash${labHint.risk ? ' bad' : ''}">${labHint.risk ? '⚠ ' : ''}${cashHintText(labHint, nextLabMaint - curLabMaint, q.restore ? '恢复' : '升级')}</div>` : ''}
           </div>
         </div>`);

@@ -1864,12 +1864,19 @@
     return apt * dil;
   }
 
-  /** 每组的周体力上限：人数少于 ELITE_GROUP_CAP 时，每少 1 人 +1 点 */
+  /** 竞赛班建制带来的额外体力：兴趣小组 0 / 竞赛班 +1 / 拔尖班 +2（每组每周） */
+  function classStaminaBonus() {
+    const c = schoolClassDef(state.schoolClass || 1);
+    return Math.max(0, Math.min(2, c.stamina || 0));
+  }
+
+  /** 每组的周体力上限：基础 3 + 班制奖励（0/1/2）+ 尖子组（少于 ELITE_GROUP_CAP 时每少 1 人 +1） */
   function groupStaminaMax(g) {
     const grp = g || currentGroup();
     const n = state.students.filter(s => s.groupId === grp.id).length;
-    if (n === 0) return MAX_STAMINA;   // 空组不享受尖子组加成
-    return MAX_STAMINA + Math.max(0, ELITE_GROUP_CAP - n);
+    const cls = classStaminaBonus();
+    if (n === 0) return MAX_STAMINA + cls;   // 空组不享受尖子组加成，但享受班制奖励
+    return MAX_STAMINA + cls + Math.max(0, ELITE_GROUP_CAP - n);
   }
 
   /** 让 state.stamina 始终指向“当前分组”的体力，历史代码与测试可继续使用 */
@@ -2171,9 +2178,7 @@
     const baseRep = repCostOf(id, lv + 1);
     const restore = isTempDown(id, lv + 1);
     const q = restore ? restoreQuote(next.cost, baseRep) : { money: next.cost, rep: baseRep };
-    const provNeed = restore ? 0 : (FACILITY_PROV_GATE[lv + 1] || 0);
-    const provHave = Math.max(0, (state.stats && state.stats.provFirst) || 0);
-    return { id, from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep, provNeed, provHave, gateOk: provHave >= provNeed };
+    return { id, from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep };
   }
   function facilityRestoreQuote(id, level) {
     const f = FACILITIES[id];
@@ -2191,9 +2196,7 @@
     const next = LAB_FACILITY.levels[lv + 1]; if (!next) return null;
     const restore = isTempDown('lab', lv + 1);
     const q = restore ? restoreQuote(next.cost, next.rep) : { money: next.cost, rep: next.rep };
-    const provNeed = restore ? 0 : (FACILITY_PROV_GATE[lv + 1] || 0);
-    const provHave = Math.max(0, (state.stats && state.stats.provFirst) || 0);
-    return { from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep: next.rep, provNeed, provHave, gateOk: provHave >= provNeed };
+    return { from: lv, to: lv + 1, restore, money: q.money, rep: q.rep, baseMoney: next.cost, baseRep: next.rep };
   }
 
   /** 每周固定支出（含助理教练薪资） */
@@ -4284,7 +4287,6 @@
     const q = labUpgradeQuote();
     if (!q) return { ok: false, msg: '实验室已经满级。' };
     const next = LAB_FACILITY.levels[q.to];
-    if (!q.gateOk) return { ok: false, msg: `成绩不足：实验室升级到 Lv.${q.to} 需要累计获得 ${q.provNeed} 个省一（当前 ${q.provHave} 个，还差 ${q.provNeed - q.provHave} 个）。` };
     if ((state.money || 0) < q.money) return { ok: false, msg: `经费不足：实验室 Lv.${q.to} ${q.restore ? '恢复' : ''}需要 ¥${q.money.toLocaleString('zh-CN')}${q.restore ? `（临时降级恢复价，原价 ¥${q.baseMoney.toLocaleString('zh-CN')}）` : ''}。` };
     if ((state.reputation || 0) < q.rep) return { ok: false, msg: `关系点不足：需要 ${q.rep} 点。` };
     state.money -= q.money;
@@ -4500,13 +4502,13 @@
     return (list || []).map(x => [x.act, x.mod || '', x.mode || '', x.style || '', x.diff || ''].join(':')).join('|');
   }
   function defaultScheduleFor(n) {
-    const len = Math.max(1, Math.min(5, n || MAX_STAMINA));
+    const len = Math.max(1, Math.min(MAX_STAMINA_TOTAL, n || MAX_STAMINA));
     const out = SCHEDULE_DEFAULT.map(x => ({ ...x }));
     while (out.length < len) out.push({ act: 'sport' });
     return out.slice(0, len);
   }
   function normalizeSchedule(list, n) {
-    const len = Math.max(1, Math.min(5, n || MAX_STAMINA));
+    const len = Math.max(1, Math.min(MAX_STAMINA_TOTAL, n || MAX_STAMINA));
     if (!Array.isArray(list)) return defaultScheduleFor(len);
     const out = [];
     for (let i = 0; i < len; i++) {
@@ -5386,7 +5388,6 @@
     const q = facilityUpgradeQuote(id);
     if (!q) return { ok: false, msg: '已经满级。' };
     const verb = q.restore ? '恢复' : '升级';
-    if (!q.gateOk) return { ok: false, msg: `成绩不足：升级到 Lv.${q.to} 需要累计获得 ${q.provNeed} 个省一（当前 ${q.provHave} 个，还差 ${q.provNeed - q.provHave} 个）。` };
     if (state.money < q.money) return { ok: false, msg: `经费不足：${verb}需要 ¥${q.money}${q.restore ? `（临时降级恢复价，原价 ¥${q.baseMoney}）` : ''}。` };
     if (q.rep && state.reputation < q.rep) {
       return { ok: false, msg: `关系点不足：${verb}到 Lv.${q.to} 需要 ${q.rep} 点关系点（当前 ${state.reputation}）。` };
@@ -5654,9 +5655,9 @@
       obj.groups = obj.groups.slice(0, MAX_GROUPS).map((g, i) => ({
         id: g.id || 'g' + (i + 1),
         name: g.name || (i + 1) + ' 组',
-        stamina: Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA)),
-        schedule: normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))),
-        scheduleSig: scheduleSignature(normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA + ELITE_GROUP_CAP, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))))
+        stamina: Math.max(0, Math.min(MAX_STAMINA_TOTAL, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA)),
+        schedule: normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA_TOTAL, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))),
+        scheduleSig: scheduleSignature(normalizeSchedule(g.schedule, Math.max(0, Math.min(MAX_STAMINA_TOTAL, typeof g.stamina === 'number' ? g.stamina : MAX_STAMINA))))
       }));
       obj.coaches = Math.max(0, Math.min(MAX_GROUPS - 1, typeof obj.coaches === 'number' ? obj.coaches : obj.groups.length - 1));
       const gids = obj.groups.map(g => g.id);
@@ -6152,7 +6153,7 @@
     ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
-    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, FACILITY_PROV_GATE, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
+    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, classStaminaBonus, MAX_STAMINA_TOTAL, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
     affinityPracticeOf, affinityKnown, affinityKey, rotatingStyleFor, rotatingModuleFor,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,
