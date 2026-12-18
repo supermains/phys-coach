@@ -370,13 +370,15 @@ const COACH_SKILLS = {
 const COACH_RESPEC = { money: 5000, rep: 3, cd: 12 };
 
 // 学校支持 / 竞赛班建制：开局兴趣小组，逐级一次性升级
+// 一次性关系点按“省一奖励关系点”折算（省一 = 18 × 年级倍率：高一 54 / 高二 27 / 高三 18；按约 27~30/个）：
+//   竞赛班 300 ≈ 10 个省一；拔尖班 900 ≈ 30 个省一（另付经费；名声只作门槛不扣）
 const SCHOOL_CLASSES = [
   { level: 1, name: '兴趣小组', learnMul: 0.94, pressureMul: 1.20, retireMul: 1.05, stamina: 0,
     cost: null, desc: '零散训练，课内仍是主要任务。' },
   { level: 2, name: '竞赛班', learnMul: 1.00, pressureMul: 1.00, retireMul: 1.00, stamina: 1,
-    cost: { money: 100000, reputation: 80, fame: 80 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解；每周每组体力 +1。' },
+    cost: { money: 100000, reputation: 300, fame: 80 }, desc: '固定竞赛教室与训练时间，课内压力明显缓解；每周每组体力 +1。' },
   { level: 3, name: '拔尖班', learnMul: 1.05, pressureMul: 0.85, retireMul: 0.85, stamina: 2,
-    cost: { money: 300000, reputation: 180, fame: 150 }, desc: '学校重点支持，学生更稳定、训练更系统；每周每组体力 +2。' }
+    cost: { money: 300000, reputation: 900, fame: 150 }, desc: '学校重点支持，学生更稳定、训练更系统；每周每组体力 +2。' }
 ];
 
 // 高三冲刺 / 高考 / 自招

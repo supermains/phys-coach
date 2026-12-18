@@ -18,7 +18,7 @@ check(!G.upgradeSchoolClass(),'资源不足却升级成功');
 
 const stu=st.students[0];
 const before=C.estimateStudyGain(C.ACTS.self,stu,'力学');
-st.money=600000; st.reputation=300; st.fame=300;
+st.money=1300000; st.reputation=1300; st.fame=300;
 check(G.upgradeSchoolClass()===true,'竞赛班升级失败');
 st=G.getState();
 check(st.schoolClass===2,'没有升到竞赛班');
