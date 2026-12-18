@@ -70,12 +70,15 @@ const addCoach = (level) => { st().coachList = [{ id: 'co1', name: '测试教练
   for (const diff of ['semi', 'final']) {
     paper = API.makePaper(MODS.slice(), diff, {});
     const expQ = paper.filter(q => q.special === 'experiment');
-    check(paper.reduce((n, q) => n + q.points, 0) === 320, diff + ' 卷总分不是 320');
-    check(expQ.length > 0 && expQ.reduce((n, q) => n + q.points, 0) === 80, diff + ' 实验题不是 80 分');
+    const thQ = paper.filter(q => q.special !== 'experiment');
+    check(thQ.reduce((n, q) => n + q.points, 0) === 320, diff + ' 理论总分不是 320');
+    check(paper.reduce((n, q) => n + q.points, 0) === 400, diff + ' 整卷总分不是 400');
+    check(expQ.length === 4 && new Set(expQ.map(q => q.parentNo)).size === 2 && expQ.reduce((n, q) => n + q.points, 0) === 80, diff + ' 实验题不是 2 道大题共 80 分');
     check(expQ.every(q => q.module === EXP && q.style == null), diff + ' 实验题模块/风格不对');
   }
-  paper = API.makePaper(MODS.slice(), 'prelim', {});
-  check(paper.every(q => q.special !== 'experiment'), '预赛出现了实验题');
+  // 训练类预赛（综合考）在实验解锁后也含实验；市预赛/模块考通过 noExperiment 保持理论 320
+  paper = API.makePaper(MODS.slice(), 'prelim', { noExperiment: true });
+  check(paper.every(q => q.special !== 'experiment'), 'noExperiment 预赛仍出现了实验题');
   paper = API.makePaper(MODS.slice(), 'semi', { noExperiment: true });
   check(paper.every(q => q.special !== 'experiment'), 'noExperiment 参数没有生效');
   // 决赛才含新增模块（第 3 代生效后）

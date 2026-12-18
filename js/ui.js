@@ -13,7 +13,8 @@
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
     profOf, styleProfOf, unlockedStyles, affinityOf, affinityPracticeOf, affinityKnown, bestDrillStyle, rotatingStyleFor, rotatingModuleFor, memLevelOf,
     coachBonus, bankBonus,
-    campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, availableModules,
+    campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, experimentAvailable, availableModules,
+    paperMax, paperTheoryMax, paperExperimentMax, paperHasExperiment, EXAM_MAX, THEORY_MAX, FULL_MAX, EXPERIMENT_MAX,
     labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, facilityRestoreQuote, labUpgradeQuote, labRestoreQuote, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
@@ -1854,23 +1855,24 @@
         const mid = TIER_MEAN[tl] || 0.5;
         return (d.state === 'approx' || d.state === 'exact') && d.shown != null ? d.shown : mid;
       };
+      const examMaxNow = isModule ? EXAM_MAX : (experimentAvailable() ? FULL_MAX : EXAM_MAX);
       const ests = takers.map(t => {
         const rate = pool.reduce((n, m) => n + rateOf(t, m), 0) / pool.length;
-        const score = Math.round(rate * EXAM_MAX);
+        const score = Math.round(rate * examMaxNow);
         const band = Math.max(12, Math.round(score * bandOf(t)));
         return {
           name: t.name,
           lo: Math.max(0, score - band),
-          hi: Math.min(EXAM_MAX, score + band),
-          xp: Math.round(diff.base * fitCurve(score / EXAM_MAX) * examMul(t, isModule ? mod : null))
+          hi: Math.min(examMaxNow, score + band),
+          xp: Math.round(diff.base * fitCurve(score / examMaxNow) * examMul(t, isModule ? mod : null))
         };
       });
 
-      lines.push(`目标：<b>全体 ${takers.length} 人</b>${isModule ? ` · ${esc(mod)}` : '（全科）'} · ${diff.name}卷（${diff.desc}）`);
+      lines.push(`目标：<b>全体 ${takers.length} 人</b>${isModule ? ` · ${esc(mod)}` : '（全科）'} · ${diff.name}卷（${diff.desc}）${!isModule && experimentAvailable() ? ' · 理论320+实验80（总分400）' : ' · 理论320'}`);
       lines.push('预计得分：' + ests.map(e => `${esc(e.name)} <b>${e.lo}~${e.hi}</b>`).join(' · ') + ' <span class="muted">（按观测估计，实际会有波动）</span>');
       const xs = ests.map(e => e.xp);
       lines.push(`预计提升：每人约 +${Math.min(...xs)} ~ +${Math.max(...xs)} XP（合计约 +${xs.reduce((n, v) => n + v, 0)}）`);
-      lines.push(`压力：约 +${diff.stress} ~ ${diff.stress - Math.round(EXAM_STRESS_PER_SCORE * EXAM_MAX)}（考得越高压力越小）`);
+      lines.push(`压力：约 +${diff.stress} ~ ${diff.stress - Math.round(EXAM_STRESS_PER_SCORE * examMaxNow)}（考得越高压力越小）`);
       const heat = state.heat[examHeatKey(a)] || 0;
       if (heat > 0) {
         const factor = heatRule(uiState.diff).curve(heat);
@@ -2581,16 +2583,18 @@
       const v = measureDisplay(s, m).shown;
       return n + (v == null ? 0.5 : v);
     }, 0) / MODULES.length;
+    const mockMaxNow = experimentAvailable() ? FULL_MAX : EXAM_MAX;
     const estimate = healthy.length
-      ? Math.round(healthy.reduce((n, s) => n + estOf(s) * EXAM_MAX, 0) / healthy.length)
+      ? Math.round(healthy.reduce((n, s) => n + estOf(s) * mockMaxNow, 0) / healthy.length)
       : 0;
     const nwInfo = weekInfo(nextMock);
     const mockWhen = nextMock === state.week
       ? `本月结算时进行第 ${nextMock / MOCK_INTERVAL} 次模拟考`
       : `下次模拟考：${nwInfo.label} ${nwInfo.halfName}（还有 ${nextMock - state.week} 回合）`;
-    const mLine = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
-    const mockHint = `${mockWhen} · 达标 ${mLine} · 优秀 ${mLine + 60} · 当前预估 <b class="${estimate >= mLine ? 'est-ok' : 'est-bad'}">${estimate}</b>`;
-    const subLeft = Math.max(0, (typeof SUBSIDY !== 'undefined' ? SUBSIDY.early.weeks : 48) - state.week + 1);
+    const mockK = mockMaxNow / EXAM_MAX;
+    const mLine = Math.round((MOCK_LINES[schoolTier()] || MOCK_LINES[0]) * mockK);
+    const mockHint = `${mockWhen} · 达标 ${mLine} · 优秀 ${mLine + Math.round(60 * mockK)} · 当前预估（仅理论） <b class="${estimate >= mLine ? 'est-ok' : 'est-bad'}">${estimate}</b>`;
+    const subLeft = Math.max(0, (typeof SUBSIDY !== 'undefined' ? SUBSIDY.early.weeks : 72) - state.week + 1);
     const subLine = subLeft > 0 ? `<br>教育局补贴期：剩 ${subLeft} 回合 · 本周 +¥${newbieSubsidy(state)}` : '';
     return `
       <div class="card week-card" id="weekCard">
@@ -3487,7 +3491,7 @@
       + '<div class="rv-money">' + (moneyRows || '<div><span>本场无奖金</span><b>+¥0</b></div>') + '<div class="rv-sum"><span>本场合计（含 ×1.25 结算）</span><b>+¥' + (rec.reward || 0) + '</b></div></div>'
       + (rec.bonus ? '<div class="rv-bonus-note">奖金发放：即发 40% <b>¥' + (rec.bonus.immediate || 0).toLocaleString('zh-CN') + '</b>；其余 60% <b>¥' + (rec.bonus.pool || 0).toLocaleString('zh-CN') + '</b> 分 ' + (rec.bonus.months || 12) + ' 个月发放（每月约 <b>¥' + (rec.bonus.per || 0).toLocaleString('zh-CN') + '</b>' + (rec.bonus.remainder ? '，末期含尾差 ¥' + rec.bonus.remainder.toLocaleString('zh-CN') : '') + '），每月月初到账；待发金额见顶部「待发奖金」。</div>' : '')
       + (artHtml ? '<div class="live-sec">里程碑</div>' + artHtml : '')
-      + '<div class="rv-note">' + (isNation ? '全国决赛放榜：金牌 / 银牌 / 铜牌线 + 集训队名单，并播放对应的里程碑插画。' : '省复赛放榜：省一 / 省二 / 省队线；晋级者进入全国决赛。') + ((rec.paper || []).some(q => q && (q.special === 'experiment' || q.module === '实验操作')) ? '<br>卷面含实验操作 80 分：理论 240 分（3 小时）+ 实验 80 分（独立 1 小时，2~3 题）。' : '') + '</div>'
+      + '<div class="rv-note">' + (isNation ? '全国决赛放榜：金牌 / 银牌 / 铜牌线 + 集训队名单，并播放对应的里程碑插画。' : '省复赛放榜：省一 / 省二 / 省队线；晋级者进入全国决赛。') + ((rec.paper || []).some(q => q && (q.special === 'experiment' || q.module === '实验操作')) ? '<br>卷面：理论 320 分（3 小时）+ 实验 80 分（独立 1 小时，2 道实验大题），总分 400。' : '') + '</div>'
       + '</div></div>'
       + '<div class="live-foot"><span class="live-hint">放榜结束后可回看直播过程，或进入成绩单继续游戏。</span>'
       + '<button class="btn-ghost" type="button" data-live-again="1">回看直播</button>'
@@ -4702,24 +4706,32 @@
       `名单右侧的「组」下拉可以把学生调到别的组；不同组的体力、安排互不影响。复习是<b>全队同修</b>（可选单模块或全模块），效果随等级上升后趋稳。` +
       `知识课前期最划算，学生等级越高收益越低（D 100% → S 72%）；习题课全队练熟练度与风格（4 种模式，风格初始解锁 4 个），只上课不做题熟练度会掉；外培要选难度（标称会上下浮动一档），<b>难度略高于学生水平时最有效</b>，还可以选“全模块”。` +
       `单人行动时其余人会顺带自习（收益低、不额外耗体力）。周结算时压力 <b>超过 ${STRESS_MAX}</b> 会病倒；压力 >=${STRESS_HIGH} 时学习收益打八折。` +
-      `考试是<b>全队同考一张卷</b>（6–8 题、满分 ${EXAM_MAX}），可选预赛 / 复赛 / 决赛；` +
+      `考试是<b>全队同考一张卷</b>（理论 5~8 道综合大题、满分 320；实验解锁后综合卷再加实验 80、总分 400），可选预赛 / 复赛 / 决赛；` +
       `收益看“难度与水平的匹配度”，考得太顺或考崩了都不长进，考崩还会额外加压。<b>同一档同一模块连续买卷会涨价</b>：预赛会逐渐稳定、复赛近线性、决赛越涨越快，停手后按档位缓慢回落。` +
-      `模拟考每个月一次，按年级分卷：每届第 1~4 次预赛、第 5~12 次复赛、之后决赛，本年级平均 >= 当前生源达标线 奖 +${MOCK_BONUS}、>= 达标线+60 奖 +${MOCK_BONUS_EXCELLENT}，不达标不扣钱。` +
+      `模拟考每个月一次，按年级分卷：每届第 1~4 次预赛、第 5~12 次复赛、之后决赛，本年级平均 >= 当前生源达标线（实验解锁后分数按 400 分制同步换算）奖 +${MOCK_BONUS}、>= 达标线+60（同比例换算）奖 +${MOCK_BONUS_EXCELLENT}，不达标不扣钱。` +
       `进度保存在浏览器 <code>localStorage</code>，刷新不丢。` + '</div></details>';
   }
 
   /* ============================== 启动 ============================== */
+
+  function paperSummaryLine(paper) {
+    if (!Array.isArray(paper) || !paper.length) return '';
+    const mx = paperMax(paper);
+    const th = paper.filter(q => q.section !== 'experiment');
+    const ex = paper.filter(q => q.section === 'experiment');
+    const groupCount = arr => new Set(arr.map(q => (q.parentNo != null ? q.parentNo : q.no))).size;
+    const bits = [];
+    if (th.length) bits.push(`理论 ${groupCount(th)} 道大题 · ${th.length} 小问 · ${paperTheoryMax(paper)} 分`);
+    if (ex.length) bits.push(`实验 ${groupCount(ex)} 道大题 · ${ex.length} 小问 · ${paperExperimentMax(paper)} 分`);
+    return `本卷 <b>${bits.join(' + ')}</b>（总分 ${mx}）`;
+  }
 
   function renderExamCard() {
     const e = state.lastExam;
     if (!e) return '';
 
     const paper = Array.isArray(e.paper) ? e.paper : [];
-    const paperMin = paper.length ? Math.min(...paper.map(q => q.points)) : 0;
-    const paperMax = paper.length ? Math.max(...paper.map(q => q.points)) : 0;
-    const paperLine = paper.length
-      ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
-      : '';
+    const paperLine = paperSummaryLine(paper);
     const chips = paper.length
       ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
       : '';
@@ -4737,19 +4749,14 @@
 
     if (e.kind === 'mock') {
       const groups = Array.isArray(e.groups) ? e.groups : [];
-      const line = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
-      const excellentLine = line + 60;
-
       body = groups.map(g => {
         const paper = Array.isArray(g.paper) ? g.paper : [];
-        const paperMin = paper.length ? Math.min(...paper.map(q => q.points)) : 0;
-        const paperMax = paper.length ? Math.max(...paper.map(q => q.points)) : 0;
-        const paperLine = paper.length
-          ? `本卷 <b>${paper.length}</b> 题 · 满分 ${EXAM_MAX} · 每题 ${paperMin === paperMax ? paperMin : paperMin + '–' + paperMax} 分`
-          : '';
+        const paperLine = paperSummaryLine(paper);
         const chips = paper.length
           ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
           : '';
+        const line = typeof g.line === 'number' ? g.line : Math.round((MOCK_LINES[schoolTier()] || MOCK_LINES[0]) * (paperMax(paper) / EXAM_MAX));
+        const excellentLine = typeof g.excellentLine === 'number' ? g.excellentLine : line + Math.round(60 * (paperMax(paper) / EXAM_MAX));
         const rows = g.entries.map(en => `
           <div class="contest-item">
             <div class="ci-name">${esc(en.name)}${typeof en.rank === 'number' ? `<span class="ci-rank">全省第 ${en.rank}</span>` : ''}</div>
@@ -4766,7 +4773,7 @@
           <div class="mock-group">
             <div class="exam-banner ${g.pass ? 'ok' : 'flat'}">
               <b>${g.grade} · ${DIFFS[g.diff].name}</b>${typeof g.rank === 'number' ? ` · 全省最好 <b>${esc(g.rankName || '—')}</b> 第 <b>${g.rank} / ${g.rankTotal}</b>` : ''}${rankDeltaTxt}
-              <br><span class="note">本年级平均 ${g.avg} / ${EXAM_MAX}（只用于达标奖励）· 达标线 ${line} · 优秀线 ${excellentLine}</span>
+              <br><span class="note">本年级平均 ${g.avg} / ${paperMax(paper)}（只用于达标奖励）· 达标线 ${line} · 优秀线 ${excellentLine}</span>
               <br>${g.excellent
                 ? `优秀 <b class="up">+¥${MOCK_BONUS_EXCELLENT}</b>`
                 : g.pass

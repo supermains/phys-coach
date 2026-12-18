@@ -206,14 +206,14 @@ G.reset({ neutral: true });
   check(er3.sessions.length === 2 && er3.ticks === 48 && er3.students[0].frames[47].score === 180, '实验 2 题（40+40）回放不一致');
 }
 
-/* ---------- 引擎：实验题 2~3 题、总分 80；理论 240 + 实验 80 = 320；周内考试含实验时回放分两段 ---------- */
+/* ---------- 引擎：实验 2 道大题（4 小问）共 80；理论 320 + 实验 80 = 400；周内考试含实验时回放分两段 ---------- */
 {
   const API = E;
   G.reset({ neutral: true });
   const st = G.getState();
   const y5 = API.effectiveWeekOfGen(2) + 1;
   st.week = y5;
-  let counts = { 2: 0, 3: 0 }, badSum = 0, badTheory = 0, badTotal = 0;
+  let counts = { 4: 0 }, badSum = 0, badTheory = 0, badTotal = 0;
   const MODS = ['力学', '电磁学', '热学', '光学', '近代物理'];
   for (let i = 0; i < 24; i++) {
     const p = API.makePaper(MODS.slice(), 'semi', {});
@@ -221,15 +221,14 @@ G.reset({ neutral: true });
     const thQ = p.filter(q => q.special !== 'experiment');
     counts[expQ.length] = (counts[expQ.length] || 0) + 1;
     if (expQ.reduce((n, q) => n + q.points, 0) !== 80) badSum++;
-    if (thQ.reduce((n, q) => n + q.points, 0) !== 240) badTheory++;
-    if (p.reduce((n, q) => n + q.points, 0) !== 320) badTotal++;
+    if (thQ.reduce((n, q) => n + q.points, 0) !== 320) badTheory++;
+    if (p.reduce((n, q) => n + q.points, 0) !== 400) badTotal++;
     if (!expQ.every(q => q.points > 0 && q.style == null && q.module === (G.constants.EXPERIMENT.module || '实验操作'))) badSum++;
   }
-  check(counts[2] > 0 && counts[3] > 0, `实验题应为 2~3 题随机：2 题 ${counts[2]} 次，3 题 ${counts[3]} 次`);
-  check(Object.keys(counts).every(k => k === '2' || k === '3'), '出现了非 2~3 题的实验题数量：' + JSON.stringify(counts));
+  check(counts[4] > 0 && Object.keys(counts).length === 1, `实验应为 2 道大题 ×2 小问（4 小问）：` + JSON.stringify(counts));
   check(badSum === 0, '实验题总分不是 80 / 题目字段不对');
-  check(badTheory === 0, '含实验时理论题总分不是 240');
-  check(badTotal === 0, '整卷总分不是 320');
+  check(badTheory === 0, '含实验时理论题总分不是 320');
+  check(badTotal === 0, '整卷总分不是 400');
 
   // 周内综合考试（复赛难度，改革后）也含实验题 → 回放两段
   const st2 = G.getState();
@@ -240,7 +239,7 @@ G.reset({ neutral: true });
   G.act('fullExam', '力学', st2.students[0].id);
   const ex = G.getState().lastExam;
   const exExp = (ex.paper || []).filter(q => q.special === 'experiment');
-  check(exExp.length >= 2 && exExp.length <= 3 && exExp.reduce((n, q) => n + q.points, 0) === 80, '周内综合考试实验题配置不对');
+  check(exExp.length === 4 && new Set(exExp.map(q => q.parentNo)).size === 2 && exExp.reduce((n, q) => n + q.points, 0) === 80, '周内综合考试实验题配置不对');
   const exRep = E.buildLiveReplay('exam', ex, {});
   check(exRep.sessions.length === 2 && exRep.ticks === 48 && exRep.durationMin === 240, '含实验的周内考试回放没有分两段（理论 180 + 实验 60）');
   for (const en of ex.entries) {

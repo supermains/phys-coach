@@ -213,14 +213,41 @@
 
   // 全省/全国的其他选手（虚拟），你的学生要和这些人一起排名
 
-  function virtualScores(n, mean, sd) {
+  function virtualScores(n, mean, sd, maxScore) {
+    const cap = maxScore || EXAM_MAX;
     const arr = [];
     for (let i = 0; i < n; i++) {
       const bell = (Math.random() + Math.random() + Math.random() + Math.random()) / 4 - 0.5;
-      arr.push(Math.max(0, Math.min(EXAM_MAX, Math.round(mean + bell * sd * FIELD_BELL_SCALE))));
+      arr.push(Math.max(0, Math.min(cap, Math.round(mean + bell * sd * FIELD_BELL_SCALE))));
     }
     return arr;
   }
+
+  // ---- 试卷满分/结构 helper（v9.37：理论 320；实验解锁后综合卷 +80 = 400） ----
+  function paperMax(paper) {
+    if (!Array.isArray(paper)) return EXAM_MAX;
+    const sum = paper.reduce((n, q) => n + (q && q.points ? q.points : 0), 0);
+    return sum > 0 ? sum : EXAM_MAX;
+  }
+  function paperTheoryMax(paper) {
+    if (!Array.isArray(paper)) return 0;
+    return paper.filter(q => q.section !== 'experiment').reduce((n, q) => n + (q.points || 0), 0);
+  }
+  function paperExperimentMax(paper) {
+    if (!Array.isArray(paper)) return 0;
+    return paper.filter(q => q.section === 'experiment').reduce((n, q) => n + (q.points || 0), 0);
+  }
+  function paperHasExperiment(paper) {
+    return Array.isArray(paper) && paper.some(q => q.section === 'experiment');
+  }
+  /** 取当前卷种/代际对应的考场分布；理论-only 用公开校准的 .theory，实验解锁后用顶层。 */
+  function contestFieldFor(id, withExperiment) {
+    const f = CONTEST_FIELDS[id];
+    if (!f) return f;
+    if (withExperiment || !f.theory) return f;
+    return Object.assign({}, f, f.theory);
+  }
+  function examScale(paper) { return paperMax(paper || []); }
 
   function naturalRoute(stu) {
     return Math.max(0, Math.min(1, (1.4 - (stu.disposition || 1)) / 1.2));
@@ -632,7 +659,7 @@
     const k = knowledgeRate(stu, q.module);
     const p = Math.max(0, Math.min(1, profOf(stu, q.module) / 100));
     const profMul = 0.85 + 0.30 * p;
-    let rate = k * profMul - DIFF_PENALTY[q.tier];
+    let rate = k * profMul - DIFF_PENALTY[q.tier] - (typeof EXAM_DIFFICULTY_ADD === 'number' ? EXAM_DIFFICULTY_ADD : 0);
     if (withNoise) rate += rnd(-1, 1) * EXAM_NOISE * (1 - EXAM_NOISE_PROF * p);
     rate = Math.max(0, Math.min(1, rate));
     if (q.style) rate = Math.max(0, Math.min(1, rate * styleMulFor(stu, q.style)));
@@ -1045,12 +1072,14 @@
   }
 
   /** 赛场顶尖席位：用 ace 替换虚拟精英 */
-  function contestAces() {
+  function contestAces(maxScore) {
     ensureSchools();
+    const cap = maxScore || EXAM_MAX;
+    const k = cap / EXAM_MAX;
     return state.schools.list.slice()
       .sort((a, b) => b.ace.power - a.ace.power)
       .slice(0, 5)
-      .map(x => ({ name: x.ace.name, school: x.name, power: x.ace.power, score: Math.max(0, Math.min(EXAM_MAX, Math.round(205 + (x.ace.power - 60) * 1.52 + rnd(-8, 8)))) }));
+      .map(x => ({ name: x.ace.name, school: x.name, power: x.ace.power, score: Math.max(0, Math.min(cap, Math.round((205 + (x.ace.power - 60) * 1.52 + rnd(-8, 8)) * k))) }));
   }
 
   /** 本月拨款报价（纯预测：只读当前状态，不发钱、不记日志、不改 lastFundingMonth） */
@@ -2386,39 +2415,35 @@
   }
 
   /**
-   * 生成一份卷子：6~8 题，满分 320，分值尽量均分（余数逐题 +1，不强制 5 的倍数）。
-   * modulePool 决定题目分配给哪些模块（模块考只给一个，综合考给五个）。
+   * 生成一份理论综合卷：5~8 道大题，每题总分是 5 的倍数，合计严格 320；
+   * 每道大题 2~4 个小问，小问分步给分（小问分值也是 5 的倍数）。
+   * 综合卷在实验解锁后另加 2 道实验大题 ×40=80（同样 5 的倍数），总分 400；
+   * 模块考/市预赛通过 {noExperiment:true} 保持纯理论 320。
    */
   function makePaper(modulePool, diffId, opts) {
     const diff = DIFFS[diffId] || DIFFS.prelim;
     const stage = diff.id;
     const o = opts || {};
     const gen = reformInfo().gen;
-    const expOn = !o.noExperiment && experimentAvailable() && stage !== 'prelim';
-    const totalNormal = EXAM_MAX - (expOn ? EXPERIMENT.points : 0);
-    const n = 6 + Math.floor(Math.random() * 3);
-    const base = Math.floor(totalNormal / n);
-    const points = new Array(n).fill(base);
-    let rest = totalNormal - base * n;
-    for (let i = 0; rest > 0 && i < n; i++) { points[i] += 1; rest -= 1; }
-
+    const expOn = !o.noExperiment && experimentAvailable();
+    const pool = (modulePool && modulePool.length ? modulePool : MODULES);
     const weightStage = stage === 'final' ? 'nation' : stage;
     const stageWeights = MODULE_WEIGHTS[weightStage] || MODULE_WEIGHTS.prelim;
     const styleWeights = STYLE_WEIGHTS[weightStage] || STYLE_WEIGHTS.prelim;
     const styles = examStyles().filter(st => styleWeights[st.id]);
     const pickModule = () => {
-      const pool = (modulePool && modulePool.length ? modulePool : MODULES).filter(m => {
+      const list = pool.filter(m => {
         const extra = EXTRA_MODULES.find(e => e.id === m);
         if (extra) return stage === 'final' && extra.gen <= gen;
         if (m === EXPERIMENT.module) return false;
         return true;
       });
-      const list = pool.length ? pool : MODULES;
+      const use = list.length ? list : MODULES;
       let total = 0;
-      const ws = list.map(m => { const w = (stageWeights[m] || 0.05) * contentAgeMul(moduleGen(m)); total += w; return w; });
+      const ws = use.map(m => { const w = (stageWeights[m] || 0.05) * contentAgeMul(moduleGen(m)); total += w; return w; });
       let r = Math.random() * total;
-      for (let i = 0; i < list.length; i++) { r -= ws[i]; if (r <= 0) return list[i]; }
-      return list[list.length - 1];
+      for (let i = 0; i < use.length; i++) { r -= ws[i]; if (r <= 0) return use[i]; }
+      return use[use.length - 1];
     };
     const pickStyle = (module) => {
       const pool = styles.filter(st => stage === 'prelim' || affinityOf(st.id, module) >= AFFINITY_EXAM_MIN);
@@ -2429,33 +2454,59 @@
       for (let i = 0; i < use.length; i++) { r -= ws[i]; if (r <= 0) return use[i].id; }
       return use[use.length - 1].id;
     };
+    // 把 totalUnits 个 5 分单位分给 count 个小问/题目：正整数、随机、合计严格守恒
+    const splitUnits = (totalUnits, count) => {
+      const arr = new Array(count).fill(Math.floor(totalUnits / count));
+      let rem = totalUnits - arr[0] * count;
+      for (let i = 0; rem > 0; i = (i + 1) % count, rem--) arr[i]++;
+      return arr;
+    };
 
-    // 正式比赛（省复赛/全国决赛）：整卷难度档位均衡分配（各档出现次数尽量相等，再打乱），
-    // 避免整卷偏易/偏难造成分数大幅抖动，也让固定切线真正可比；模拟考/模块考仍逐题随机档位。
-    let tierPool = null;
-    if (o.contest) {
-      tierPool = [];
-      for (let i = 0; i < n; i++) tierPool.push(diff.tiers[i % diff.tiers.length]);
-      for (let i = tierPool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tt = tierPool[i]; tierPool[i] = tierPool[j]; tierPool[j] = tt; }
-    }
-    const qs = points.map((p, i) => {
-      const module = pickModule();
-      return { no: i + 1, module, style: pickStyle(module), points: p, tier: tierPool ? tierPool[i] : diff.tiers[Math.floor(Math.random() * diff.tiers.length)] };
-    });
-    if (expOn) {
-      // 实验考试：2~3 道题，总分固定 80 分（2 题 40+40；3 题 27+27+26）
-      const expCount = 2 + (Math.random() < 0.5 ? 1 : 0);
-      const basePts = Math.floor(EXPERIMENT.points / expCount);
-      const expPts = new Array(expCount).fill(basePts);
-      let expRest = EXPERIMENT.points - basePts * expCount;
-      for (let i = 0; expRest > 0; i++, expRest--) expPts[i] += 1;
-      expPts.forEach((pts) => {
-        qs.push({ no: qs.length + 1, module: EXPERIMENT.module, style: null, points: pts, tier: diff.tiers[Math.floor(Math.random() * diff.tiers.length)], special: 'experiment' });
+    const theoryCount = 5 + Math.floor(Math.random() * 4);       // 5~8 道大题
+    const problemUnits = splitUnits(THEORY_MAX / 5, theoryCount); // 共 64 个 5 分单位
+    const qs = [];
+    let theorySubNo = 0;
+    problemUnits.forEach((units, pi) => {
+      const totalPoints = units * 5;
+      const partCount = 2 + Math.floor(Math.random() * 3);       // 2~4 小问
+      const partUnits = splitUnits(units, partCount).sort((a, b) => a - b);
+      const mainModule = pickModule();
+      partUnits.forEach((pu, si) => {
+        const module = (si > 0 && pool.length > 1 && Math.random() < 0.38) ? pickModule() : mainModule;
+        qs.push({
+          no: `${pi + 1}(${si + 1})`, parentNo: pi + 1, subNo: si + 1,
+          section: 'theory', module, style: pickStyle(module),
+          points: pu * 5, problemPoints: totalPoints, tier: null
+        });
+        theorySubNo++;
       });
+    });
+    // 正式比赛保持整卷难度可控：所有理论小问的难度档尽量均衡后打乱；模拟/模块考逐小问随机档位
+    if (o.contest) {
+      const tierPool = [];
+      for (let i = 0; i < theorySubNo; i++) tierPool.push(diff.tiers[i % diff.tiers.length]);
+      shuffle(tierPool);
+      qs.forEach((q, i) => { q.tier = tierPool[i]; });
+    } else {
+      qs.forEach(q => { q.tier = diff.tiers[Math.floor(Math.random() * diff.tiers.length)]; });
+    }
+    if (expOn) {
+      // 实验考试：2 道大题 ×40 分（2 小问；小问分值 5 的倍数），合计 80；无风格
+      for (let ei = 0; ei < 2; ei++) {
+        const parentNo = theoryCount + ei + 1;
+        const partUnits = splitUnits(EXPERIMENT.points / 5 / 2, 2).sort((a, b) => a - b);
+        partUnits.forEach((pu, si) => {
+          qs.push({
+            no: `${parentNo}(${si + 1})`, parentNo, subNo: si + 1,
+            section: 'experiment', module: EXPERIMENT.module, style: null,
+            points: pu * 5, problemPoints: EXPERIMENT.points / 2,
+            tier: diff.tiers[Math.floor(Math.random() * diff.tiers.length)], special: 'experiment'
+          });
+        });
+      }
     }
     return qs;
   }
-
   function scoreQuestion(stu, q, marks) {
     if (hasTalent(stu, 'mental_math') && Math.random() < BLANK_CHANCE) {
       if (marks && Array.isArray(marks.blanks)) marks.blanks.push(q.no);
@@ -2468,12 +2519,9 @@
   /** 用同一张卷子给一个学生打分（marks 只记录真实触发，不改变计分与随机数顺序） */
   function scorePaper(stu, paper, isMock) {
     const marks = { blanks: [], stageFright: 1, adrenaline: 1 };
+    const maxScore = paperMax(paper);
     const questions = paper.map(q => ({
-      no: q.no,
-      module: q.module,
-      style: q.style,
-      tier: q.tier,
-      points: q.points,
+      ...q,
       score: scoreQuestion(stu, q, marks)
     }));
     let total = questions.reduce((n, q) => n + q.score, 0);
@@ -2481,7 +2529,7 @@
     let mul = 1;
     if (hasTalent(stu, 'stage_fright')) { marks.stageFright = rnd(0.9, 0.95); mul *= marks.stageFright; }
     if (isMock && hasTalent(stu, 'adrenaline')) { marks.adrenaline = rnd(1.05, 1.15); mul *= marks.adrenaline; }
-    total = Math.max(0, Math.min(EXAM_MAX, Math.round(total * mul)));
+    total = Math.max(0, Math.min(maxScore, Math.round(total * mul)));
     const partMods = [...new Set(questions.map(q => q.module))];
     const parts = partMods.map(m => {
       const qs = questions.filter(q => q.module === m);
@@ -2491,8 +2539,12 @@
         score: qs.reduce((n, q) => n + q.score, 0)
       };
     }).filter(p => p.points > 0);
+    const theoryScore = Math.max(0, Math.min(THEORY_MAX, Math.round(questions.filter(q => q.section !== 'experiment').reduce((n, q) => n + q.score, 0) * mul)));
+    const experimentScore = paperHasExperiment(paper)
+      ? Math.max(0, Math.min(EXPERIMENT_MAX, Math.round(questions.filter(q => q.section === 'experiment').reduce((n, q) => n + q.score, 0) * mul)))
+      : 0;
 
-    return { total, questions, parts, marks };
+    return { total, max: maxScore, theoryScore, experimentScore, questions, parts, marks };
   }
 
   function withTags(stu, questions) {
@@ -2501,19 +2553,20 @@
       const exp = Math.round(q.points * rate);
       const swing = Math.max(2, Math.round(q.points * 0.08));
       const tag = q.score >= exp + swing ? 'up' : (q.score <= exp - swing ? 'down' : '');
-      return { no: q.no, module: q.module, style: q.style, tier: q.tier, points: q.points, score: q.score, exp, tag };
+      return { ...q, exp, tag };
     });
   }
 
-  function expectedScoreFor(stu, modulePool, diffId) {
+  function expectedScoreFor(stu, modulePool, diffId, maxScore) {
     const diff = DIFFS[diffId] || DIFFS.prelim;
+    const max = maxScore || EXAM_MAX;
     const penalty = diff.tiers.reduce((n, t) => n + DIFF_PENALTY[t], 0) / diff.tiers.length;
     const styles = unlockedStyles();
     const styleMul = styles.reduce((n, st) => n + styleMulFor(stu, st.id), 0) / (styles.length || 1);
     const km = modulePool.reduce((n, m) => n + knowledgeRate(stu, m), 0) / (modulePool.length || 1);
     const pm = modulePool.reduce((n, m) => n + profOf(stu, m) / 100, 0) / (modulePool.length || 1);
-    const rate = km * (0.85 + 0.30 * pm) - penalty;
-    return Math.max(0, Math.min(EXAM_MAX, Math.round(rate * styleMul * EXAM_MAX)));
+    const rate = km * (0.85 + 0.30 * pm) - penalty - (typeof EXAM_DIFFICULTY_ADD === 'number' ? EXAM_DIFFICULTY_ADD : 0);
+    return Math.max(0, Math.min(max, Math.round(rate * styleMul * max)));
   }
 
   /** 学生五科的平均等级，用于综合考试预览 */
@@ -2528,7 +2581,8 @@
     const diffId = uiState.diff;
     const diff = DIFFS[diffId] || DIFFS.prelim;
     const pool = isModule ? [mod] : shuffle(MODULES);
-    const paper = makePaper(pool, diffId, {});
+    const paper = makePaper(pool, diffId, { noExperiment: isModule });
+    const maxScore = paperMax(paper);
     const takers = healthyStudents();
 
     const entries = takers.map(stu => {
@@ -2537,7 +2591,7 @@
       const parts = res.parts;
 
       // 得分率越靠近 55%，学到的越多；考得太顺或崩了都不长进
-      const fit = fitCurve(total / EXAM_MAX);
+      const fit = fitCurve(total / maxScore);
       const xpTotal = Math.round(diff.base * fit * examMul(stu, isModule ? mod : null));
       const sumScore = parts.reduce((n, p) => n + p.score, 0) || 1;
       const gains = parts.map(p => {
@@ -2575,7 +2629,7 @@
 
       // 考得差压力大，考得好可以减压；考崩了额外加一层
       let stressDelta = Math.round(diff.stress - EXAM_STRESS_PER_SCORE * total);
-      if (total / EXAM_MAX < EXAM_LOW_RATIO) stressDelta += EXAM_LOW_EXTRA_STRESS;
+      if (total / maxScore < EXAM_LOW_RATIO) stressDelta += EXAM_LOW_EXTRA_STRESS;
       coachAddStress(stu, stressDelta);
       stu.weekActs = (stu.weekActs || 0) + 1;
 
@@ -2603,10 +2657,10 @@
     const title = isModule ? `模块考试「${mod}」· ${diff.name}` : `综合考试 · ${diff.name}`;
     const avg = Math.round(entries.reduce((n, e) => n + e.total, 0) / entries.length);
 
-    state.lastExam = { kind: a.exam, week: state.week, title, paper, diff: diffId, entries };
+    state.lastExam = { kind: a.exam, week: state.week, title, paper, diff: diffId, entries, max: maxScore };
 
-    pushLog(`${title} ${entries.map(e => `${e.name} [[b:${e.total}]]（知识 +${e.gain} · 熟练 +${e.profGain} · 风格 +${e.styleGain}）`).join(' · ')}，全队平均 ${avg}/${EXAM_MAX}`);
-    setMsg(`${title}结束：全队平均 ${avg} / ${EXAM_MAX}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} 知识 XP / ${entries.reduce((n, e) => n + e.profGain, 0)} 熟练 / ${entries.reduce((n, e) => n + e.styleGain, 0)} 风格。`, 'ok');
+    pushLog(`${title} ${entries.map(e => `${e.name} [[b:${e.total}]]（知识 +${e.gain} · 熟练 +${e.profGain} · 风格 +${e.styleGain}）`).join(' · ')}，全队平均 ${avg}/${maxScore}`);
+    setMsg(`${title}结束：全队平均 ${avg} / ${maxScore}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} 知识 XP / ${entries.reduce((n, e) => n + e.profGain, 0)} 熟练 / ${entries.reduce((n, e) => n + e.styleGain, 0)} 风格。`, 'ok');
   }
 
   /** 模拟考难度：4 次预赛 → 8 次复赛 → 之后决赛 */
@@ -2620,10 +2674,11 @@
    * 全省个体名次：把一个人的分数放进全省 MOCK_RANK.students 名选手的正态分布，
    * 返回名次（1 最好）。用 Abramowitz-Stegun 近似正态尾概率，避免查表。
    */
-  function mockRankOf(avg, diff) {
+  function mockRankOf(avg, diff, maxScore) {
     const R = MOCK_RANK;
-    const mu = (R.mu && R.mu[diff]) || R.mu.prelim;
-    const z = (avg - mu) / R.sigma;
+    const k = (maxScore || EXAM_MAX) / EXAM_MAX;
+    const mu = ((R.mu && R.mu[diff]) || R.mu.prelim) * k;
+    const z = (avg - mu) / (R.sigma * k);
     const az = Math.abs(z);
     const t = 1 / (1 + 0.2316419 * az);
     const poly = t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
@@ -2641,8 +2696,9 @@
       const v = measureDisplay(stu, m).shown;
       return n + (v == null ? 0.5 : v);
     }, 0) / MODULES.length;
-    const score = Math.round(rate * EXAM_MAX);
-    const rk = mockRankOf(score, d);
+    const mx = experimentAvailable() ? FULL_MAX : EXAM_MAX;
+    const score = Math.round(rate * mx);
+    const rk = mockRankOf(score, d, mx);
     return { sid: stu.id, name: stu.name, grade: gradeLabel(stu), score, rank: rk.rank, total: rk.total };
   }
 
@@ -2661,7 +2717,9 @@
       const v = measureDisplay(stu, m).shown;
       return n + (v == null ? 0.5 : v);
     }, 0) / MODULES.length;
-    const score = Math.round(rate * EXAM_MAX);
+    const withExp = id !== 'city' && experimentAvailable();
+    const scale = id === 'city' ? EXAM_MAX : (withExp ? FULL_MAX : THEORY_MAX);
+    const score = Math.round(rate * scale);
     let worst = 0;   // 0 精确 / 1 大概 / 2 粗估 / 3 印象
     MODULES.forEach(m => {
       const st = measureDisplay(stu, m).state;
@@ -2671,14 +2729,14 @@
     const band = [0.03, 0.08, 0.15, 0.22][worst];
     const conf = ['精确', '大概', '粗估', '印象'][worst];
     const lo = Math.max(0, Math.round(score * (1 - band)));
-    const hi = Math.min(EXAM_MAX, Math.round(score * (1 + band)));
+    const hi = Math.min(scale, Math.round(score * (1 + band)));
     if (id === 'city') {
       const line = (CONTESTS.find(c => c.id === 'city') || {}).line || 96;
       const sd = Math.max(8, score * band);
       const pass = Math.max(0, Math.min(1, qNorm((line - score) / sd)));
       return { id, kind: 'city', score, lo, hi, band, conf, line, pass };
     }
-    const f = CONTEST_FIELDS[id] || CONTEST_FIELDS.prov;
+    const f = contestFieldFor(id, withExp) || CONTEST_FIELDS.prov;
     const rankOf = (sc) => {
       let above = (f.n || 0) * qNorm((sc - f.mean) / f.sd);
       if (f.elite) above += f.elite.n * qNorm((sc - f.elite.mean) / f.elite.sd);
@@ -2835,7 +2893,8 @@
       const gen = reformInfo().gen;
       EXTRA_MODULES.forEach(e => { if (e.gen <= gen) contestPool.push(e.id); });
     }
-    const paper = makePaper(shuffle(contestPool), def.diff, { contest: true });
+    const paper = makePaper(shuffle(contestPool), def.diff, { contest: true, noExperiment: id === 'city' });
+    const maxScore = paperMax(paper);
     const results = pool.map(stu => {
       const base = scorePaper(stu, paper, false);
       // 正式比赛放大考试类正面天赋（肾上腺素）
@@ -2843,7 +2902,7 @@
       const scaled = base.questions.map(q => ({ ...q, score: Math.min(q.points, Math.round(q.score * amp)) }));
       const qs = withTags(stu, scaled);
       const route = routeContestMul(stu);
-      const total = Math.min(EXAM_MAX, Math.round(qs.reduce((n, q) => n + q.score, 0) * route));
+      const total = Math.min(maxScore, Math.round(qs.reduce((n, q) => n + q.score, 0) * route));
       return {
         sid: stu.id, name: stu.name, total, qs,
         // 直播回放用：只记录真实发生的触发，不参与计分
@@ -2854,7 +2913,7 @@
     }).sort((a, b) => b.total - a.total);
 
     let reward = 0;
-    const rec = { done: true, results, week: state.week };
+    const rec = { done: true, results, week: state.week, max: maxScore };
 
     if (id === 'city') {
       rec.passedIds = results.filter(r => r.total >= def.line).map(r => r.sid);
@@ -2875,11 +2934,11 @@
       }
       pushLog(`[[b:市预赛]]（达标 ${def.line}）：${results.map(r => `${r.name} ${r.total}`).join('、')}。晋级 ${rec.passedIds.length} 人。`);
     } else {
-      const field = CONTEST_FIELDS[id];
+      const field = contestFieldFor(id, paperHasExperiment(paper));
       const fieldMean = field ? field.mean + 0 : 0;
-      const baseScores = field ? virtualScores(field.n, fieldMean, field.sd) : [];
-      let eliteScores = field && field.elite ? virtualScores(field.elite.n, field.elite.mean, field.elite.sd) : [];
-      const aces = eliteScores.length ? contestAces() : [];
+      const baseScores = field ? virtualScores(field.n, fieldMean, field.sd, maxScore) : [];
+      let eliteScores = field && field.elite ? virtualScores(field.elite.n, field.elite.mean, field.elite.sd, maxScore) : [];
+      const aces = eliteScores.length ? contestAces(maxScore) : [];
       if (eliteScores.length && aces.length) {
         eliteScores = eliteScores.slice().sort((a, b) => b - a);
         aces.forEach((a, i) => { if (i < eliteScores.length) eliteScores[i] = a.score; });
@@ -2932,9 +2991,15 @@
       }
       const desc = (field && field.medal ? field.medal.map(([n]) => `${n} ${(buckets[n] || []).length} 人`).join('，') : (field && field.cuts ? field.cuts.map(([n]) => `${n} ${(buckets[n] || []).length} 人`).join('，') : ''));
 
-      const advPct = field ? field.advance : 0;   // 晋级人数固定，不再随机浮动
+      const advPct = field ? field.advance : 0;   // 晋级名额按总人数固定比例，不再随机浮动
       const cutRank = Math.max(1, Math.round(total * advPct));
-      const advanced = results.filter(r => r.rank <= cutRank);
+      const rankedQualified = results.filter(r => r.rank <= cutRank);
+      // 通用能力资格（不按生源来源）：省队须至少一科知识达到 S 档；县中生源最高 A，因此自然被挡在省队之外。
+      const hasSKnowledge = r => {
+        const stu = state.students.find(x => x.id === r.sid);
+        return !!(stu && MODULES.some(m => tierIndex(stu.xp[m] || 0) >= 4));
+      };
+      const advanced = id === 'prov' ? rankedQualified.filter(hasSKnowledge) : rankedQualified;
 
       if (id === 'prov') {
         rec.qualifiedIds = advanced.map(r => r.sid);
@@ -2952,7 +3017,7 @@
             addFame(Math.round(FAME_AWARD['省队'] * repMult(stu)), `${stu.name} 进省队 · ${gradeLabel(stu)}`);
           }
         });
-        pushLog(`[[b:省复赛]]（全省 ${total} 人）：${desc}。全省前 ${cutRank} 名进入全国决赛，晋级 ${advanced.length} 人。`);
+        pushLog(`[[b:省复赛]]（全省 ${total} 人）：${desc}。全省前 ${cutRank} 名中，达到省队资格（至少一科知识 S 档）并进入全国决赛的有 ${advanced.length} 人。`);
       } else {
         rec.teamIds = advanced.map(r => r.sid);
         const campSet = new Set(rec.teamIds);
@@ -3003,6 +3068,7 @@
       fieldSize: rec.fieldSize || 0, reward, bonus: rec.bonus || null, empty: false,
       aces: rec.aces || [],
       lines: rec.lines || [],
+      max: maxScore,
       paper: paper || null
     };
     state.contestHistory = state.contestHistory || [];
@@ -3048,7 +3114,7 @@
     const healthy = state.students.filter(s => !s.sick && !s.leave);
     if (!inv || inv.gate !== 'shot') return healthy;
     const ranked = healthy
-      .map(s => ({ s, rank: mockRankOf(expectedScoreFor(s, MODULES, 'final'), 'final').rank }))
+      .map(s => ({ s, rank: mockRankOf(expectedScoreFor(s, MODULES, 'final', experimentAvailable() ? FULL_MAX : EXAM_MAX), 'final', experimentAvailable() ? FULL_MAX : EXAM_MAX).rank }))
       .sort((a, b) => a.rank - b.rank);
     const gate = ranked.filter(x => x.rank <= 600).map(x => x.s);
     return gate.length ? gate : ranked.slice(0, 2).map(x => x.s);
@@ -3079,14 +3145,14 @@
     state.stamina = 0;
     state.inviteDone = state.week;
 
-    const paper = makePaper(shuffle(MODULES), inv.diff, { noExperiment: true });
+    const paper = makePaper(shuffle(MODULES), inv.diff, {});
     const entries = info.list.map(stu => {
       const res = scorePaper(stu, paper, true);
       observeExam(stu, res.questions, MEASURE.contestGain);
-      return { sid: stu.id, name: stu.name, total: res.total, qs: withTags(stu, res.questions) };
+      return { sid: stu.id, name: stu.name, total: res.total, qs: withTags(stu, res.questions), max: paperMax(paper) };
     });
     const best = entries.slice().sort((a, b) => b.total - a.total)[0];
-    const rank = mockRankOf(best.total, inv.diff).rank;
+    const rank = mockRankOf(best.total, inv.diff, paperMax(paper)).rank;
     const tier = rank <= 300 ? 0 : rank <= 750 ? 1 : 2;
     const money = inv.money[tier], rep = inv.rep[tier], fame = inv.fame[tier];
 
@@ -3529,17 +3595,20 @@
       byGrade.get(g).push(stu);
     });
 
-    const line = MOCK_LINES[schoolTier()] || MOCK_LINES[0];
-    const excellentLine = line + 60;
+    const mockExpOn = experimentAvailable();
+    const mockScale = mockExpOn ? FULL_MAX / EXAM_MAX : 1;
+    const line = Math.round((MOCK_LINES[schoolTier()] || MOCK_LINES[0]) * mockScale);
+    const excellentLine = line + Math.round(60 * mockScale);
     const groups = [];
     byGrade.forEach((list, grade) => {
       const counts = list.map(stu => stu.mockCount || 0).sort((a, b) => a - b);
       const diff = mockDiffByCount(counts[Math.floor(counts.length / 2)] || 0);
-      const paper = makePaper(shuffle(MODULES), diff, { noExperiment: true });
+      const paper = makePaper(shuffle(MODULES), diff, {});
+      const paperMaxNow = paperMax(paper);
       const entries = list.map(stu => {
         stu.mockCount = (stu.mockCount || 0) + 1;
         const res = scorePaper(stu, paper, true);
-        const ind = mockRankOf(res.total, diff);
+        const ind = mockRankOf(res.total, diff, paperMaxNow);
         return {
           sid: stu.id,
           name: stu.name,
@@ -3548,7 +3617,7 @@
           rankTotal: ind.total,
           parts: res.parts,
           qs: withTags(stu, res.questions),
-          expected: expectedScoreFor(stu, MODULES, diff)
+          expected: expectedScoreFor(stu, MODULES, diff, paperMaxNow)
         };
       });
 
@@ -3585,7 +3654,7 @@
       if (pass) state.mock.passed += 1;
       if (excellent) state.mock.excellent = (state.mock.excellent || 0) + 1;
 
-      groups.push({ grade, diff, paper, entries, avg, pass, excellent, delta, rep, rank: best.rank, rankTotal: best.rankTotal, rankName: best.name, rankDelta });
+      groups.push({ grade, diff, paper, entries, avg, pass, excellent, delta, rep, rank: best.rank, rankTotal: best.rankTotal, rankName: best.name, rankDelta, line, excellentLine });
     });
 
     state.lastExam = {
@@ -3597,7 +3666,7 @@
 
     groups.forEach(g => {
       const rd = g.rankDelta === null ? '' : (g.rankDelta > 0 ? ` [[good:↑${g.rankDelta}]]` : g.rankDelta < 0 ? ` [[bad:↓${-g.rankDelta}]]` : ' [[calm:—]]');
-      pushLog(`模拟考（${g.grade} · ${DIFFS[g.diff].name}）：平均 [[b:${g.avg}]]/${EXAM_MAX}，最好 ${g.rankName} 全省第 [[b:${g.rank}]]/${g.rankTotal}${rd}，` +
+      pushLog(`模拟考（${g.grade} · ${DIFFS[g.diff].name}）：平均 [[b:${g.avg}]]/${paperMax(g.paper)}，最好 ${g.rankName} 全省第 [[b:${g.rank}]]/${g.rankTotal}${rd}，` +
         (g.excellent
           ? `优秀（线 ${excellentLine}）[[good:+¥${MOCK_BONUS_EXCELLENT}]]`
           : g.pass
@@ -5957,7 +6026,8 @@
     const students = [];
     const allLogs = [];
     entries.forEach((en, enIdx) => {
-      const qs = (Array.isArray(en.qs) ? en.qs : []).slice().sort((a, b) => (a.no || 0) - (b.no || 0));
+      const qs = (Array.isArray(en.qs) ? en.qs : []).slice();
+      const qSeq = q => (typeof q.parentNo === 'number' ? q.parentNo * 100 + (q.subNo || 0) : (typeof q.no === 'number' ? q.no : 0));
       const marks = en.marks || {};
       const talents = Array.isArray(en.talents) ? en.talents : [];
       const has = id => talents.includes(id);
@@ -5980,7 +6050,7 @@
       const shaky = has('daiyu');
       const calm = (has('tough') && stress >= 60) || (has('optimist') && stress <= 60);
       const skipZero = !fast && !calm && (shaky || sluggish || stress >= 70);
-      const theoryOrder = thInfo.slice().sort((a, b) => (b.rate - a.rate) || ((a.no || 0) - (b.no || 0)));
+      const theoryOrder = thInfo.slice().sort((a, b) => (b.rate - a.rate) || (qSeq(a) - qSeq(b)));
       const blocks = [];
       // ---- 理论考试：0 ~ 36 轮 ----
       {
@@ -6091,7 +6161,7 @@
         add(totalTicks - 1, 'adjust', `最终核算：${reasons.join(' · ')} ${delta > 0 ? '+' : ''}${delta} 分`, { score: delta });
       }
       // 生成逐 tick 快照
-      ev.sort((a, b) => (a.tick - b.tick) || ((a.no || 0) - (b.no || 0)));
+      ev.sort((a, b) => a.tick - b.tick);
       const frames = [];
       let acc = 0;
       const qNow = {}, attempted = {}, skipped = {};
@@ -6119,11 +6189,14 @@
     const firstQs = entries[0] && Array.isArray(entries[0].qs) ? entries[0].qs : [];
     const expN = firstQs.filter(isExpQ).length;
     const thN = firstQs.length - expN;
+    const sourceQs = firstQs.length ? firstQs : paper;
+    const theoryPts = sourceQs.filter(q => !isExpQ(q)).reduce((n, q) => n + (q.points || 0), 0) || THEORY_MAX;
+    const expPts = sourceQs.filter(isExpQ).reduce((n, q) => n + (q.points || 0), 0) || (hasExp ? EXPERIMENT_MAX : 0);
     const intro = hasExp
-      ? `开考：${students.length} 名考生进入考场；理论考试 180 分钟（${thN} 题 / 240 分）+ 实验考试 60 分钟（${expN} 题 / 80 分）`
-      : `开考：${students.length} 名考生进入考场，试卷 ${totalQ} 题 / ${EXAM_MAX} 分`;
+      ? `开考：${students.length} 名考生进入考场；理论考试 180 分钟（${thN} 小问 / ${theoryPts} 分）+ 实验考试 60 分钟（${expN} 小问 / ${expPts} 分，总分 ${theoryPts + expPts}）`
+      : `开考：${students.length} 名考生进入考场，理论考试 180 分钟（${totalQ} 小问 / ${theoryPts} 分）`;
     allLogs.unshift({ tick: 0, type: 'sys', text: intro, order: -1 });
-    if (hasExp) allLogs.push({ tick: theoryTicks, type: 'sys', text: `理论考试结束，进入实验考试（${LIVE_EXP_MIN} 分钟 / 80 分）`, order: -1 });
+    if (hasExp) allLogs.push({ tick: theoryTicks, type: 'sys', text: `理论考试结束，进入实验考试（${LIVE_EXP_MIN} 分钟 / ${expPts} 分）`, order: -1 });
     allLogs.push({ tick: totalTicks - 1, type: 'sys', text: '考试结束，等待阅卷', order: 999 });
     allLogs.sort((a, b) => (a.tick - b.tick) || (a.order - b.order));
     return { kind, id: rec && rec.id, week: rec && rec.week, title, durationMin, tickMin, ticks: totalTicks, theoryTicks, expTicks, hasExperiment: hasExp, sessions, students, logs: allLogs, lines: (rec && rec.lines) || [] };
@@ -6137,7 +6210,9 @@
     currentContractor, contractorCampMul, contractorCoachGrowth, contractorCoachCostMul, contractorCampCostMul, contractorDailyMul,
     giftCoachOf, makeGiftCoach, syncGiftCoach, unlockCamp, terminateContract, signContractor,
     processContract, coachLevelFor, coachValueFor, coachBonus, coachSoftBonus, bankBonus,
-    roomCut, dormCut, virtualScores, competitionRoute, academicSensitivity, academicReadyOf,
+    EXAM_MAX, THEORY_MAX, FULL_MAX, EXPERIMENT_MAX,
+    roomCut, dormCut, virtualScores, paperMax, paperTheoryMax, paperExperimentMax, paperHasExperiment, contestFieldFor,
+    competitionRoute, academicSensitivity, academicReadyOf,
     studentBestAward, ceilFactor, high3AcademicAvg, contractorHandover, recordHigh3Outcome, retireStudent, awardKey,
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,

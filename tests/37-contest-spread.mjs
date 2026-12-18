@@ -1,4 +1,4 @@
-// 赛场分布护栏（E6.5 标定）：实测 sd 必须等于标称值；省/全国切线钉在 E6.5 的目标分数
+// 赛场分布护栏（2024 第41届多省参考线）：实测 sd 必须等于标称值；理论/400 分制切线钉在参考目标
 import fs from 'node:fs';
 import vm from 'node:vm';
 const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
@@ -29,7 +29,7 @@ const F = C.CONTEST_FIELDS;
   }
 }
 
-/* 2) 切线：E6.5 标定（省赛普通 78/21、精英 222/26、省队 1.5%；全国 208/28） */
+/* 2) 切线：2024 第41届参考线（400 分制含实验 / 320 分制理论-only） */
 function cutAvgs(mk, ps, runs) {
   const acc = ps.map(() => []);
   for (let r = 0; r < runs; r++) {
@@ -39,19 +39,31 @@ function cutAvgs(mk, ps, runs) {
   return acc.map(avg);
 }
 {
-  const mkProv = () => virtual(F.prov.n, F.prov.mean, F.prov.sd)
-    .concat(virtual(F.prov.elite.n, F.prov.elite.mean, F.prov.elite.sd));
-  const [c10, c25, c2p5] = cutAvgs(mkProv, [0.10, 0.25, F.prov.advance], 400);
-  check(Math.abs(c10 - 215.4) < 4, `省一切线漂了：${c10.toFixed(1)}（目标 215.4）`);
-  check(Math.abs(c25 - 105.5) < 4, `省二切线漂了：${c25.toFixed(1)}（目标 105.5）`);
-  check(Math.abs(c2p5 - 257.9) < 4.5, `省队切线漂了：${c2p5.toFixed(1)}（目标 257.9）`);
+  // 复赛：实验解锁后 400 分制（普通1000人 100/45 + 精英200人 154/30）
+  const mkProv = () => virtual(F.prov.n, F.prov.mean, F.prov.sd, 400)
+    .concat(virtual(F.prov.elite.n, F.prov.elite.mean, F.prov.elite.sd, 400));
+  const [c10, c25, c1p5] = cutAvgs(mkProv, [0.10, 0.25, F.prov.advance], 400);
+  check(Math.abs(c10 - 170) < 4, `省一切线漂了：${c10.toFixed(1)}（目标 170）`);
+  check(Math.abs(c25 - 143) < 4, `省二切线漂了：${c25.toFixed(1)}（目标 143）`);
+  check(Math.abs(c1p5 - 205) < 4.5, `省队切线漂了：${c1p5.toFixed(1)}（目标 205）`);
 
-  const mkNat = () => virtual(F.nation.n, F.nation.mean, F.nation.sd);
+  // 复赛：实验解锁前 320 分制（普通1000人 40/40 + 精英200人 118/46）
+  const T = F.prov.theory;
+  const mkTheory = () => virtual(T.n, T.mean, T.sd, 320)
+    .concat(virtual(T.elite.n, T.elite.mean, T.elite.sd, 320));
+  const [t10, t25, t1p5] = cutAvgs(mkTheory, [0.10, 0.25, F.prov.advance], 400);
+  check(Math.abs(t10 - 120) < 4, `理论省一切线漂了：${t10.toFixed(1)}（目标 120）`);
+  check(Math.abs(t25 - 82.5) < 4, `理论省二切线漂了：${t25.toFixed(1)}（目标 82.5）`);
+  check(Math.abs(t1p5 - 180) < 4.5, `理论省队切线漂了：${t1p5.toFixed(1)}（目标 180）`);
+
+  // 国赛：400 分制（普通300人 130/40 + 精英200人 200/60）
+  const mkNat = () => virtual(F.nation.n, F.nation.mean, F.nation.sd, 400)
+    .concat(virtual(F.nation.elite.n, F.nation.elite.mean, F.nation.elite.sd, 400));
   const [gold, silver, team] = cutAvgs(mkNat, [0.30, 0.733, F.nation.advance], 400);
-  check(Math.abs(gold - 223.3) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 223.3）`);
-  check(Math.abs(silver - 190.2) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 190.2）`);
-  check(Math.abs(team - 244.7) < 5, `集训队切线漂了：${team.toFixed(1)}（目标 244.7）`);
+  check(Math.abs(gold - 183.5) < 4, `金牌切线漂了：${gold.toFixed(1)}（目标 183.5）`);
+  check(Math.abs(silver - 119) < 4, `银牌切线漂了：${silver.toFixed(1)}（目标 119）`);
+  check(Math.abs(team - 242) < 5, `集训队切线漂了：${team.toFixed(1)}（目标 242）`);
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
-console.log('PASS: 赛场分布（sd 标定 / 省与全国切线护栏）');
+console.log('PASS: 赛场分布（sd 标定 / 2024 参考线：理论320、全能400 切线护栏）');

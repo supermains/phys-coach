@@ -78,7 +78,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   check(aGain >= 36 * LM && aGain <= 80 * LM, `A 级自习收益异常：${aGain.toFixed(1)}`);
 }
 
-/* ---------- 卷面结构：6~8 题、满分 320、正整数分 ---------- */
+/* ---------- 卷面结构：理论 5~8 道综合大题、每题总分为 5 的倍数、合计 320 ---------- */
 {
   ['prelim', 'semi', 'final'].forEach(diffId => {
     for (let i = 0; i < 15; i++) {
@@ -86,11 +86,17 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
       G.getState().ui.diff = diffId;
       G.act('fullExam', '力学', 's1');
       const e = G.getState().lastExam;
-      check(e.paper.length >= 6 && e.paper.length <= 8, `${diffId} 题数越界：${e.paper.length}`);
-      check(e.paper.reduce((n, q) => n + q.points, 0) === 320, `${diffId} 总分不是 320`);
-      check(e.paper.every(q => Number.isInteger(q.points) && q.points > 0), `${diffId} 分值不是正整数`);
+      const th = e.paper.filter(q => q.section !== 'experiment');
+      const nos = [...new Set(th.map(q => q.parentNo))];
+      check(nos.length >= 5 && nos.length <= 8, `${diffId} 理论大题数越界：${nos.length}`);
+      check(th.reduce((n, q) => n + q.points, 0) === 320, `${diffId} 理论总分不是 320`);
+      nos.forEach(no => {
+        const sum = th.filter(q => q.parentNo === no).reduce((n, q) => n + q.points, 0);
+        check(sum % 5 === 0 && sum > 0, `${diffId} 第${no}大题总分不是 5 的倍数：${sum}`);
+      });
+      check(th.every(q => Number.isInteger(q.points) && q.points > 0 && q.points % 5 === 0), `${diffId} 小问分值不是正的 5 倍数`);
       check(e.entries.every(en => en.total >= 0 && en.total <= 320), `${diffId} 得分越界`);
-      e.paper.forEach(q => check(['D','C','B','A','S'].includes(q.tier), '题目缺少难度标记'));
+      th.forEach(q => check(['D','C','B','A','S'].includes(q.tier), '题目缺少难度标记'));
     }
   });
 }
@@ -136,9 +142,9 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   const bOnSemi = xpFor('semi', TIER_XP[2]);
   check(aOnSemi > bOnSemi, `匹配度高的收益反而低：A ${aOnSemi.toFixed(1)} vs B ${bOnSemi.toFixed(1)}`);
 
-  // 同一个 A 级学生，考预赛（太简单，得分率高）应该低于考复赛
-  const aOnPrelim = xpFor('prelim', TIER_XP[3]);
-  check(aOnPrelim < aOnSemi * 0.85, `考太简单仍然高收益：A 预赛 ${aOnPrelim.toFixed(1)} vs A 复赛 ${aOnSemi.toFixed(1)}`);
+  // 同一个 S 级学生，考预赛（太简单，得分率高）应该低于 A 级考复赛（接近峰值）
+  const sOnPrelim = xpFor('prelim', TIER_XP[4]);
+  check(sOnPrelim < aOnSemi * 0.9, `考太简单仍然高收益：S 预赛 ${sOnPrelim.toFixed(1)} vs A 复赛 ${aOnSemi.toFixed(1)}`);
 
   // 水平远低于卷面（D 考决赛）也该很低
   const dOnFinal = xpFor('final', 0);

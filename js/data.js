@@ -331,7 +331,10 @@ const CRIT_CHANCE = 0.1;  // 状态爆发概率
 const CRIT_MULT = 1.6;
 
 /* ---- 考试 ---- */
-const EXAM_MAX = 320;        // 满分
+const THEORY_MAX = 320;     // 理论卷满分
+const EXPERIMENT_MAX = 80; // 实验卷满分
+const FULL_MAX = 400;      // 实验解锁后的综合卷满分
+const EXAM_MAX = THEORY_MAX; // 兼容纯理论训练类考试
 const TURNS_PER_MONTH = 2;   // 1 个月 = 上半月 + 下半月，各 1 回合
 const MOCK_INTERVAL = 2;     // 每月（2 个半月回合）一次模拟考
 
@@ -491,14 +494,35 @@ const FACILITIES = {
 const CONTEST_REWARD = { 一等: 4700, 二等: 2600, 金牌: 13000, 银牌: 6200, 铜牌: 2900, 集训队: 26000 };
 
 const CONTEST_FIELDS = {
-  // 省/全国赛场：sd 是实际标准差（virtualScores 按此标定，不再乘 0.577）
-  // 省复赛：虚拟普通考生 1000 人（均值 84 / sd 22）+ 强赛场精英 200 人（均值 228 / sd 26）；
-  //   省一 10%、省二 25%、省队 1.5%（1200 人里 18 人）
-  // 全国决赛：500 人（均值 216 / sd 28）；金牌 30%、银牌 73.3%、集训队 10%
-  // 标定目标（整卷难度均衡后）：B 满熟练→省二；A 满熟练→省一/银牌；S→省队/金牌；集训队只在顶尖 S 中产生
-  // E6.5：从 E6 回调一点，仍在旧 E5 之上（县生源无 S：A 满配仍够不到省队，需要市/省/全国的 S 潜力）
-  prov:   { n: 1000, mean: 78, sd: 21, elite: { n: 200, mean: 222, sd: 26 }, cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.015 },
-  nation: { n: 500, mean: 208, sd: 28, medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10 }
+  // 2024 第41届多省近似线标定（福建/广东/浙江/江苏/山东/山西/河南/河北；详见 design/docs/exam-reference-lines-2024.md）
+  // 实验解锁前用 .theory（理论 320 分制）；解锁后用顶层（理论 320 + 实验 80 = 400）。
+  // 省赛：省一 10%、省二 25%、省队 1.5%；国赛：金 30%、银至 73.3%、集训队 10%。
+  prov:   { n: 1000, mean: 100, sd: 45, elite: { n: 200, mean: 154, sd: 30 },
+            cuts: [['一等', 0.10], ['二等', 0.25]], advance: 0.015,
+            theory: { n: 1000, mean: 40, sd: 40, elite: { n: 200, mean: 118, sd: 46 } } },
+  nation: { n: 300, mean: 130, sd: 40, elite: { n: 200, mean: 200, sd: 60 },
+            medal: [['金牌', 0.30], ['银牌', 0.733], ['铜牌', 1.0]], advance: 0.10,
+            theory: { n: 300, mean: 104, sd: 32, elite: { n: 200, mean: 160, sd: 48 } } }
+};
+
+// 2024 第41届参考线（近似，口径见 design/docs/exam-reference-lines-2024.md）
+const EXAM_CALIBRATION = {
+  year: 2024, edition: 41,
+  provinces: ['福建', '广东', '浙江', '江苏', '山东', '山西', '河南', '河北'],
+  lines: {
+    theory: { provFirst: 120, provSecond: 82.5, provTeam: 180, cityPass: 96 },
+    full:   { provFirst: 170, provSecond: 143, provTeam: 205,
+              nationGold: 183.5, nationSilver: 119, nationCamp: 242 },
+    raw2024: {
+      zhejiang: { teamWithExp: 280, firstWithExp: 230, teamTheory: 226, firstTheory: 190, expQualify: 179 },
+      guangdong: { team: 190, first: 170 },
+      jiangsu: { teamWithExp: 220 },
+      hebei: { team: 188 },
+      henan: { teamTheory: 133, firstTheory: 70, expQualify: 67 },
+      shandong: { firstTheory: 100 },
+      fujian: null, shanxi: null
+    }
+  }
 };
 
 // 4 个均匀随机数取平均，sd 是 1/√48；乘 4√3 才能得到 sd = 标称值
@@ -512,7 +536,8 @@ const DIFFS = {
 
 const DIFF_ORDER = ['prelim', 'semi', 'final'];
 
-const DIFF_PENALTY = { D: 0, C: 0.11, B: 0.22, A: 0.33, S: 0.44 };
+const DIFF_PENALTY = { D: 0, C: 0.11, B: 0.22, A: 0.33, S: 0.44 };   // 2024 参考分标定：由 EXAM_DIFFICULTY_ADD 统一附加
+const EXAM_DIFFICULTY_ADD = 0.16;
 
 const FIT_PEAK = 0.55;
 
