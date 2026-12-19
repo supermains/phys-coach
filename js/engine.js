@@ -2134,6 +2134,8 @@
         { w: 1, text: '教育局生均补贴：前 72 回合每周 ¥40/人（封顶 ¥300），到期自动结束。' }
       ],
       lastExam: null,
+      weekExams: [],
+      nextExamId: 1,
       contests: {},
       facilities: { bank: 0, room: 0, dorm: 0, lab: 0 },
       tempDown: {},   // 临时降级记录：{ bank:[2], room:[], lab:[2] } → 恢复这些等级按 50% 恢复价
@@ -2778,8 +2780,13 @@
 
     const title = isModule ? `模块考试「${mod}」· ${diff.name}` : `综合考试 · ${diff.name}`;
     const avg = Math.round(entries.reduce((n, e) => n + e.total, 0) / entries.length);
-
-    state.lastExam = { kind: a.exam, week: state.week, title, paper, diff: diffId, entries, max: maxScore };
+    const cg = currentGroup();
+    const examRec = { examId: 'ex' + (state.nextExamId || 1), kind: a.exam, week: state.week, title, paper, diff: diffId, entries, max: maxScore, groupId: cg ? cg.id : '', groupName: cg ? cg.name : '' };
+    state.nextExamId = (state.nextExamId || 1) + 1;
+    state.lastExam = examRec;
+    state.weekExams = state.weekExams || [];
+    state.weekExams.push(examRec);
+    if (state.weekExams.length > 40) state.weekExams = state.weekExams.slice(-40);
 
     pushLog(`${title} ${entries.map(e => `${e.name} [[b:${e.total}]]（知识 +${e.gain} · 熟练 +${e.profGain} · 风格 +${e.styleGain}）`).join(' · ')}，全队平均 ${avg}/${maxScore}`);
     setMsg(`${title}结束：全队平均 ${avg} / ${maxScore}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} 知识 XP / ${entries.reduce((n, e) => n + e.profGain, 0)} 熟练 / ${entries.reduce((n, e) => n + e.styleGain, 0)} 风格。`, 'ok');
@@ -6502,6 +6509,8 @@
       obj.v = 2;
     }
     if (obj.v === 2) {
+      if (!Array.isArray(obj.weekExams)) obj.weekExams = [];
+      if (typeof obj.nextExamId !== 'number') obj.nextExamId = obj.weekExams.length + 1;
       obj.lastExam = obj.lastExam || null;
       obj.mock = obj.mock || { taken: 0, passed: 0 };
       obj.log = Array.isArray(obj.log) ? obj.log : [];

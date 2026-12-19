@@ -4,6 +4,12 @@
 
 **读完这一份就能接着改。**
 
+**v11.5 多场考试直播队列 + 高三落选者过期回放过滤（2026-12-20，已实现）**：
+- 根因1：`doExam` 只写单个 `state.lastExam`，同周多个组各考一场综合/模块考试时后一场覆盖前一场，`maybeAutoLive` 只播最后一场。
+- 修复1：新增 `state.weekExams`（最多40条）+ `state.nextExamId`，每次 doExam 记录 `examId/groupId/groupName/kind/week/title/paper/entries/max`；仍更新 `lastExam` 供当前成绩卡；`maybeAutoLive` 按执行顺序把所有 week 当前/上一周的 module/full 考试入列，播完一场后继续播下一场；`examLiveKey` 使用 examId；`findLiveRecord`/`markLiveSeen` 兼容 weekExams。
+- 根因2：复赛周 `runScheduledWeek` 先执行课表考试（含高三），随后 `advanceWeek` 的省复赛才淘汰未进省队的高三并退队；同周旧考试记录仍被自动直播捡起。
+- 修复2：自动直播候选中按当前 `state.students` 过滤 entries（仍在队的学生），过滤后无参赛者的场次跳过；比赛直播结束后只播仍有存活参赛者的考试。手动历史回看记录不改。
+- 测试：新增 `tests/95-live-queue.mjs` 验证两组同周考试独立保存；全量 **91/91**。
 **v11.4 自动时钟事件暂停修复（2026-12-20，已实现）**：
 - 根因：`autoBlockReason/autoPostPause` 只调 `pauseEvent()`，而 `pauseEvent()` 只检查 `state.events.pending`；漏掉 `state.schoolEvent` 和 `state.pendingIdea`，所以学校事件/灵感待处理时自动时钟仍继续推进。
 - 修复：`pauseEvent()` 依次检查学生事件、学校事件（schoolEventInfo）、待处理灵感，返回 `event/schoolEvent/idea` 暂停原因；`autoBlockReason` 与 `autoPostPause` 自然都会停。`advanceToNextStop` 前置阻断 key 加入 schoolEvent/idea。UI `PAUSE_LABELS` 补学校事件/学生灵感。

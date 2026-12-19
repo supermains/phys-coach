@@ -3328,12 +3328,14 @@
       && typeof document !== 'undefined' && !!document.documentElement && typeof window.requestAnimationFrame === 'function';
   }
   function examLiveKey(e) {
+    if (e && e.examId) return 'e:' + e.examId;
     const sum = (e && Array.isArray(e.entries) ? e.entries : []).reduce((n, x) => n + (x.total || 0), 0);
     return 'e:' + (e && e.week) + ':' + (e && e.kind) + ':' + sum;
   }
   function markLiveSeen() {
     const c = state.lastContest;
     if (c && !c.empty) liveSeen['c:' + c.week + ':' + c.id] = true;
+    (state.weekExams || []).forEach(e => { if (e && e.week === state.week) liveSeen[examLiveKey(e)] = true; });
     const e = state.lastExam;
     if (e && e.week === state.week) liveSeen[examLiveKey(e)] = true;
   }
@@ -3347,8 +3349,10 @@
       return hit ? { kind: 'contest', rec: hit } : null;
     }
     if (key.indexOf('e:') === 0) {
-      const e = state.lastExam;
-      return e && examLiveKey(e) === key ? { kind: 'exam', rec: e } : null;
+      const list = (state.weekExams || []).slice();
+      if (state.lastExam) list.push(state.lastExam);
+      const e = list.find(x => x && examLiveKey(x) === key);
+      return e ? { kind: 'exam', rec: e } : null;
     }
     return null;
   }
@@ -3432,9 +3436,25 @@
     if (c && !c.empty && c.week === state.week - 1 && uiState.resultDismissed !== ('c' + c.week) && (c.results || []).length && Array.isArray(c.paper) && c.paper.length) {
       cands.push({ kind: 'contest', rec: c, key: 'c:' + c.week + ':' + c.id });
     }
-    if (e && (e.week === state.week || e.week === state.week - 1) && (e.kind === 'module' || e.kind === 'full') && Array.isArray(e.entries) && e.entries.length && Array.isArray(e.paper) && e.paper.length) {
-      cands.push({ kind: 'exam', rec: e, key: examLiveKey(e) });
-    }
+    const examCands = [];
+    const seenExam = new Set();
+    const addExamCandidate = x => {
+      if (!x || seenExam.has(examLiveKey(x))) return;
+      if (!(x.week === state.week || x.week === state.week - 1)) return;
+      if (!(x.kind === 'module' || x.kind === 'full')) return;
+      if (!Array.isArray(x.entries) || !x.entries.length || !Array.isArray(x.paper) || !x.paper.length) return;
+      // 同周先考后赛/退队：自动直播只保留仍在队的学生（高三复赛落选者不再出现在模拟考直播里）
+      const alive = x.entries.filter(en => state.students.some(stu => stu.id === en.sid));
+      if (!alive.length) return;
+      const rec = alive.length === x.entries.length ? x : Object.assign({}, x, { entries: alive });
+      seenExam.add(examLiveKey(x));
+      examCands.push({ kind: 'exam', rec, key: examLiveKey(x) });
+    };
+    // 一场比赛之后，可能同周还有多个组的考试；按 doExam 执行顺序全部入列
+    (state.weekExams || []).forEach(addExamCandidate);
+    // 旧档或外援路径只有 lastExam 的情况
+    if (e) addExamCandidate(e);
+    cands.push(...examCands);
     if (!cands.length) return;
     if (!livePrefOn()) { cands.forEach(x => { liveSeen[x.key] = true; }); return; }
     for (const x of cands) {
