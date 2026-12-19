@@ -3657,6 +3657,9 @@
     }
     state.textbookProject = null;
     state.lastTextbookResult = { id: book.id, quality: book.quality, edition: book.edition, title: book.title, capable };
+    if (p.leadId === 'main') gainCoachXp(30, '校本教辅编研');
+    else { const lc = (state.coachList || []).find(x => x.id === p.leadId); if (lc) lc.textbookCount = (lc.textbookCount || 0) + 1; }
+    addFame(book.quality >= TEXTBOOK.classicQuality ? 6 : 2);
     pushLog(`[[b:校本教辅]]：《${book.title}》完成，质量 ${book.quality}／100${insp ? `（灵感 +${insp}）` : ''}${book.breakthroughCapable ? `，本年可突破 ${book.breakthroughsLeft} 人` : '（缺少 S 档助编/实验未解锁，只能作普通教辅）'}。`);
   }
   function textbookDailyBonus(stu, module, kind) {
