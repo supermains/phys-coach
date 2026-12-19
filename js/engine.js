@@ -1983,7 +1983,11 @@
   function normalizeUI(src) {
     const u = Object.assign(defaultUIState(), src && typeof src === 'object' ? src : {});
     if (!['coach', 'academic', 'admin'].includes(u.tab)) u.tab = 'coach';
-    if (!['source', 'staff', 'facility', 'partner'].includes(u.adminTab)) u.adminTab = 'source';
+    if (!['source', 'staff', 'facility', 'partner', 'textbook'].includes(u.adminTab)) u.adminTab = 'source';
+    if (u.textbookDraft === undefined) u.textbookDraft = null;
+    if (typeof u.textbookCreateOpen !== 'boolean') u.textbookCreateOpen = false;
+    if (typeof u.textbookStudyOpen !== 'boolean') u.textbookStudyOpen = false;
+    if (u.textbookStudyBook === undefined) u.textbookStudyBook = null;
     if (!ACTS[u.act]) u.act = 'self';
     if (!MODULES.includes(u.mod)) u.mod = '力学';
     if (!DIFFS[u.diff]) u.diff = 'prelim';
@@ -2161,6 +2165,13 @@
       ideaCount: {},
       epiphany: {},
       lastIdea: null,
+      // 校本教辅 v9.39
+      textbooks: [],
+      textbookProject: null,
+      textbookAssign: {},
+      textbookStudies: [],
+      nextTextbookId: 1,
+      lastTextbookResult: null,
       heat: {}
     };
     uiState = normalizeUI(null);
@@ -3422,6 +3433,366 @@
 
 
 
+  /* ====================== 校本教辅（v9.39） ====================== */
+  function textbookLeadOptions() {
+    const out = [];
+    if ((state.coach && state.coach.level >= 4) && coachSkill('teaching') >= 3) out.push('main');
+    (state.coachList || []).forEach(c => { if (c.level === 3 && !c.training) out.push(c.id); });
+    return out;
+  }
+  function textbookLeadName(id) {
+    if (id === 'main') return '主教练';
+    const c = (state.coachList || []).find(x => x.id === id);
+    return c ? c.name : '主编';
+  }
+  function textbookUnlocked() {
+    if (state.schoolRating < 4 || (state.fame || 0) < TEXTBOOK.unlockFame) return false;
+    return (state.coachList || []).filter(c => !c.training && c.level >= 3).length >= 2;
+  }
+  function textbookAuthorEligible(s, module) {
+    if (!s || s.sick || s.leave || s.alumniRecorded) return false;
+    if (module === EXPERIMENT.module) {
+      if (!experimentUnlocked()) return false;
+      const lv = labLevel();
+      const cap = lv >= 1 ? labDef(lv).knowledgeCap : 600;
+      return (s.xp[EXPERIMENT.module] || 0) >= Math.round(cap * 0.8) && (s.prof[EXPERIMENT.module] || 0) >= TEXTBOOK.authorMinProf;
+    }
+    return tierIndex((s.xp || {})[module] || 0) >= TIERS.indexOf(TEXTBOOK.authorMinTier) && (s.prof[module] || 0) >= TEXTBOOK.authorMinProf;
+  }
+  function textbookStyleEligible(mod, style) {
+    if (mod === EXPERIMENT.module) return style === null || style === '';
+    return STYLE_DEFS.some(x => x.id === style) && unlockedStyles().some(x => x.id === style);
+  }
+  function textbookNormalEligible(s, book) {
+    if (!s || !book || s.sick || s.leave) return false;
+    const mod = book.module, lv = labLevel();
+    if (mod === EXPERIMENT.module) {
+      const cap = lv >= 1 ? labDef(lv).knowledgeCap : 600;
+      return experimentUnlocked() && (s.xp[mod] || 0) >= Math.round(cap * 0.6) && (s.prof[mod] || 0) >= TEXTBOOK.ordinaryMinProf;
+    }
+    return tierIndex((s.xp || {})[mod] || 0) >= TIERS.indexOf(TEXTBOOK.ordinaryMinTier) && (s.prof[mod] || 0) >= TEXTBOOK.ordinaryMinProf;
+  }
+  function textbookCeilingConfirmedS(s, mod) {
+    const set = ceilingSetOf(s, mod);
+    return set.length === 1 && set[0] === 'S';
+  }
+  function textbookBreakthroughEligible(s, book) {
+    if (!s || !book || !book.breakthroughCapable || book.quality < TEXTBOOK.lowQuality) return false;
+    const mod = book.module;
+    if (mod === EXPERIMENT.module) {
+      return experimentUnlocked() && (s.xp[mod] || 0) >= TIER_XP[3] && (s.prof[mod] || 0) >= 70;
+    }
+    const xp = s.xp[mod] || 0;
+    return textbookCeilingConfirmedS(s, mod) && xp >= TIER_XP[3] && xp < TIER_XP[4] &&
+      xp >= TIER_XP[3] + (TIER_XP[4] - TIER_XP[3]) * TEXTBOOK.breakthroughMinProgress &&
+      (s.prof[mod] || 0) >= TEXTBOOK.breakthroughMinProf;
+  }
+  function textbookSlotCap(quality) {
+    return quality >= 95 ? 3 : quality >= 80 ? 2 : quality >= TEXTBOOK.lowQuality ? 1 : 0;
+  }
+  function textbookLeadScore(leadId) {
+    if (leadId === 'main') {
+      const lv = (state.coach && state.coach.level) || 1;
+      return Math.max(0, Math.min(1, (lv - 1) / 4 * 0.6 + coachSkill('teaching') / 5 * 0.4));
+    }
+    const c = (state.coachList || []).find(x => x.id === leadId);
+    return c ? Math.max(0, Math.min(1, c.level / 3)) : 0;
+  }
+  function textbookQualityBase(module, style, leadId, sids) {
+    const auths = (sids || []).map(findStudent).filter(Boolean);
+    if (!auths.length) return 20;
+    let ss = 0;
+    auths.forEach(s => {
+      const t = module === EXPERIMENT.module ? Math.min(1, (s.xp[module] || 0) / MAX_XP) : tierIndex(s.xp[module] || 0) / 4;
+      const p = Math.max(0, Math.min(1, (s.prof[module] || 0) / 100));
+      const st = style ? Math.max(0, Math.min(1, (s.styleProf[style] || STYLE_INIT) / 100))
+        : (module === EXPERIMENT.module ? 0.5 : 0.5);
+      ss += t * 0.5 + p * 0.35 + st * 0.15;
+    });
+    ss /= auths.length;
+    const ls = textbookLeadScore(leadId);
+    let q;
+    if (module === EXPERIMENT.module) {
+      q = 30 + 30 * ls + 35 * ss + 5 * labLevel();
+    } else {
+      q = 25 + 30 * ls + 25 * ss + 10 * (style ? (auths.reduce((n, s) => n + (s.styleProf[style] || STYLE_INIT), 0) / auths.length / 100) : 0.5);
+    }
+    q += rnd(-3, 3);
+    return Math.max(20, Math.min(TEXTBOOK.noInspirationCap, Math.round(q)));
+  }
+  function textbookBreakthroughCapable(module, sids) {
+    if (module === EXPERIMENT.module) return experimentUnlocked();
+    return (sids || []).some(id => {
+      const s = findStudent(id);
+      return !!s && tierIndex((s.xp || {})[module] || 0) >= 4;
+    });
+  }
+  function startTextbookProject(opts) {
+    opts = opts || {};
+    if (!textbookUnlocked()) return { ok: false, msg: '尚未达到校本教辅编研条件：需要省示范、名声 600 和至少 2 名 Lv3 外校教练。' };
+    if (state.textbookProject) return { ok: false, msg: '已有一个教辅项目在编研中，先等它完成。' };
+    const mode = opts.mode === 'revise' ? 'revise' : 'new';
+    let book = null, module, style, cost, weeks;
+    if (mode === 'revise') {
+      book = (state.textbooks || []).find(b => b.id === opts.bookId && !b.retired);
+      if (!book) return { ok: false, msg: '找不到要修订的教辅。' };
+      module = book.module; style = book.style || null;
+      cost = TEXTBOOK.reviseCost; weeks = TEXTBOOK.reviseWeeks;
+    } else {
+      module = opts.module;
+      if (!MODULES.includes(module) && module !== EXPERIMENT.module) return { ok: false, msg: '学科无效。' };
+      style = module === EXPERIMENT.module ? null : (opts.style || 'est');
+      if (!textbookStyleEligible(module, style)) return { ok: false, msg: '风格尚未解锁或无效。' };
+      if (module === EXPERIMENT.module && !experimentUnlocked()) return { ok: false, msg: '实验尚未解锁，不能编实验教辅。' };
+      cost = TEXTBOOK.createCost; weeks = TEXTBOOK.createWeeks;
+    }
+    if (state.money < cost) return { ok: false, msg: `经费不足：需要 ¥${cost}。` };
+    const leadId = opts.leadId;
+    if (!textbookLeadOptions().includes(leadId)) return { ok: false, msg: '主编未满足资格：主教练 Lv4+教学3，或 Lv3 空闲外校教练。' };
+    const sids = [...new Set(opts.studentIds || [])].slice(0, 2);
+    if (!sids.length) return { ok: false, msg: '至少需要 1 名学生助编。' };
+    for (const id of sids) {
+      const s = findStudent(id);
+      if (!textbookAuthorEligible(s, module)) return { ok: false, msg: '学生助编不满足资格：该科知识 A 档且熟练 60（实验按对应门槛）。' };
+    }
+    state.money -= cost;
+    state.textbookProject = {
+      mode, bookId: book ? book.id : null, module, style: style || null,
+      leadId, studentIds: sids, weeksLeft: weeks, totalWeeks: weeks,
+      ideas: [], inspirationBonus: 0, priorInspiration: book ? (book.inspirationBonus || 0) : 0,
+      startWeek: state.week, startedSeason: seasonOf(state.week)
+    };
+    pushLog(`[[b:校本教辅]]：${mode === 'revise' ? '开始修订' : '开始编研'}《${textbookTitle(module, style, mode === 'revise' ? book.edition + 1 : 1)}》，主编 ${textbookLeadName(leadId)}。`);
+    save();
+    return { ok: true, project: state.textbookProject };
+  }
+  function textbookTitle(module, style, edition) {
+    const sn = style ? (STYLE_DEFS.find(x => x.id === style) || {}).name : '';
+    const ed = edition >= 3 ? '经典版' : edition === 2 ? '修订版' : '初版';
+    return `${module}${sn ? '·' + sn : ''}校本教辅（${ed}）`;
+  }
+  function useIdeaForTextbook() {
+    const p = state.pendingIdea, proj = state.textbookProject;
+    if (!p || !proj) return { ok: false, msg: '当前没有可投入的灵感或进行中的教辅项目。' };
+    if ((proj.ideas || []).length >= TEXTBOOK.maxInspiration) return { ok: false, msg: `每个教辅项目最多融合 ${TEXTBOOK.maxInspiration} 个灵感。` };
+    const stu = findStudent(p.sid);
+    const match = p.module === proj.module || (!!proj.style && p.style === proj.style);
+    const sp = stu ? Math.max(0, Math.min(100, (stu.styleProf && stu.styleProf[p.style]) || 0)) : 0;
+    const bonus = match ? 20 + Math.round(10 * sp / 100) : 8 + Math.round(4 * (p.chance || 0));
+    proj.ideas = proj.ideas || [];
+    proj.ideas.push({ id: p.sid + ':' + p.style + ':' + p.module + ':' + state.week, style: p.style, module: p.module, match, bonus });
+    proj.inspirationBonus = (proj.inspirationBonus || 0) + bonus;
+    // 提案者获得顿悟与部分风格熟练；其余学生不再拿本次讨论收益
+    state.epiphany = state.epiphany || {};
+    state.affinityPractice = state.affinityPractice || {};
+    const key = affinityKey(p.style, p.module);
+    state.epiphany[key] = true;
+    state.affinityPractice[key] = Math.max(state.affinityPractice[key] || 0, AFFINITY_DISCOVER_COUNT);
+    if (stu && stu.styleProf) stu.styleProf[p.style] = Math.min(100, (stu.styleProf[p.style] || 0) + Math.round(IDEA.winStyle * 0.7));
+    state.lastIdea = { ok: true, name: p.name, style: p.styleName, module: p.module, week: state.week, usedForTextbook: true };
+    state.pendingIdea = null;
+    pushLog(`[[b:校本教辅]]：把 ${p.name} 的灵感「${p.styleName} × ${p.module}」融入教辅，质量 +${bonus}（${match ? '高度契合' : '一般素材'}）。`);
+    save();
+    return { ok: true, bonus, match };
+  }
+  function grantTextbookAuthorBenefits(p) {
+    const auths = (p.studentIds || []).map(findStudent).filter(Boolean);
+    const weeks = p.totalWeeks || 4;
+    auths.forEach(s => {
+      const mod = p.module;
+      let xpGain;
+      if (mod === EXPERIMENT.module) {
+        xpGain = Math.round(60 * weeks);
+        s.xp[mod] = Math.max(s.xp[mod] || 0, Math.min(MAX_XP, (s.xp[mod] || 0) + xpGain));
+        s.prof[mod] = Math.min(100, (s.prof[mod] || 0) + TEXTBOOK.authorWeeklyProf * weeks);
+      } else {
+        const base = studyBase(ACTS.class, s, mod);
+        xpGain = Math.max(1, Math.round(base * weeks));
+        const before = clampXP(s.xp[mod] || 0);
+        s.xp[mod] = clampXP(before + xpGain);
+        xpGain = s.xp[mod] - before;
+        s.prof[mod] = Math.min(100, (s.prof[mod] || 0) + TEXTBOOK.authorWeeklyProf * weeks);
+        if (p.style) s.styleProf[p.style] = Math.min(100, (s.styleProf[p.style] || 0) + TEXTBOOK.authorWeeklyStyle * weeks);
+      }
+      s.textbookAuthorCount = (s.textbookAuthorCount || 0) + 1;
+      observeDaily(s, mod);
+    });
+  }
+  function tickTextbookProject() {
+    const p = state.textbookProject;
+    if (!p) return;
+    p.weeksLeft = (p.weeksLeft || 1) - 1;
+    if (p.weeksLeft > 0) return;
+    grantTextbookAuthorBenefits(p);
+    let base = textbookQualityBase(p.module, p.style, p.leadId, p.studentIds);
+    const old = p.bookId ? (state.textbooks || []).find(b => b.id === p.bookId) : null;
+    if (old) base = Math.min(TEXTBOOK.noInspirationCap, Math.max(old.baseQuality || 0, base) + 6);
+    const insp = Math.min(50, (p.priorInspiration || 0) + (p.inspirationBonus || 0));
+    const quality = Math.max(0, Math.min(100, Math.round(base + insp)));
+    const capable = textbookBreakthroughCapable(p.module, p.studentIds);
+    let book;
+    if (old) {
+      old.authorNames = p.studentIds.map(id => { const ss = findStudent(id); return ss ? ss.name : '往届学生'; });
+      old.baseQuality = base; old.inspirationBonus = insp; old.quality = quality;
+      old.edition = (old.edition || 1) + 1; old.leadId = p.leadId; old.authors = p.studentIds.slice();
+      old.style = p.style; old.title = textbookTitle(p.module, p.style, old.edition); old.leadName = textbookLeadName(p.leadId);
+      old.revisedSeason = seasonOf(state.week); old.revisedWeek = state.week;
+      old.reviseCount = (old.reviseCount || 0) + 1;
+      old.breakthroughCapable = capable;
+      old.breakthroughsLeft = capable ? textbookSlotCap(quality) : 0;
+      old.authorQuotaUsed = [];
+      old.lastIdeas = (p.ideas || []).map(x => ({ ...x }));
+      book = old;
+    } else {
+      book = {
+        id: 'tb' + (state.nextTextbookId || 1), title: textbookTitle(p.module, p.style, 1),
+        module: p.module, style: p.style, edition: 1, baseQuality: base, inspirationBonus: insp, quality,
+        leadId: p.leadId, authors: p.studentIds.slice(), authorNames: p.studentIds.map(id => { const ss = findStudent(id); return ss ? ss.name : '学生'; }), leadName: textbookLeadName(p.leadId), createdSeason: seasonOf(state.week), createdWeek: state.week,
+        breakthroughCapable: capable, breakthroughsLeft: capable ? textbookSlotCap(quality) : 0,
+        authorQuotaUsed: [], usageTotal: 0, ordinaryUses: 0, breakthroughsUsed: [], heritage: 0,
+        usageBySeason: {}, ideas: (p.ideas || []).map(x => ({ ...x })), retired: false
+      };
+      state.nextTextbookId = (state.nextTextbookId || 1) + 1;
+      state.textbooks.push(book);
+    }
+    state.textbookProject = null;
+    state.lastTextbookResult = { id: book.id, quality: book.quality, edition: book.edition, title: book.title, capable };
+    pushLog(`[[b:校本教辅]]：《${book.title}》完成，质量 ${book.quality}／100${insp ? `（灵感 +${insp}）` : ''}${book.breakthroughCapable ? `，本年可突破 ${book.breakthroughsLeft} 人` : '（缺少 S 档助编/实验未解锁，只能作普通教辅）'}。`);
+  }
+  function textbookDailyBonus(stu, module, kind) {
+    if (!stu || !module) return 0;
+    if (kind === 'experiment' && module !== EXPERIMENT.module) return 0;
+    const map = state.textbookAssign && state.textbookAssign[stu.groupId];
+    const id = map && map[module];
+    if (!id) return 0;
+    const b = (state.textbooks || []).find(x => x.id === id && !x.retired);
+    if (!b) return 0;
+    return Math.max(0, Math.min(TEXTBOOK.dailyMaxBonus, Math.max(0, (b.quality - 40) / 60) * TEXTBOOK.dailyMaxBonus));
+  }
+  function noteTextbookDailyUse(stu, module) {
+    if (!stu) return;
+    const map = state.textbookAssign && state.textbookAssign[stu.groupId];
+    const id = map && map[module];
+    if (!id) return;
+    const b = (state.textbooks || []).find(x => x.id === id && !x.retired);
+    if (!b) return;
+    b.dailyUses = (b.dailyUses || 0) + 1;
+    b.heritage = (b.heritage || 0) + 1;
+    const sn = seasonOf(state.week);
+    b.usageBySeason = b.usageBySeason || {};
+    b.usageBySeason[sn] = (b.usageBySeason[sn] || 0) + 1;
+  }
+  function assignTextbook(gid, module, bookId) {
+    const g = state.groups.find(x => x.id === gid);
+    if (!g) return { ok: false, msg: '分组不存在。' };
+    if (module === EXPERIMENT.module && !experimentUnlocked()) return { ok: false, msg: '实验尚未解锁。' };
+    state.textbookAssign = state.textbookAssign || {};
+    state.textbookAssign[gid] = state.textbookAssign[gid] || {};
+    if (!bookId) { delete state.textbookAssign[gid][module]; save(); return { ok: true }; }
+    const b = (state.textbooks || []).find(x => x.id === bookId && !x.retired && x.module === module);
+    if (!b) return { ok: false, msg: '找不到匹配科目的成书教材。' };
+    state.textbookAssign[gid][module] = bookId;
+    save();
+    return { ok: true };
+  }
+  function textbookStudyWeeks(mode) {
+    return mode === 'breakthrough' ? TEXTBOOK.breakthroughStudyWeeks : TEXTBOOK.ordinaryStudyWeeks;
+  }
+  function startTextbookStudy(bookId, sid, mode) {
+    const b = (state.textbooks || []).find(x => x.id === bookId && !x.retired);
+    const s = findStudent(sid);
+    if (!b) return { ok: false, msg: '找不到这本教辅。' };
+    if (!s) return { ok: false, msg: '找不到该学生。' };
+    if ((state.textbookStudies || []).some(x => x.sid === sid)) return { ok: false, msg: '该学生已在上一个教辅研习中。' };
+    mode = mode === 'breakthrough' ? 'breakthrough' : 'normal';
+    if (mode === 'normal' && !textbookNormalEligible(s, b)) return { ok: false, msg: '普通研习门槛未达到：该科知识 B 档、熟练 40（实验按已达途径 60%/熟练40）。' };
+    if (mode === 'breakthrough') {
+      if (!s.textbookReads || !s.textbookReads[b.id]) return { ok: false, msg: '突破研习前必须先完成本书的普通研习。' };
+      if (!textbookBreakthroughEligible(s, b)) return { ok: false, msg: '突破门槛未达到：已确认 S 上限、当前 A 档前50%、熟练65（实验按达到上限/熟练70）。' };
+      const author = (b.authors || []).includes(sid) && !(b.authorQuotaUsed || []).includes(sid);
+      if (!author && (b.breakthroughsLeft || 0) <= 0) return { ok: false, msg: '本版本本学年的突破名额已用完。' };
+    }
+    const g = state.groups.find(x => x.id === s.groupId);
+    if (!g) return { ok: false, msg: '该学生不在分组中。' };
+    const weeks = textbookStudyWeeks(mode);
+    if (g.stamina < weeks) return { ok: false, msg: `当前组体力不足：本次研习需要 ${weeks} 点（${mode === 'breakthrough' ? '突破' : '普通'}，${weeks} 周）。` };
+    g.stamina -= weeks;
+    const author = (b.authors || []).includes(sid);
+    const st = { id: 'ts' + Date.now() + '_' + Math.floor(Math.random() * 1000), bookId, sid, mode, weeksLeft: weeks, totalWeeks: weeks, author, startedWeek: state.week };
+    state.textbookStudies.push(st);
+    pushLog(`[[b:校本教辅]]：${s.name} 开始${mode === 'breakthrough' ? '突破' : '普通'}研习《${b.title}》（${weeks} 周）。`);
+    save();
+    return { ok: true, study: st };
+  }
+  function finishTextbookStudy(st) {
+    const b = (state.textbooks || []).find(x => x.id === st.bookId && !x.retired);
+    const s = findStudent(st.sid);
+    if (!b || !s) return;
+    const q = Math.max(0.4, b.quality / 100);
+    const authorMul = st.author ? TEXTBOOK.authorSpeedMul : 1;
+    if (st.mode === 'normal') {
+      const before = clampXP(s.xp[b.module] || 0);
+      let gain = Math.round(TEXTBOOK.studyXpBase * q * authorMul);
+      if (b.module === EXPERIMENT.module) s.xp[b.module] = Math.max(before, Math.min(MAX_XP, before + gain));
+      else s.xp[b.module] = clampXP(before + gain);
+      s.prof[b.module] = Math.min(100, (s.prof[b.module] || 0) + Math.round(TEXTBOOK.studyProf * q * authorMul));
+      if (b.style && s.styleProf) s.styleProf[b.style] = Math.min(100, (s.styleProf[b.style] || 0) + Math.round(TEXTBOOK.studyStyle * q * authorMul));
+      s.textbookReads = s.textbookReads || {}; s.textbookReads[b.id] = true;
+      b.ordinaryUses = (b.ordinaryUses || 0) + 1; b.achievements = b.achievements || {};
+    } else {
+      const author = (b.authors || []).includes(st.sid);
+      const authorQuota = author && !(b.authorQuotaUsed || []).includes(st.sid);
+      if (!authorQuota && (b.breakthroughsLeft || 0) <= 0) {
+        pushLog(`[[warn:校本教辅]]：${s.name} 完成研习时《${b.title}》本年突破名额已用完，本次未触发突破。`);
+        return;
+      }
+      if (authorQuota) { b.authorQuotaUsed = b.authorQuotaUsed || []; b.authorQuotaUsed.push(st.sid); }
+      else b.breakthroughsLeft = Math.max(0, (b.breakthroughsLeft || 0) - 1);
+      if (b.module === EXPERIMENT.module) {
+        s.xp[b.module] = Math.max(s.xp[b.module] || 0, Math.min(MAX_XP, (s.xp[b.module] || 0) + Math.round(200 * q * authorMul)));
+        s.prof[b.module] = Math.min(100, (s.prof[b.module] || 0) + Math.round(8 * q));
+      } else {
+        const before = clampXP(s.xp[b.module] || 0);
+        s.xp[b.module] = clampXP(TIER_XP[4]);
+        s.prof[b.module] = Math.min(100, (s.prof[b.module] || 0) + Math.round(8 * q));
+        if (b.style && s.styleProf) s.styleProf[b.style] = Math.min(100, (s.styleProf[b.style] || 0) + Math.round(5 * q));
+        pushLog(`[[b:校本教辅]]：${s.name} 完成《${b.title}》突破，${b.module} 知识 ${before} → ${s.xp[b.module]}。`);
+      }
+      b.breakthroughsUsed = b.breakthroughsUsed || [];
+      b.breakthroughsUsed.push({ sid: s.id, week: state.week, season: seasonOf(state.week), author: !!authorQuota });
+    }
+    b.usageTotal = (b.usageTotal || 0) + 1;
+    b.heritage = (b.heritage || 0) + 1;
+    const sn = seasonOf(state.week);
+    b.usageBySeason = b.usageBySeason || {};
+    b.usageBySeason[sn] = (b.usageBySeason[sn] || 0) + 1;
+    observeDaily(s, b.module);
+  }
+  function tickTextbookStudies() {
+    if (!state.textbookStudies || !state.textbookStudies.length) return;
+    const active = [];
+    state.textbookStudies.forEach(st => {
+      st.weeksLeft = (st.weeksLeft || 1) - 1;
+      if (st.weeksLeft > 0) { active.push(st); return; }
+      finishTextbookStudy(st);
+    });
+    state.textbookStudies = active;
+  }
+  function resetTextbookYearSlots() {
+    (state.textbooks || []).forEach(b => {
+      b.breakthroughsLeft = b.breakthroughCapable && b.quality >= TEXTBOOK.lowQuality ? textbookSlotCap(b.quality) : 0;
+    });
+  }
+  function textbookStudyInfo(sid, bookId) {
+    const s = findStudent(sid), b = (state.textbooks || []).find(x => x.id === bookId);
+    if (!s || !b) return null;
+    return {
+      normal: textbookNormalEligible(s, b), breakthrough: textbookBreakthroughEligible(s, b),
+      read: !!(s.textbookReads && s.textbookReads[b.id]), author: (b.authors || []).includes(sid),
+      authorQuota: (b.authors || []).includes(sid) && !(b.authorQuotaUsed || []).includes(sid)
+    };
+  }
+
   /* ====================== 里程碑 ====================== */
   const MS_QUOTE = {
     A: '「他好像突然开窍了。」',
@@ -4085,8 +4456,11 @@
         s.weekActs = (s.weekActs || 0) + 1;
         const xpNow = s.xp[EXPERIMENT.module] || 0;
         const profNow = s.prof[EXPERIMENT.module] || 0;
-        const xpGain = Math.max(1, Math.round(60 * def.gain * moduleGainMul(EXPERIMENT.gen) * studentMul(s, EXPERIMENT.module) * (1 + coachBonus(s)) * learnMul() * (0.9 + Math.random() * 0.2)));
-        const profGain = Math.max(1, Math.round(6 * def.gain * (0.9 + Math.random() * 0.2)));
+        const tbBonus = textbookDailyBonus(s, EXPERIMENT.module, 'experiment');
+        if (tbBonus > 0) noteTextbookDailyUse(s, EXPERIMENT.module);
+        const tbMul = 1 + tbBonus;
+        const xpGain = Math.max(1, Math.round(60 * def.gain * moduleGainMul(EXPERIMENT.gen) * studentMul(s, EXPERIMENT.module) * (1 + coachBonus(s)) * tbMul * learnMul() * (0.9 + Math.random() * 0.2)));
+        const profGain = Math.max(1, Math.round(6 * def.gain * tbMul * (0.9 + Math.random() * 0.2)));
         s.xp[EXPERIMENT.module] = Math.max(xpNow, Math.min(def.knowledgeCap, xpNow + xpGain));
         s.prof[EXPERIMENT.module] = Math.max(profNow, Math.min(def.profCap, profNow + profGain));
         s.peakXP[EXPERIMENT.module] = Math.max(s.peakXP[EXPERIMENT.module] || 0, s.xp[EXPERIMENT.module]);
@@ -4219,7 +4593,9 @@
           } else if (isAllMod) {
             base *= SELF_ALL_SHARE;
           }
-          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s)) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s))), a.spread);
+          const tbBonus = (a.id === 'class' || a.id === 'self') ? textbookDailyBonus(s, m, 'study') : 0;
+          if (tbBonus > 0) noteTextbookDailyUse(s, m);
+          let gain = rollAround(Math.max(1, Math.round(base * studentMul(s, m) * tMul * ceilFactor(s, m) * curveFactor(s, state.week) * (1 + coachBonus(s) + tbBonus) * (a.campDiff ? 1 : contractorDailyMul(tierLabel(s.xp[m]))) * learnMul() * academicMul(s))), a.spread);
           if (high) gain = Math.round(gain * 0.8);
           const crit = Math.random() < CRIT_CHANCE;
           if (crit) gain = Math.round(gain * CRIT_MULT);
@@ -5006,6 +5382,9 @@
     });
 
     state.week += 1;
+    // 校本教辅：每周推进编研与研习
+    tickTextbookProject();
+    tickTextbookStudies();
     // 考纲改革：提前 1 学年预告（预告期即可训练），生效后考试启用新内容
     {
       const ri = reformInfo();
@@ -5113,6 +5492,7 @@
       const sn = seasonOf(state.week - 1);
       recordYearReport(sn);
       updateSchoolsYearly();
+      resetTextbookYearSlots();
       // 20 年（或 10 年挑战）生涯结算：第一次到达目标年时弹出一次，不强制结束
       if (sn >= (state.runLength || RUN_LENGTH_DEFAULT) && !state.careerSummary) {
         state.careerSummary = { year: state.runLength || RUN_LENGTH_DEFAULT, season: sn, dismissed: false, week: state.week };
@@ -6110,6 +6490,12 @@
         if (typeof s.assessWeek !== 'number') s.assessWeek = -999;
       });
       if (obj.lastIdea === undefined) obj.lastIdea = null;
+      if (!Array.isArray(obj.textbooks)) obj.textbooks = [];
+      if (obj.textbookProject === undefined) obj.textbookProject = null;
+      if (!obj.textbookAssign || typeof obj.textbookAssign !== 'object') obj.textbookAssign = {};
+      if (!Array.isArray(obj.textbookStudies)) obj.textbookStudies = [];
+      if (typeof obj.nextTextbookId !== 'number') obj.nextTextbookId = obj.textbooks.length + 1;
+      if (obj.lastTextbookResult === undefined) obj.lastTextbookResult = null;
       (obj.groups || []).forEach(g => { if (typeof g.ideaCooldown !== 'number') g.ideaCooldown = -999; });
       uiState = normalizeUI(obj.ui);
       delete obj.ui;
@@ -6437,7 +6823,7 @@
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,
     weekInfo, fitCurve, xpMean, heatRule, campMoney, rndApt,
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
-    ATTENTION, SCOUT, IDEA, INVITATIONS, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
+    ATTENTION, SCOUT, IDEA, INVITATIONS, TEXTBOOK, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
     labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, classStaminaBonus, MAX_STAMINA_TOTAL, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
@@ -6461,6 +6847,7 @@
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, examDiagnosis, assistantRecommendSchedule, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, coverShortfallWithBonus, BONUS_PAYOUT,
+    textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookCeilingConfirmedS, textbookQualityBase, textbookBreakthroughCapable, startTextbookProject, textbookTitle, useIdeaForTextbook, tickTextbookProject, textbookDailyBonus, noteTextbookDailyUse, assignTextbook, startTextbookStudy, finishTextbookStudy, tickTextbookStudies, resetTextbookYearSlots, textbookStudyInfo, textbookSlotCap,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,

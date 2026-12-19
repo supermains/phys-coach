@@ -787,6 +787,22 @@ const IDEA = {
   loseProf: 2, loseKnowledgePct: 0, loseStress: 10, loseStressProposer: 3,
   dupProf: 8, dupStyle: 10
 };
+// 校本教辅（v9.39）：编研、灵感融合、日常教材、普通研习与 A→S 突破
+const TEXTBOOK = {
+  unlockFame: 600,
+  createCost: 120000, reviseCost: 60000,
+  createWeeks: 4, reviseWeeks: 3,
+  noInspirationCap: 75, classicQuality: 85, lowQuality: 60,
+  maxInspiration: 2,
+  dailyMaxBonus: 0.18,
+  ordinaryStudyWeeks: 2, breakthroughStudyWeeks: 3,
+  ordinaryMinTier: 'B', ordinaryMinProf: 40,
+  breakthroughMinTier: 'A', breakthroughMinProf: 65, breakthroughMinProgress: 0.5,
+  authorMinTier: 'A', authorMinProf: 60,
+  studyXpBase: 80, studyProf: 3, studyStyle: 2,
+  authorWeeklyProf: 2, authorWeeklyStyle: 1,
+  authorSpeedMul: 1.25
+};
 const STYLE_SWING = 0.20;         // 考试风格乘区：±10%
 const STYLE_INIT = 35;            // 新生初始风格熟练
 

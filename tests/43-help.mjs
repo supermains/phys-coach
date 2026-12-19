@@ -42,7 +42,7 @@ G.openHelp('school');
 html = els.get('app').innerHTML;
 check(html.includes('竞赛班建制') && html.includes('拔尖班'), '竞赛班帮助章节不完整');
 G.closeHelp();
-check(sb.window.HELP_SECTIONS.length === 9, '章节数量不是 9：' + sb.window.HELP_SECTIONS.length);
+check(sb.window.HELP_SECTIONS.length === 10, '章节数量不是 10：' + sb.window.HELP_SECTIONS.length);
 G.openHelp('eval');
 html = els.get('app').innerHTML;
 check(html.includes('办学评估与学校评级') && html.includes('主动申请') && html.includes('省示范'), '办学评估帮助章节不完整');
