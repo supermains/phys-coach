@@ -1145,7 +1145,7 @@
     sw.history.push({ week: state.week, player: state.playerStrength, list: sw.list.map(x => ({ id: x.id, name: x.name, strength: x.strength, delta: x.lastGrowth ? x.lastGrowth.delta : null, acePower: x.ace.power })) });
     if (sw.history.length > 12) sw.history.shift();
     const rival = sw.list.find(x => x.id === sw.rivalId);
-    pushLog(`[[b:省内形势]]：你的实力 <b>${Math.round(state.playerStrength)}</b>${rival ? `，今年最接近的是 [[b:${rival.name}]]（${rival.strength}）。` : '，今年没有实力接近的对手。'}`);
+    pushLog(`[[b:省内形势]]：你的实力 [[b:${Math.round(state.playerStrength)}]]${rival ? `，今年最接近的是 [[b:${rival.name}]]（${rival.strength}）。` : '，今年没有实力接近的对手。'}`);
     const shown = sw.list.filter(x => Math.abs(x.strength - state.playerStrength) <= RIVAL_PUBLIC_BAND);
     if (shown.length) pushLog(`[[b:省内实力榜]]：${shown.map(x => `${x.name} ${round1(x.strength - x.lastGrowth.delta)}→${x.strength}（${x.lastGrowth.delta >= 0 ? '+' : ''}${x.lastGrowth.delta}）`).join(' · ')}`);
     save();
@@ -1196,7 +1196,7 @@
     const q = monthlyFundingQuote();
     state.money += q.total;
     state.funding = { last: q.total, parts: q.parts };
-    pushLog(`[[b:教育局拨款]]：本月到账 <b>¥${q.total}</b>（${q.parts.map(p => `${p.name} ¥${p.grant}`).join(' + ')}）。`);
+    pushLog(`[[b:教育局拨款]]：本月到账 [[b:¥${q.total}]]（${q.parts.map(p => `${p.name} ¥${p.grant}`).join(' + ')}）。`);
     return q.total;
   }
 
