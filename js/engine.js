@@ -3546,12 +3546,10 @@
     q += rnd(-3, 3);
     return Math.max(20, Math.min(TEXTBOOK.noInspirationCap, Math.round(q)));
   }
-  function textbookBreakthroughCapable(module, sids) {
+  function textbookBreakthroughCapable(module, sids, quality) {
+    // v9.42：不再要求 S 档助编；质量达到60（且实验已解锁）即可拥有突破资格
     if (module === EXPERIMENT.module) return experimentUnlocked();
-    return (sids || []).some(id => {
-      const s = findStudent(id);
-      return !!s && tierIndex((s.xp || {})[module] || 0) >= 4;
-    });
+    return (quality || 0) >= TEXTBOOK.lowQuality;
   }
   function startTextbookProject(opts) {
     opts = opts || {};
@@ -3704,8 +3702,9 @@
     const old = p.bookId ? (state.textbooks || []).find(b => b.id === p.bookId) : null;
     if (old) base = Math.min(TEXTBOOK.noInspirationCap, Math.max(old.baseQuality || 0, base) + 6);
     const insp = Math.min(50, (p.priorInspiration || 0) + (p.inspirationBonus || 0));
-    const quality = Math.max(0, Math.min(100, Math.round(base + insp)));
-    const capable = textbookBreakthroughCapable(p.module, p.studentIds);
+    const fbPrior = p.bookId ? ((state.textbooks || []).find(b => b.id === p.bookId)?.feedbackBonus || 0) : 0;
+    const quality = Math.max(0, Math.min(100, Math.round(base + insp + fbPrior)));
+    const capable = textbookBreakthroughCapable(p.module, p.studentIds, quality);
     let book;
     if (old) {
       old.authorNames = p.studentIds.map(id => { const ss = findStudent(id); return ss ? ss.name : '往届学生'; });
@@ -3729,6 +3728,7 @@
         breakthroughCapable: capable, breakthroughsLeft: capable ? textbookSlotCap(quality) : 0,
         masteryCapable: capable && quality >= TEXTBOOK.classicQuality, masteriesLeft: capable ? textbookMasterySlots(quality) : 0,
         authorQuotaUsed: [], usageTotal: 0, ordinaryUses: 0, breakthroughsUsed: [], masteriesUsed: [], heritage: 0,
+        feedbackBonus: 0, feedbackByStudents: [], feedbackTotal: 0,
         usageBySeason: {}, ideas: (p.ideas || []).map(x => ({ ...x })), retired: false
       };
       state.nextTextbookId = (state.nextTextbookId || 1) + 1;
@@ -3739,7 +3739,36 @@
     if (p.leadId === 'main') gainCoachXp(30, '校本教辅编研');
     else { const lc = (state.coachList || []).find(x => x.id === p.leadId); if (lc) lc.textbookCount = (lc.textbookCount || 0) + 1; }
     addFame(book.quality >= TEXTBOOK.classicQuality ? 6 : 2);
-    pushLog(`[[b:校本教辅]]：《${book.title}》完成，质量 ${book.quality}／100${insp ? `（灵感 +${insp}）` : ''}${book.breakthroughCapable ? `，本年可突破 ${book.breakthroughsLeft} 人` : '（缺少 S 档助编/实验未解锁，只能作普通教辅）'}。`);
+    pushLog(`[[b:校本教辅]]：《${book.title}》完成，质量 ${book.quality}／100${insp ? `（灵感 +${insp}）` : ''}${book.breakthroughCapable ? `，本年可突破 ${book.breakthroughsLeft} 人` : '（质量不足60或实验未解锁，只能作普通教辅）'}。`);
+  }
+  function isAdvancedTextbookUser(s, book) {
+    if (!s || !book) return false;
+    const mod = book.module;
+    if (mod === EXPERIMENT.module) return (s.xp[mod] || 0) >= TIER_XP[3];
+    return tierIndex((s.xp[mod] || 0)) >= 3;   // A / S / S+
+  }
+  function applyTextbookFeedback(s, book) {
+    if (!s || !book || book.retired) return false;
+    if (!isAdvancedTextbookUser(s, book)) return false;
+    book.feedbackByStudents = book.feedbackByStudents || [];
+    if (book.feedbackByStudents.includes(s.id)) return false;
+    if ((book.feedbackTotal || 0) >= TEXTBOOK.feedbackMax) return false;
+    if ((book.quality || 0) >= 100) return false;
+    book.feedbackByStudents.push(s.id);
+    book.feedbackTotal = (book.feedbackTotal || 0) + 1;
+    book.feedbackBonus = (book.feedbackBonus || 0) + 1;
+    book.quality = Math.min(100, (book.quality || 0) + 1);
+    // 质量越过门槛时，立即刷新资格（当年名额若尚未发放则给到当前档位；已用名额不额外补充）
+    if (!book.breakthroughCapable && book.quality >= TEXTBOOK.lowQuality) {
+      book.breakthroughCapable = true;
+      book.breakthroughsLeft = Math.max(book.breakthroughsLeft || 0, textbookSlotCap(book.quality));
+    }
+    if (!book.masteryCapable && book.quality >= TEXTBOOK.classicQuality) {
+      book.masteryCapable = true;
+      book.masteriesLeft = Math.max(book.masteriesLeft || 0, textbookMasterySlots(book.quality));
+    }
+    pushLog(`[[b:校本教辅]]：${s.name} 使用《${book.title}》后给出了反馈，教辅质量 +1 → ${book.quality}。`);
+    return true;
   }
   function textbookDailyBonus(stu, module, kind) {
     if (!stu || !module) return 0;
@@ -3763,6 +3792,7 @@
     const sn = seasonOf(state.week);
     b.usageBySeason = b.usageBySeason || {};
     b.usageBySeason[sn] = (b.usageBySeason[sn] || 0) + 1;
+    applyTextbookFeedback(stu, b);
   }
   function assignTextbook(gid, module, bookId) {
     const g = state.groups.find(x => x.id === gid);
@@ -3831,6 +3861,7 @@
       b.usageTotal = (b.usageTotal || 0) + 1; b.heritage = (b.heritage || 0) + 1;
       const sn0 = seasonOf(state.week); b.usageBySeason = b.usageBySeason || {}; b.usageBySeason[sn0] = (b.usageBySeason[sn0] || 0) + 1;
       observeDaily(s, b.module);
+      applyTextbookFeedback(s, b);
       pushLog(`[[b:校本教辅]]：${s.name} 完成《${b.title}》竞赛级研习，${b.module} 知识 XP ${before} → ${s.xp[b.module]}（S 段之后继续成长，知识得分率 ${(knowledgeRate(s, b.module) * 100).toFixed(1)}%）。`);
       return;
     }
@@ -3843,6 +3874,7 @@
       if (b.style && s.styleProf) s.styleProf[b.style] = Math.min(100, (s.styleProf[b.style] || 0) + Math.round(TEXTBOOK.studyStyle * q * authorMul));
       s.textbookReads = s.textbookReads || {}; s.textbookReads[b.id] = true;
       b.ordinaryUses = (b.ordinaryUses || 0) + 1; b.achievements = b.achievements || {};
+      applyTextbookFeedback(s, b);
     } else {
       const author = (b.authors || []).includes(st.sid);
       const authorQuota = author && !(b.authorQuotaUsed || []).includes(st.sid);
@@ -3864,6 +3896,7 @@
       }
       b.breakthroughsUsed = b.breakthroughsUsed || [];
       b.breakthroughsUsed.push({ sid: s.id, week: state.week, season: seasonOf(state.week), author: !!authorQuota });
+      applyTextbookFeedback(s, b);
     }
     b.usageTotal = (b.usageTotal || 0) + 1;
     b.heritage = (b.heritage || 0) + 1;
@@ -6620,6 +6653,16 @@
       if (!Array.isArray(obj.textbookStudies)) obj.textbookStudies = [];
       if (typeof obj.nextTextbookId !== 'number') obj.nextTextbookId = obj.textbooks.length + 1;
       if (obj.lastTextbookResult === undefined) obj.lastTextbookResult = null;
+      (obj.textbooks || []).forEach(b => {
+        if (typeof b.feedbackBonus !== 'number') b.feedbackBonus = 0;
+        if (!Array.isArray(b.feedbackByStudents)) b.feedbackByStudents = [];
+        if (typeof b.feedbackTotal !== 'number') b.feedbackTotal = b.feedbackByStudents.length;
+        if (b.module !== EXPERIMENT.module && !b.breakthroughCapable && (b.quality || 0) >= TEXTBOOK.lowQuality) {
+          b.breakthroughCapable = true;
+          b.breakthroughsLeft = Math.max(b.breakthroughsLeft || 0, textbookSlotCap(b.quality));
+          if (b.quality >= TEXTBOOK.classicQuality) { b.masteryCapable = true; b.masteriesLeft = Math.max(b.masteriesLeft || 0, textbookMasterySlots(b.quality)); }
+        }
+      });
       (obj.groups || []).forEach(g => { if (typeof g.ideaCooldown !== 'number') g.ideaCooldown = -999; });
       uiState = normalizeUI(obj.ui);
       delete obj.ui;
@@ -6971,7 +7014,7 @@
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, examDiagnosis, assistantRecommendSchedule, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, coverShortfallWithBonus, BONUS_PAYOUT,
-    textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookCeilingConfirmedS, textbookQualityBase, textbookBreakthroughCapable, textbookMasterySlots, textbookMasteryEligible, startTextbookProject, textbookTitle, useIdeaForTextbook, tickTextbookProject, textbookDailyBonus, noteTextbookDailyUse, assignTextbook, startTextbookStudy, finishTextbookStudy, tickTextbookStudies, resetTextbookYearSlots, textbookStudyInfo, textbookSlotCap,
+    textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookCeilingConfirmedS, textbookQualityBase, textbookBreakthroughCapable, textbookMasterySlots, textbookMasteryEligible, startTextbookProject, textbookTitle, useIdeaForTextbook, tickTextbookProject, textbookDailyBonus, noteTextbookDailyUse, isAdvancedTextbookUser, applyTextbookFeedback, assignTextbook, startTextbookStudy, finishTextbookStudy, tickTextbookStudies, resetTextbookYearSlots, textbookStudyInfo, textbookSlotCap,
     ideaLibraryMatch, ideaLibraryBonus, addIdeaLibraryEntry, useLibraryIdea,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,

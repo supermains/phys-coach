@@ -1545,7 +1545,7 @@
       <div class="field"><div class="field-label">学科</div>${revise ? `<b>${esc(d.module)}</b>` : `<select data-tb-field="module">${modOpts}</select>`}</div>
       ${isExp ? '<div class="note">实验教辅不需要风格；在实验课中配发日常教材可生效。</div>' : `<div class="field"><div class="field-label">配套风格</div><select data-tb-field="style">${styleOpts}</select></div>`}
       <div class="field"><div class="field-label">主编（需主教练 Lv4+教学Lv3，或空闲 Lv3 外校教练）</div><select data-tb-field="lead">${leadOpts || '<option value="">没有合格主编</option>'}</select></div>
-      <div class="field"><div class="field-label">学生助编（1~2 人，目标模块 A 档且熟练≥60；A→S 突破版还需要至少 1 名当前 S 档助编）</div>${authorRows}</div>
+      <div class="field"><div class="field-label">学生助编（1~2 人，目标模块 A 档且熟练≥60；不要求 S 档，教辅质量≥60 即具有突破资格）</div>${authorRows}</div>
       <div class="note">已选学生：${(d.studentIds || []).map(id => esc((findStudent(id) || {}).name || id)).join('、') || '—'} · 无灵感质量上限 ${TEXTBOOK.noInspirationCap}，灵感可大幅提高质量。</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn-primary" type="button" data-tb-submit="1" ${(!d.leadId || !(d.studentIds || []).length) ? 'disabled' : ''}>${revise ? '开始修订' : '开始编研'}</button><button class="btn-ghost" type="button" data-tb-close="1">取消</button></div>
     </div>`;
@@ -1579,8 +1579,9 @@
       <div class="card-head"><span class="card-title">《${esc(b.title)}》</span><span class="card-note">${b.retired ? '已退役' : `质量 ${b.quality}/100 · ${b.edition >= 3 || b.quality >= TEXTBOOK.classicQuality ? '经典版' : b.edition >= 2 ? '修订版' : '初版'} · 传承 ${b.heritage || 0}`}</span></div>
       <div style="font-size:12px;line-height:1.8;color:var(--muted,#666)">
         学科：<b>${esc(b.module)}${b.style ? ` · ${esc((STYLE_DEFS.find(x => x.id === b.style) || {}).name || b.style)}` : ''}</b> · 主编：${esc(b.leadName || textbookLeadName(b.leadId))} · 助编：${esc(names.join('、'))}<br>
-        ${b.breakthroughCapable ? `突破名额：本年 ${b.breakthroughsLeft || 0} / ${slots} 个 · 作者专用名额：${(b.authors || []).filter(id => !(b.authorQuotaUsed || []).includes(id)).length} 人` : '<span class="warn">仅普通教辅：没有 S 档助编（或实验未解锁），不能写入突破名额</span>'}
+        ${b.breakthroughCapable ? `突破名额：本年 ${b.breakthroughsLeft || 0} / ${slots} 个 · 作者专用名额：${(b.authors || []).filter(id => !(b.authorQuotaUsed || []).includes(id)).length} 人` : '<span class="warn">仅普通教辅：质量不足60或实验未解锁，不能写入突破名额</span>'}
         ${b.quality >= TEXTBOOK.classicQuality && b.breakthroughCapable ? ` · 竞赛级名额：本年 ${b.masteriesLeft || 0} / ${b.quality >= 95 ? 2 : 1}` : ''}
+        · 质量反馈：+${b.feedbackBonus || 0}/${TEXTBOOK.feedbackMax}（A/S 使用者 ${b.feedbackTotal || 0} 人，已计入质量）
         · 已用：研习 ${b.ordinaryUses || 0} 次 · 突破 ${(b.breakthroughsUsed || []).length} 次 · 日常配发：${groups || '—'}<br>
         灵感融合：+${b.inspirationBonus || 0} 质量${thisS.length ? ` · 本生研习中：${thisS.map(x => escape((findStudent(x.sid) || {}).name || '') + '（' + x.weeksLeft + '周）').join('、')}` : ''}
       </div>

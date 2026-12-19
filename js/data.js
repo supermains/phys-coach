@@ -807,7 +807,8 @@ const TEXTBOOK = {
   classicMasteryMinProf: 85,
   classicMasteryMax: 2,
   classicMasteryRate: 0.03,
-  masteryStudyWeeks: 3
+  masteryStudyWeeks: 3,
+  feedbackMinTier: 'A', feedbackMax: 10
 };
 const STYLE_SWING = 0.20;         // 考试风格乘区：±10%
 const STYLE_INIT = 35;            // 新生初始风格熟练

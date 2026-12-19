@@ -44,7 +44,7 @@ function setup(){
   const b=st.textbooks[0];
   check(!!b && st.textbookProject===null, '编研应按周完成并生成教辅');
   check(b.quality<=C.TEXTBOOK.noInspirationCap, '无灵感质量不应超过75: '+b.quality);
-  check(b.breakthroughCapable===false && b.breakthroughsLeft===0, '没有S档助编只能编普通教辅');
+  check(b.breakthroughCapable===true && b.breakthroughsLeft>=1, '质量≥60即可有突破名额，不要求 S 档助编');
   check(s.xp[MOD]>before.xp && s.prof[MOD]>before.prof && s.styleProf.est>before.style, '作者应获得编写期收益');
   check((s.textbookAuthorCount||0)===1, '作者收益记录缺失');
 }
@@ -63,7 +63,7 @@ function setup(){
   for(let i=0;i<C.TEXTBOOK.createWeeks;i++) API.tickTextbookProject();
   const b=st.textbooks[st.textbooks.length-1];
   check(b.quality>=85 && b.quality<=100, '灵感教辅应可到经典质量区间: '+b.quality);
-  check(b.breakthroughCapable===true && (b.breakthroughsLeft||0)>=1, '有S助编且质量≥60应有突破名额: '+JSON.stringify({cap:b.breakthroughCapable,slots:b.breakthroughsLeft,q:b.quality}));
+  check(b.breakthroughCapable===true && (b.breakthroughsLeft||0)>=1, '质量≥60应有突破名额: '+JSON.stringify({cap:b.breakthroughCapable,slots:b.breakthroughsLeft,q:b.quality}));
   // 日常教材：一个 0 XP 学生也可以享受（用户确认取消已有基础上限）
   const zero=st.students[1]; zero.xp[MOD]=0; zero.prof[MOD]=0; zero.groupId='g1';
   const a=API.assignTextbook('g1',MOD,b.id);
@@ -79,7 +79,7 @@ function setup(){
   let r=API.startTextbookProject({module:MOD,style:'est',leadId:'c1',studentIds:[s.id]}); check(r.ok,'突破书项目开始');
   for(let i=0;i<C.TEXTBOOK.createWeeks;i++) API.tickTextbookProject();
   const b=st.textbooks[st.textbooks.length-1];
-  check(b.breakthroughCapable && b.breakthroughsLeft>=1, 'S档助编应可编突破书');
+  check(b.breakthroughCapable && b.breakthroughsLeft>=1, '高质量书应有突破资格');
   // 模拟已确认 S 上限、A 档前50%、熟练65
   s.ceil=Object.fromEntries(MODS.map(m=>[m,'S'])); s.scout=C.SCOUT.obsConfirm;
   s.xp[MOD]=1700; s.prof[MOD]=70; s.styleProf.est=70; st.groups[0].stamina=7;
@@ -144,6 +144,25 @@ function setup(){
   st.groups[0].stamina=7;
   r=API.startTextbookStudy(b.id,s.id,'mastery'); check(!r.ok,'S+ 满 2650 后不能再竞赛级研习');
   check(C.NATION_FINAL_SCALE===0.94,'全国决赛卷面系数应为0.94: '+C.NATION_FINAL_SCALE);
+}
+// 7 质量反馈：A/S 使用者首次使用 +1质量；反馈可把59推到60并解锁突破资格
+{
+  const {st,s}=setup();
+  s.xp[MOD]=1500; s.prof[MOD]=65;
+  let r=API.startTextbookProject({module:MOD,style:'est',leadId:'c1',studentIds:[s.id]}); check(r.ok,'反馈测试编研开始');
+  for(let i=0;i<C.TEXTBOOK.createWeeks;i++) API.tickTextbookProject();
+  const b=st.textbooks[st.textbooks.length-1];
+  b.quality=59; b.breakthroughCapable=false; b.breakthroughsLeft=0;
+  API.assignTextbook('g1',MOD,b.id);
+  const s2=st.students[1]; s2.groupId='g1'; s2.xp[MOD]=1250; s2.prof[MOD]=60;
+  API.noteTextbookDailyUse(s2,MOD);
+  check(b.quality===60 && b.feedbackTotal===1 && b.feedbackBonus===1,'A档首次使用应+1质量并记录反馈');
+  check(b.breakthroughCapable===true && b.breakthroughsLeft>=1,'反馈跨过60应解锁突破资格');
+  API.noteTextbookDailyUse(s2,MOD);
+  check(b.feedbackTotal===1,'同一学生同版本不应无限刷反馈');
+  const s3=st.students[2]; s3.groupId='g1'; s3.xp[MOD]=2050; s3.prof[MOD]=60;
+  API.noteTextbookDailyUse(s3,MOD);
+  check(b.quality===61 && b.feedbackTotal===2,'S档使用者应再次+1质量');
 }
 if(fail.length){ console.error('FAIL 校本教辅：\n - '+fail.join('\n - ')); process.exit(1); }
 console.log('PASS 校本教辅：解锁/作者门槛/质量上限/灵感融合/灵感库/日常从零生效/普通与突破研习/经典竞赛级/作者名额/年度刷新 全部通过');

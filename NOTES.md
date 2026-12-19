@@ -4,6 +4,14 @@
 
 **读完这一份就能接着改。**
 
+**v9.42 质量门槛 + A/S 使用者反馈（2026-12-19，已实现）**：
+- 取消“经典突破版必须有 S 档助编”：`textbookBreakthroughCapable(module,sids,quality)` 现在只要求 `quality≥60`（实验仍需实验已解锁）；建书/修订时按质量决定是否可突破/经典竞赛级。
+- **质量反馈**：A 档或 S 档学生使用教辅（日常课堂/自习/实验：`noteTextbookDailyUse`；普通/突破/竞赛级研习完成时）可提供反馈：每位学生每个版本首次 +1 质量；每版本最多 `TEXTBOOK.feedbackMax=10` 次（质量封顶100）；反馈记录 `feedbackBonus/feedbackByStudents/feedbackTotal`；质量跨过60/85门槛会立即解锁突破/竞赛级资格并补当年名额（若尚未发）。修订保存反馈质量（`quality = base+insp+feedbackBonus`）。
+- 旧档 load：补反馈字段；旧书质量≥60但 `breakthroughCapable=false` 自动解锁（并补当年名额）。
+- UI：编研提示不再提 S 助编；书卡显示“质量反馈 +x/10（A/S使用者n人）”；警告改为质量不足60/实验未解锁；帮助更新反馈规则。
+- tests/93：原“无S作者只能普通书”改为质量≥60可突破；新增§7反馈（59→60解锁、同学生一次、S学生再加1）；全量89/89。
+- bot（默认教辅）20y seed20261217 复测：6本/经典5/均质94.3/所有书breakBack true；灵感库19用8；S+学生1/模块1；省一126省二85省队54金13银41集训0；经费¥1,133,051。仍camp0=bot未把多科刷到S+，不是教辅资格挡住。
+
 **bot 更新（2026-12-19，随 v9.41）**：
 - `tools/bot.mjs` 默认启用 `--textbook` 策略（`--no-textbook` 关闭对照）；控制台/JSON 新增教辅统计（books/classic/avgQuality/ideaLibrary/ideaUses/sPlusStudents/sPlusModules）与首次里程碑（校本教辅/教辅研习/教辅灵感/竞赛级研习）。
 - 策略：解锁后自动编研各科第一本书→有灵感时修订到经典→每组每科配最高质量日常教材→每组每周最多启动1个研习，优先竞赛级>突破>普通(A及以上且质量≥60)→待处理匹配灵感投入编研、再消耗灵感库次数；S 上限学生目标改为 MAX_XP(2650)，过 S 后继续知识课；S+判定用 xp>2050。
