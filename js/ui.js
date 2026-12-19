@@ -3398,7 +3398,7 @@
       state.clock.lastPause = state.clock.lastPause || { key: 'contest', text: '比赛结束：' + (rec.name || rec.title || '本场考试'), detail: '看完直播/放榜后再继续。' };
       try { if (Engine.api.save) Engine.api.save(); } catch (e) {}
     }
-    liveSession = { key: key || '', kind, rec, replay, stage: 'live', tick: 0, speed: 1, playing: true, timer: null };
+    liveSession = { key: key || '', kind, rec, replay, stage: 'live', tick: 0, speed: 1, playing: true, timer: null, focusSid: null, showAllLog: false };
     liveSeen[liveSession.key] = true;
     startLiveTimer();
     return true;
@@ -3494,86 +3494,86 @@
     if (liveSession.kind === 'contest') subParts.push(rec.id === 'nation' ? '全国决赛' : rec.id === 'prov' ? '省复赛' : rec.id === 'city' ? '市预赛' : '正式比赛');
     else subParts.push(esc(rec.title || '考试'));
     subParts.push((rs.sessions || []).length > 1 ? rs.sessions.map(x => x.name + ' ' + x.durationMin + ' 分钟').join(' + ') : rs.durationMin + ' 分钟');
-    const cards = rows.map(({ st, rank, fr }) => {
+    const expMod = (typeof EXPERIMENT !== 'undefined' && EXPERIMENT && EXPERIMENT.module) || '实验操作';
+    const cell = (q, fr, expIdx) => {
+      const got = fr.qScores[q.no] || 0, pts = q.points || 0;
+      let cls = '', txt = '—<small>/' + pts + '</small>';
+      if (fr.cur === q.no) { cls = 'doing'; txt = got + '<small>/' + pts + '</small>'; }
+      else if (got > 0 && got >= pts) { cls = 'done'; txt = got + '<small>/' + pts + '</small>'; }
+      else if (got > 0) { cls = 'part'; txt = got + '<small>/' + pts + '</small>'; }
+      else if (fr.skipped && fr.skipped[q.no]) { cls = 'skip'; txt = '跳过'; }
+      else if (fr.attempted && fr.attempted[q.no]) { cls = 'zero'; txt = '0<small>/' + pts + '</small>'; }
+      const isExp = expIdx >= 0;
+      const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四', '五'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
+      return '<div class="lp-q ' + cls + (isExp ? ' exp' : ' th') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
+    };
+    const focusRow = rows.find(r => r.st.sid === liveSession.focusSid) || rows[0];
+    const statusOf = (st, fr) => {
+      if (fr.done) return '考试结束';
       const cur = fr.cur ? (st.qs || []).find(q => q.no === fr.cur) : null;
-      const curTxt = fr.done ? '<span class="lp-done">考试结束</span>'
-        : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查试卷中…</span>' : '<span class="lp-wait">审题中…</span>'));
-      const thinkTxt = (!fr.done && cur) ? ('已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分') : '';
-      const expMod = (typeof EXPERIMENT !== 'undefined' && EXPERIMENT && EXPERIMENT.module) || '实验操作';
-      const expPhase = !!(ses && ses.kind === 'experiment');
-      const buildCell = (q, expIdx) => {
-        const got = fr.qScores[q.no] || 0;
-        const pts = q.points || 0;
-        let cls = '', txt = '—<small>/' + pts + '</small>';
-        if (fr.cur === q.no) { cls = 'doing'; txt = got + '<small>/' + pts + '</small>'; }
-        else if (got > 0 && got >= pts) { cls = 'done'; txt = got + '<small>/' + pts + '</small>'; }
-        else if (got > 0) { cls = 'part'; txt = got + '<small>/' + pts + '</small>'; }
-        else if (fr.skipped && fr.skipped[q.no]) { cls = 'skip'; txt = '跳过'; }
-        else if (fr.attempted && fr.attempted[q.no]) { cls = 'zero'; txt = '0<small>/' + pts + '</small>'; }
-        const isExp = expIdx >= 0;
-        const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四', '五'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
-        return '<div class="lp-q ' + cls + (isExp ? ' exp' : ' th') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
-      };
-      const allQs = st.qs || [];
-      const thList = allQs.filter(q => q.module !== expMod);
-      const exList = allQs.filter(q => q.module === expMod);
-      const thPts = thList.reduce((n, q) => n + (q.points || 0), 0);
-      const thCells = thList.map(q => buildCell(q, -1)).join('');
-      const exCells = exList.map((q, i) => buildCell(q, i)).join('');
-      const thState = (expPhase || fr.done) ? '已结束' : '进行中';
-      const exState = expPhase ? (fr.done ? '已结束' : '进行中') : '待开始';
-      const thHtml = thList.length
-        ? '<div class="lp-sec lp-th' + (!expPhase && !fr.done ? ' now' : '') + '">'
-          + '<div class="lp-sec-head"><span class="lp-sec-tag th">' + LIVE_BOOK + '理论考试</span><span class="lp-sec-meta">' + thList.length + ' 题 · ' + thPts + ' 分 · 180 分钟</span><span class="lp-sec-state">' + thState + '</span></div>'
-          + '<div class="lp-sec-qs" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + thCells + '</div>'
-          + '</div>'
-        : '';
-      const expHtml = exList.length
-        ? '<div class="lp-sec lp-exp' + (expPhase && !fr.done ? ' now' : '') + '">'
-          + '<div class="lp-sec-head"><span class="lp-sec-tag exp">' + LIVE_FLASK + '实验考试</span><span class="lp-sec-meta">' + exList.length + ' 题 · 80 分 · 独立 60 分钟</span><span class="lp-sec-state">' + exState + '</span></div>'
-          + '<div class="lp-sec-qs" style="grid-template-columns:repeat(' + Math.min(3, Math.max(1, exList.length)) + ',minmax(0,1fr))">' + exCells + '</div>'
-          + '</div>'
-        : '';
-      const tals = (st.talents || []).map(id => {
-        const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
-        if (!T) return '';
-        const trig = liveTalentTrig(st, id);
-        const on = trig !== null && trig <= t;
-        return '<span class="lp-tal' + (on ? ' on' : '') + (T.good ? '' : ' neg') + '" title="' + esc(T.name) + '：' + esc(T.desc) + '">' + (on ? '⚡ ' : '') + esc(T.short) + '</span>';
-      }).join('');
-      const totalPts = (st.qs || []).reduce((n, q) => n + (q.points || 0), 0);
-      return '<div class="lp-card' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
-        + '<div class="lp-top"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
-        + '<div class="lp-now">' + curTxt + (thinkTxt ? '<span class="lp-think">' + thinkTxt + '</span>' : '') + '</div>'
-        + thHtml
-        + expHtml
-        + (tals ? '<div class="lp-tals">' + tals + '</div>' : '')
-        + '</div>';
+      if (cur) return 'T' + cur.no + ' ' + esc(cur.module || '');
+      return fr.checking ? '检查中' : '审题中';
+    };
+    const rankHtml = rows.map(({ st, rank, fr }) => {
+      const cur = fr.cur ? (st.qs || []).find(q => q.no === fr.cur) : null;
+      const ongoing = cur && cur.parentNo ? ('T' + cur.no) : '';
+      return '<button class="lp-rankrow' + (focusRow && st.sid === focusRow.st.sid ? ' on' : '') + '" type="button" data-live-focus="' + esc(st.sid) + '">'
+        + '<span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-mini">' + statusOf(st, fr) + '</span><span class="lp-rank-score">' + (fr.score || 0) + '</span></button>';
     }).join('');
-    const logs = rs.logs.filter(l => l.tick <= t).slice(-80).map(l => {
-      const cls = l.type === 'select' ? 'select' : l.type === 'score' ? 'score' : l.type === 'full' ? 'full' : l.type === 'talent' ? 'talent' : l.type === 'good' ? 'good' : l.type === 'bad' ? 'bad' : l.type === 'state' ? 'state' : l.type === 'skip' ? 'skip' : l.type === 'adjust' ? 'adjust' : 'sys';
+    let focusHtml = '';
+    if (focusRow) {
+      const st = focusRow.st, fr = focusRow.fr, rank = focusRow.rank;
+      const allQs = st.qs || [];
+      const cur = fr.cur ? allQs.find(q => q.no === fr.cur) : null;
+      const totalPts = allQs.reduce((n, q) => n + (q.points || 0), 0);
+      const now = fr.done ? '<span class="lp-done">考试结束</span>'
+        : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查试卷中…</span>' : '<span class="lp-wait">审题中…</span>'));
+      const groups = new Map();
+      allQs.forEach(q => { if (!groups.has(q.parentNo)) groups.set(q.parentNo, []); groups.get(q.parentNo).push(q); });
+      const bigRows = [...groups.entries()].map(([parentNo, g], idx) => {
+        const isExp = g[0].section === 'experiment';
+        const got = g.reduce((n, q) => n + (fr.qScores[q.no] || 0), 0);
+        const pts = g.reduce((n, q) => n + (q.points || 0), 0);
+        const active = cur && cur.parentNo === parentNo;
+        const label = isExp ? '实验' + ['一', '二', '三', '四', '五'][idx - (groups.size - (isExp ? 1 : 0))] || '实验' : 'T' + parentNo;
+        const subs = active ? '<div class="lp-focus-sub">' + g.map((q, qi) => cell(q, fr, isExp ? qi : -1)).join('') + '</div>' : '';
+        return '<div class="lp-bigrow' + (active ? ' now' : '') + '"><span class="lp-biglabel">' + esc(isExp ? '实验' : 'T' + parentNo) + '</span><span class="lp-bigmod">' + esc(g[0].module || '') + '</span><span class="lp-bigscore">' + got + '<small>/' + pts + '</small></span></div>' + subs;
+      }).join('');
+      const triggered = (st.talents || []).filter(id => { const tt = liveTalentTrig(st, id); return tt !== null && tt <= t; }).map(id => {
+        const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
+        return T ? '<span class="lp-tal on' + (T.good ? '' : ' neg') + '" title="' + esc(T.name) + '：' + esc(T.desc) + '">' + esc(T.short) + '</span>' : '';
+      }).join('');
+      const think = (!fr.done && cur) ? '<span class="lp-think">已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分</span>' : '';
+      focusHtml = '<div class="lp-card lp-focus' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
+        + '<div class="lp-top"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
+        + '<div class="lp-now">' + now + think + '</div>'
+        + '<div class="lp-biglist">' + bigRows + '</div>'
+        + (triggered ? '<div class="lp-tals">' + triggered + '</div>' : '')
+        + '</div>';
+    }
+    const allLogs = rs.logs.filter(l => l.tick <= t);
+    const keyTypes = new Set(['full', 'good', 'bad', 'talent', 'skip', 'adjust', 'sys']);
+    let shownLogs = liveSession.showAllLog ? allLogs.slice(-80) : allLogs.filter(l => keyTypes.has(l.type)).slice(-8);
+    if (!shownLogs.length && !liveSession.showAllLog) shownLogs = allLogs.slice(-5);
+    const logs = shownLogs.map(l => {
+      const cls = ['select','score','full','talent','good','bad','state','skip','adjust'].includes(l.type) ? l.type : 'sys';
       const nm = l.sid ? ((rs.students.find(x => x.sid === l.sid) || {}).name || '') : '';
       return '<div class="lp-li ' + cls + '"><span class="lp-t">' + liveTimeStr(l.tick) + '</span><i></i><span class="lp-x">' + (nm ? '<b>' + esc(nm) + '</b> ' : '') + esc(l.text) + '</span></div>';
     }).join('');
     const canReveal = revealAvailable();
     return '<div class="live-overlay">'
-      + '<div class="live-panel" role="dialog" aria-modal="true" aria-label="' + esc(rs.title) + ' 直播">'
-      + '<div class="live-head">'
-      + '<span class="live-badge"><i></i>直播中</span>'
-      + '<span class="live-phase' + (ses.kind === 'experiment' ? ' exp' : '') + '">' + esc(ses.name) + '</span>'
+      + '<div class="live-panel live-simple" role="dialog" aria-modal="true" aria-label="' + esc(rs.title) + ' 直播">'
+      + '<div class="live-head"><span class="live-badge"><i></i>直播中</span><span class="live-phase' + (ses.kind === 'experiment' ? ' exp' : '') + '">' + esc(ses.name) + '</span>'
       + '<div class="live-titlebox"><div class="live-title">' + esc(rs.title) + ' · ' + kindLabel + '</div><div class="live-sub">' + subParts.join(' · ') + '</div></div>'
-      + '<div class="live-head-right">'
-      + '<span class="live-clock">已考 ' + liveTimeStr(t, true) + '</span>'
+      + '<div class="live-head-right"><span class="live-clock">已考 ' + liveTimeStr(t, true) + '</span>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-pause="1">' + (liveSession.playing ? '暂停' : '继续') + '</button>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-speed="' + (liveSession.speed === 1 ? 2 : liveSession.speed === 2 ? 4 : 1) + '" title="切换直播速度">' + liveSession.speed + '×</button>'
-      + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button>'
-      + '</div></div>'
+      + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button></div></div>'
       + '<div class="live-progress"><div class="live-bar' + (ses.kind === 'experiment' ? ' exp' : '') + '"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(ses.durationMin / 2) + ' 分</span><span>' + ses.durationMin + ' 分</span></div></div>'
-      + '<div class="live-body">'
-      + '<div class="live-left"><div class="live-sec">' + (liveSession.kind === 'contest' ? '本校考生' : '本场考生') + ' · 实时得分 <span>' + esc(ses.name) + ' 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮 · 每轮 ' + rs.tickMin + ' 分钟</span></div><div class="live-cards">' + cards + '</div></div>'
-      + '<div class="live-right"><div class="live-sec">' + (liveSession.kind === 'contest' ? '赛场日志' : '考试日志') + '</div><div class="live-log" id="liveLog">' + logs + '</div></div>'
-      + '</div>'
-      + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩；可随时暂停 / 快进 / 跳过。</span>'
+      + '<div class="live-body live-body-v2"><div class="live-left"><div class="live-sec">实时排名 <span>' + esc(ses.name) + ' · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮</span></div><div class="live-ranklist">' + rankHtml + '</div></div>'
+      + '<div class="live-right"><div class="live-sec">焦点学生 <span>点击左侧排名切换</span></div>' + (focusHtml || '<div class="lp-card">暂无考生</div>') + '</div></div>'
+      + '<div class="live-log-panel"><div class="live-sec">关键战报 <button class="link-btn" type="button" data-live-log-toggle="1">' + (liveSession.showAllLog ? '收起完整日志' : '展开完整日志') + '</button></div><div class="live-log live-log-v2" id="liveLog">' + logs + '</div></div>'
+      + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩。</span>'
       + '<button class="btn-ghost" type="button" data-live-never="1">以后不再自动播放</button>'
       + '<button class="btn-ghost" type="button" data-live-skipall="1">' + (canReveal ? '跳过直播 → 直接放榜' : '跳过直播') + '</button>'
       + '</div></div></div>';
@@ -4478,7 +4478,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library]')
       : null;
 
     if (el) {
@@ -4572,6 +4572,8 @@
       }
       if (el.dataset.liveSkip) { if (liveSession) { liveSession.tick = liveSession.replay.ticks - 1; finishLive(); } return; }
       if (el.dataset.liveSkipall) { skipToReveal(); return; }
+      if (el.dataset.liveFocus) { if (liveSession) { liveSession.focusSid = el.dataset.liveFocus; render(); } return; }
+      if (el.dataset.liveLogToggle) { if (liveSession) { liveSession.showAllLog = !liveSession.showAllLog; render(); } return; }
       if (el.dataset.liveNever) { setLivePref(false); skipToReveal(); return; }
       if (el.dataset.liveClose) { closeLive(); render(); return; }
       if (el.dataset.liveAgain) { if (liveSession) { const cur = liveSession; openLive(cur.kind, cur.rec, cur.key); render(); } return; }

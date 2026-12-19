@@ -4,6 +4,12 @@
 
 **读完这一份就能接着改。**
 
+**v11.2 考试直播界面简化（2026-12-20，已实现）**：
+- `renderLiveOverlay` 重排：左侧紧凑排名列表（`data-live-focus` 点击切换焦点，显示名次/姓名/当前题/实时分）；右侧焦点学生卡（总分、当前题/思考时间、按大题汇总的得分，仅展开当前大题的小问）；默认不再同时铺开所有学生所有小问。
+- 日志：默认只显示关键战报（full/good/bad/talent/skip/adjust/sys，最近8条）；`data-live-log-toggle` 可展开/收起完整日志（最近80）。日志移动到主体下方独立面板，不再与焦点卡抢宽度。
+- 天赋只显示已触发项；控制、速度、暂停、跳过、跳过直播逻辑保持原样；新增 `liveSession.focusSid/showAllLog`（打开直播初始化）。
+- CSS append `.live-body-v2/.live-ranklist/.lp-rankrow/.live-log-panel/.lp-biglist/.lp-focus-sub` 等；移动端单列；原直播回放计算/得分未改。
+- 全量测试 **90/90**。
 **决赛系数0.96对照试验（2026-12-20，已回退）**：
 - 试调 NATION_FINAL_SCALE 0.94→0.96，同 `tests` 90/90；同 5 seeds×20年（seeds1~5，v11 bot）：
   - 0.94：集训队均值0.4（仅seed1=2），金牌均值16.2，省队均值60.2，经费均值¥441,561。
