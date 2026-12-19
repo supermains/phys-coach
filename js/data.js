@@ -759,17 +759,18 @@ const STYLE_AFFINITY = {
 
 // 各阶段风格出现权重（初始 4 风格；改革新增风格由解锁后加入并重新归一化）
 const STYLE_WEIGHTS = {
-  prelim: { est: 0.28, sym: 0.26, crit: 0.18, math: 0.20, calc: 0.04, approx: 0.02, var: 0.02 },
-  semi:   { est: 0.22, sym: 0.24, crit: 0.18, math: 0.22, calc: 0.06, approx: 0.04, var: 0.04 },
-  final:  { est: 0.15, sym: 0.20, crit: 0.16, math: 0.20, calc: 0.10, approx: 0.10, var: 0.09 }
+  // gen3/gen4 风格降权并归一化（prelim/semi gen3 x0.6，gen4 x0.4444）
+  prelim: { est: 0.2855, sym: 0.2651, crit: 0.1835, math: 0.2039, calc: 0.0408, approx: 0.0122, var: 0.0091 },
+  semi:   { est: 0.2287, sym: 0.2495, crit: 0.1872, math: 0.2287, calc: 0.0624, approx: 0.0250, var: 0.0185 },
+  final:  { est: 0.17, sym: 0.23, crit: 0.18, math: 0.22, calc: 0.10, approx: 0.06, var: 0.04 }
 };
 
 // 模块阶段权重；nation 才含改革新增模块（权重表；未解锁模块会被过滤后归一化）
 const MODULE_WEIGHTS = {
   prelim: { '力学': 0.25, '电磁学': 0.25, '热学': 0.18, '光学': 0.17, '近代物理': 0.15 },
   semi:   { '力学': 0.25, '电磁学': 0.25, '热学': 0.18, '光学': 0.17, '近代物理': 0.15 },
-  nation: { '力学': 0.14, '电磁学': 0.14, '热学': 0.10, '光学': 0.10, '近代物理': 0.12,
-            '理论力学': 0.12, '统计力学': 0.11, '电动力学': 0.09, '量子力学': 0.08 }
+  nation: { '力学': 0.20, '电磁学': 0.20, '热学': 0.14, '光学': 0.14, '近代物理': 0.14,
+            '理论力学': 0.06, '统计力学': 0.06, '电动力学': 0.03, '量子力学': 0.03 }
 };
 
 const AFFINITY_EXAM_MIN = 0.95;   // 复赛/决赛只出「亲和不会太低」的组合
@@ -968,7 +969,7 @@ const REFORM = {
   cycle: 96, announceLead: 24,
   firstEffective: 97,
   contentExamMul: 0.6, contentAgeWindow: 48,
-  gainMul: { 1: 1.0, 2: 0.85, 3: 0.70, 4: 0.55 },
+  gainMul: { 1: 1.0, 2: 0.85, 3: 0.80, 4: 0.70 },   // v11：gen3/gen4 成长速率提升
   // 各代内容门槛：gen2 无教练要求（实验需外培/实验室）；gen3 需外校教练；gen4 需外校教练 Lv2
   coachGate: { 2: 0, 3: 1, 4: 2 }
 };

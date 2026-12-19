@@ -585,6 +585,17 @@
     if (id === EXPERIMENT.module) return EXPERIMENT.gen;
     return 1;
   }
+  /** v11：决赛难度卷中 gen3 新模块只出 B/A、gen4 新模块只出 B；gen1/gen2 维持 B/A/S */
+  function paperTierPoolForModule(module, diffId) {
+    const diff = DIFFS[diffId] || DIFFS.prelim;
+    let pool = diff.tiers.slice();
+    if (diffId === 'final') {
+      const g = moduleGen(module);
+      if (g >= 4) pool = pool.filter(t => t === 'B');
+      else if (g === 3) pool = pool.filter(t => t === 'A' || t === 'B');
+    }
+    return pool.length ? pool : diff.tiers.slice();
+  }
   function coachCount() { return (state.coachList || []).length; }
   function maxCoachLevel() { return (state.coachList || []).reduce((n, c) => Math.max(n, c.level || 1), 0); }
   function contentGateOk(gen) {
@@ -2578,14 +2589,28 @@
         theorySubNo++;
       });
     });
-    // 正式比赛保持整卷难度可控：所有理论小问的难度档尽量均衡后打乱；模拟/模块考逐小问随机档位
+    // v11：正式比赛按模块代际分组均衡（gen4只B、gen3只B/A、gen1/gen2 B/A/S）；非正式卷继承同一难度上限
     if (o.contest) {
-      const tierPool = [];
-      for (let i = 0; i < theorySubNo; i++) tierPool.push(diff.tiers[i % diff.tiers.length]);
-      shuffle(tierPool);
-      qs.forEach((q, i) => { q.tier = tierPool[i]; });
+      const groups = new Map();
+      qs.forEach((q, idx) => {
+        if (q.section !== 'theory') return;
+        const pool = paperTierPoolForModule(q.module, diffId);
+        const key = pool.join(',');
+        if (!groups.has(key)) groups.set(key, { pool, idxs: [] });
+        groups.get(key).idxs.push(idx);
+      });
+      groups.forEach(({ pool, idxs }) => {
+        const tierPool = [];
+        for (let i = 0; i < idxs.length; i++) tierPool.push(pool[i % pool.length]);
+        shuffle(tierPool);
+        idxs.forEach((qi, k) => { qs[qi].tier = tierPool[k]; });
+      });
     } else {
-      qs.forEach(q => { q.tier = diff.tiers[Math.floor(Math.random() * diff.tiers.length)]; });
+      qs.forEach(q => {
+        if (q.section === 'experiment') { q.tier = diff.tiers[Math.floor(Math.random() * diff.tiers.length)]; return; }
+        const pool = paperTierPoolForModule(q.module, diffId);
+        q.tier = pool[Math.floor(Math.random() * pool.length)];
+      });
     }
     if (expOn) {
       // 实验考试：2 道大题 ×40 分（2 小问；小问分值 5 的倍数），合计 80；无风格
@@ -7163,7 +7188,7 @@
     ATTENTION, SCOUT, IDEA, INVITATIONS, TEXTBOOK, TEXTBOOK_DIFF, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
     reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
-    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, classStaminaBonus, MAX_STAMINA_TOTAL, contentAgeMul, moduleGainMul, styleGainMul, bestDrillStyle,
+    labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, classStaminaBonus, MAX_STAMINA_TOTAL, contentAgeMul, moduleGainMul, styleGainMul, paperTierPoolForModule, bestDrillStyle,
     affinityPracticeOf, affinityKnown, affinityKey, rotatingStyleFor, rotatingModuleFor,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,
     sourceTier, schoolTier, scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment,

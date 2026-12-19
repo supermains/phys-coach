@@ -53,7 +53,8 @@ const addCoach = (level) => { st().coachList = [{ id: 'co1', name: '测试教练
   reset();
   check(API.styleGainMul('est') === 1, '初始风格成长倍率不是 1');
   check(Math.abs(API.styleGainMul('calc') - 0.85) < 1e-9, '第 2 代风格成长倍率不对：' + API.styleGainMul('calc'));
-  check(Math.abs(API.moduleGainMul('理论力学') - 0.70) < 1e-9, '第 3 代模块成长倍率不对：' + API.moduleGainMul('理论力学'));
+  check(Math.abs(API.moduleGainMul('理论力学') - 0.80) < 1e-9, '第 3 代模块成长倍率不对：' + API.moduleGainMul('理论力学'));
+  check(Math.abs(API.moduleGainMul('量子力学') - 0.70) < 1e-9, '第 4 代模块成长倍率不对：' + API.moduleGainMul('量子力学'));
   setWeek(API.effectiveWeekOfGen(2) + 10);
   check(Math.abs(API.contentAgeMul(2) - C.REFORM.contentExamMul) < 1e-9, '新内容 2 年内考察权重没有 ×0.6');
   setWeek(API.effectiveWeekOfGen(2) + C.REFORM.contentAgeWindow + 1);
