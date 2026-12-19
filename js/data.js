@@ -855,6 +855,10 @@ const SCHOOL_NAMES = {
 };
 const SCHOOL_STYLES = ['crush', 'steady', 'genius', 'balanced', 'crush', 'balanced', 'steady', 'genius'];
 const SCHOOL_COLORS = ['#c0392b', '#2f6fed', '#0f9d76', '#d97706', '#7c4dff', '#0e7490', '#b91c1c', '#6d4b8f'];
+// 公开对手成长（v9.37.3）：仅展示同辖区且实力差 ≤ band 的学校；系数公开可查。
+const RIVAL_PUBLIC_BAND = 8;
+const RIVAL_STYLE_BASE = { crush: 0.65, balanced: 0.40, genius: 0.45, steady: 0.30 };
+const RIVAL_ENV_BASE = 0.20;
 const SCHOOL_LEVEL_LABEL = { county: '区级', city: '市级', province: '省级' };
 
 // 拨款池：每月发放，按实力份额分配

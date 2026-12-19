@@ -46,7 +46,7 @@ check(typeof st.playerStrength === 'number', '玩家实力未初始化');
   // 连续三次应出现毕业换代
   let graduated = false;
   const names = new Set(sw.list.map(x => x.ace.name));
-  for (let i = 0; i < 3; i++) G.updateSchoolsYearly();
+  for (let i = 0; i < 3; i++) { st.week += 24; G.updateSchoolsYearly(); }
   sw.list.forEach(x => { if (!names.has(x.ace.name)) graduated = true; });
   check(graduated, '连续 3 年应有 ace 毕业换代');
 }

@@ -983,6 +983,27 @@
     };
   }
 
+  /** 确定性哈希随机（0..1）：对手成长不依赖玩家操作/读档顺序，也不重掷。 */
+  function stableRoll(seed, season, id, tag) {
+    let h = 2166136261 ^ ((Number(seed) || 1) >>> 0);
+    const str = `${season}|${id}|${tag}`;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+    return (h >>> 0) / 4294967295;
+  }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  /** 公开对手成长规则文本（UI/帮助共用） */
+  function rivalRuleText() {
+    return `每年实力增长 = 校风基础（冲刺0.65 / 天才0.45 / 均衡0.40 / 稳健0.30）+ 王牌加成 clamp((王牌实力−60)×0.015, −0.30, +0.60) + 环境 +0.20 + 稳定波动 −0.35~+0.35；不读取玩家实力。`;
+  }
+  /** 只有同辖区且实力接近（差 ≤ RIVAL_PUBLIC_BAND）的学校才进入公开实力榜/具名对手。 */
+  function publicPeers() {
+    ensureSchools();
+    const me = playerStrengthOf();
+    return state.schools.list.filter(x => Math.abs(x.strength - me) <= RIVAL_PUBLIC_BAND)
+      .slice().sort((a, b) => b.strength - a.strength || a.id.localeCompare(b.id));
+  }
+
   function pickRivalFor(sw, me) {
     if (!sw || !sw.list) return null;
     let best = null, bestD = 999;
@@ -1040,46 +1061,84 @@
     return Math.max(1, Math.min(100, provFirst * 8 + medals * 3 + (3000 - rank) / 30 + avg / 4));
   }
 
-  /** 每年结算：玩家实力、其他学校实力、ace 升级/毕业、对手 */
+  /** 每年结算：玩家实力、其他学校实力、ace 升级/毕业、公开成长记录（v9.37.3） */
   function updateSchoolsYearly() {
     ensureSchools();
     const sw = state.schools;
+    const endedSeason = seasonOf(state.week - 1);
+    // 幂等：同一学年只成长一次（读档/重复调用不重算）
+    if (sw.lastGrowthSeason === endedSeason) return;
+    sw.growthVersion = 1;
     const prev = playerStrengthOf();
     const fresh = computePlayerStrength();
     state.playerStrength = Math.round((prev * 0.6 + fresh * 0.4) * 10) / 10;
     sw.list.forEach(x => {
-      const grow = x.style === 'crush' ? 6 : x.style === 'genius' ? 3 : 2;
-      const chase = (playerStrengthOf() - x.strength) * 0.3;
-      x.strength = Math.max(5, Math.min(100, Math.round(x.strength + grow + rnd(-3, 5) + chase)));
+      let oldStrength = x.strength;
+      const base = RIVAL_STYLE_BASE[x.style] ?? 0.40;
+      const aceBonus = Math.max(-0.30, Math.min(0.60, (x.ace.power - 60) * 0.015));
+      const env = RIVAL_ENV_BASE;
+      const noise = Math.round((stableRoll(state.seed, endedSeason, x.id, 'strength') * 2 - 1) * 0.35 * 10) / 10;
+      let rawDelta = round1(base + aceBonus + env + noise);
+      rawDelta = Math.max(-0.20, Math.min(2.50, rawDelta));
+      x.strength = Math.max(5, Math.min(100, round1(oldStrength + rawDelta)));
+      const delta = round1(x.strength - oldStrength);
+      const oldAce = { name: x.ace.name, power: x.ace.power };
       const order = ['初三', '高一', '高二', '高三'];
       let gi = order.indexOf(x.ace.grade) + 1;
+      let aceDelta = 0, aceChanged = null;
       if (gi >= order.length) {
-        const old = x.ace.name;
-        x.ace = makeAce(x.strength * 0.8 + rnd(0, 10));
-        pushLog(`[[b:${x.name}]] ${old} 毕业了，${x.ace.name} 接班。`);
+        // 高三毕业：新王牌实力由公开范围 + 稳定随机决定
+        const newPower = Math.max(45, Math.min(99, Math.round(x.strength * 0.8 + stableRoll(state.seed, endedSeason, x.id, 'newace') * 10)));
+        const oldName = x.ace.name;
+        const built = makeAce(newPower);
+        built.power = newPower;
+        x.ace = built;
+        aceDelta = newPower - oldAce.power;
+        aceChanged = { from: oldAce, to: { name: x.ace.name, power: newPower } };
+        pushLog(`[[b:${x.name}]] ${oldName} 毕业了，${x.ace.name} 接班。`);
       } else {
         x.ace.grade = order[gi];
-        x.ace.power = Math.min(99, x.ace.power + Math.round(rnd(0, 4)));
+        const roll = stableRoll(state.seed, endedSeason, x.id, 'ace');
+        const aceGain = Math.max(0, Math.min(4, Math.round(1 + 0.03 * (x.strength - 60) + (-1 + roll * 3))));
+        x.ace.power = Math.min(99, oldAce.power + aceGain);
+        aceDelta = x.ace.power - oldAce.power;
       }
+      const growth = {
+        season: endedSeason, week: state.week,
+        base: round1(base), aceBonus: round1(aceBonus), env: round1(env), noise: round1(noise),
+        delta, aceDelta, aceChanged, acePower: x.ace.power,
+        note: '公开公式（无隐藏追赶）'
+      };
+      x.lastGrowth = growth;
+      x.growthLog = Array.isArray(x.growthLog) ? x.growthLog : [];
+      x.growthLog.push(growth);
+      if (x.growthLog.length > 12) x.growthLog.shift();
     });
+    sw.lastGrowthSeason = endedSeason;
     sw.rivalId = pickRival(sw);
     sw.history = sw.history || [];
-    sw.history.push({ week: state.week, player: state.playerStrength, list: sw.list.map(x => ({ id: x.id, name: x.name, strength: x.strength })) });
+    sw.history.push({ week: state.week, player: state.playerStrength, list: sw.list.map(x => ({ id: x.id, name: x.name, strength: x.strength, delta: x.lastGrowth ? x.lastGrowth.delta : null, acePower: x.ace.power })) });
     if (sw.history.length > 12) sw.history.shift();
     const rival = sw.list.find(x => x.id === sw.rivalId);
     pushLog(`[[b:省内形势]]：你的实力 <b>${Math.round(state.playerStrength)}</b>${rival ? `，今年最接近的是 [[b:${rival.name}]]（${rival.strength}）。` : '，今年没有实力接近的对手。'}`);
+    const shown = sw.list.filter(x => Math.abs(x.strength - state.playerStrength) <= RIVAL_PUBLIC_BAND);
+    if (shown.length) pushLog(`[[b:省内实力榜]]：${shown.map(x => `${x.name} ${round1(x.strength - x.lastGrowth.delta)}→${x.strength}（${x.lastGrowth.delta >= 0 ? '+' : ''}${x.lastGrowth.delta}）`).join(' · ')}`);
     save();
   }
 
-  /** 赛场顶尖席位：用 ace 替换虚拟精英 */
-  function contestAces(maxScore) {
-    ensureSchools();
+  /** 王牌当年分数：公开公式；用于省赛/决赛具名或匿名虚拟对手 */
+  function aceScore(power, maxScore) {
     const cap = maxScore || EXAM_MAX;
     const k = cap / EXAM_MAX;
+    return Math.max(0, Math.min(cap, Math.round((205 + (power - 60) * 1.52 + rnd(-8, 8)) * k)));
+  }
+
+  /** 所有对手王牌（按实力降序）；是否具名由 publicPeers + 是否进省队决定，不在这里偷偷过滤。 */
+  function contestAces(maxScore) {
+    ensureSchools();
     return state.schools.list.slice()
-      .sort((a, b) => b.ace.power - a.ace.power)
-      .slice(0, 5)
-      .map(x => ({ name: x.ace.name, school: x.name, power: x.ace.power, score: Math.max(0, Math.min(cap, Math.round((205 + (x.ace.power - 60) * 1.52 + rnd(-8, 8)) * k))) }));
+      .sort((a, b) => b.ace.power - a.ace.power || a.id.localeCompare(b.id))
+      .map(x => ({ schoolId: x.id, name: x.ace.name, school: x.name, power: x.ace.power, score: aceScore(x.ace.power, maxScore) }));
   }
 
   /** 本月拨款报价（纯预测：只读当前状态，不发钱、不记日志、不改 lastFundingMonth） */
@@ -2939,15 +2998,38 @@
       const fieldMean = field ? field.mean + 0 : 0;
       const baseScores = field ? virtualScores(field.n, fieldMean, field.sd, maxScore) : [];
       let eliteScores = field && field.elite ? virtualScores(field.elite.n, field.elite.mean, field.elite.sd, maxScore) : [];
-      const aces = eliteScores.length ? contestAces(maxScore) : [];
-      if (eliteScores.length && aces.length) {
+      const topAces = eliteScores.length ? contestAces(maxScore).slice(0, 5) : [];
+      const peerIds = new Set(publicPeers().map(x => x.id));
+      let aceEntries = [];
+      if (id === 'prov' && eliteScores.length && topAces.length) {
+        // 省赛：保持原标定——王牌最高的 5 所进入替换前5个精英分；只有公开榜单内学校且真正进入省队者才具名
         eliteScores = eliteScores.slice().sort((a, b) => b - a);
-        aces.forEach((a, i) => { if (i < eliteScores.length) eliteScores[i] = a.score; });
+        topAces.forEach((a, i) => { if (i < eliteScores.length) eliteScores[i] = a.score; });
+        aceEntries = topAces.map(a => ({ ...a, peer: peerIds.has(a.schoolId) }));
       }
-      const fieldScores = baseScores.concat(eliteScores);
+      let fieldScores = baseScores.concat(eliteScores);
+      if (id === 'nation') {
+        // 全国决赛：只带入上一场省赛中已经进入省队的“公开榜单对手”王牌；没有则完全匿名
+        const prevProv = prevOf('prov') || {};
+        const prevPeers = Array.isArray(prevProv.peerAces) ? prevProv.peerAces : [];
+        aceEntries = prevPeers.map(a => ({ ...a, peer: true, score: aceScore(a.power, maxScore) }));
+        const keepN = fieldScores.length;
+        if (aceEntries.length) fieldScores = fieldScores.concat(aceEntries.map(a => a.score)).sort((a, b) => b - a).slice(0, keepN);
+      }
       const all = field ? fieldScores.concat(results.map(r => r.total)) : [];
       all.sort((a, b) => b - a);
       const total = all.length;
+      const aceRank = sc => 1 + all.filter(v => v > sc).length;
+      if (id === 'prov' && aceEntries.length) {
+        const advPct0 = field ? field.advance : 0;
+        const cutNow = Math.max(1, Math.round(total * advPct0));
+        const named = aceEntries.map(a => ({ ...a, rank: aceRank(a.score), totalN: total }))
+          .filter(a => a.peer && a.rank <= cutNow);
+        rec.aces = named;
+        rec.peerAces = named.map(a => ({ schoolId: a.schoolId, name: a.name, school: a.school, power: a.power }));
+      } else if (id === 'nation' && aceEntries.length) {
+        rec.aces = aceEntries.map(a => ({ ...a, rank: aceRank(a.score), totalN: total }));
+      }
 
       const pick = rank => {
         const pct = rank / total;
@@ -2986,9 +3068,6 @@
           (field.cuts || []).forEach(([name, pct]) => rec.lines.push(Object.assign({ name: name === '一等' ? '省一' : '省二', pct }, cutOf(pct))));
           if (field.advance) rec.lines.push(Object.assign({ name: '省队', pct: field.advance }, cutOf(field.advance)));
         }
-      }
-      if (aces.length) {
-        rec.aces = aces.map(a => ({ ...a, rank: 1 + all.filter(v => v > a.score).length, totalN: total }));
       }
       const desc = (field && field.medal ? field.medal.map(([n]) => `${n} ${(buckets[n] || []).length} 人`).join('，') : (field && field.cuts ? field.cuts.map(([n]) => `${n} ${(buckets[n] || []).length} 人`).join('，') : ''));
 
@@ -3068,6 +3147,7 @@
       teamIds: rec.teamIds || [], awards: rec.awards || {},
       fieldSize: rec.fieldSize || 0, reward, bonus: rec.bonus || null, empty: false,
       aces: rec.aces || [],
+      peerAces: rec.peerAces || [],
       lines: rec.lines || [],
       max: maxScore,
       paper: paper || null
@@ -6213,6 +6293,7 @@
     processContract, coachLevelFor, coachValueFor, coachBonus, coachSoftBonus, bankBonus,
     EXAM_MAX, THEORY_MAX, FULL_MAX, EXPERIMENT_MAX,
     roomCut, dormCut, virtualScores, paperMax, paperTheoryMax, paperExperimentMax, paperHasExperiment, contestFieldFor,
+    publicPeers, rivalRuleText, RIVAL_PUBLIC_BAND, RIVAL_STYLE_BASE, RIVAL_ENV_BASE,
     competitionRoute, academicSensitivity, academicReadyOf,
     studentBestAward, ceilFactor, high3AcademicAvg, contractorHandover, recordHigh3Outcome, retireStudent, awardKey,
     repMult, addRep, fameTitle, addFame, repCostOf, lv3Count,

@@ -15,6 +15,7 @@
     coachBonus, bankBonus,
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, experimentAvailable, availableModules,
     paperMax, paperTheoryMax, paperExperimentMax, paperHasExperiment, EXAM_MAX, THEORY_MAX, FULL_MAX, EXPERIMENT_MAX,
+    publicPeers, rivalRuleText, RIVAL_PUBLIC_BAND,
     labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, facilityRestoreQuote, labUpgradeQuote, labRestoreQuote, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
@@ -3803,6 +3804,31 @@
       </div>`;
   }
 
+  /** 公开对手实力榜：只显示同辖区且与我校实力差 ≤ RIVAL_PUBLIC_BAND 的学校 */
+  function renderRivalBoard() {
+    const peers = publicPeers();
+    const me = Math.round(state.playerStrength || 0);
+    const band = typeof RIVAL_PUBLIC_BAND === 'number' ? RIVAL_PUBLIC_BAND : 8;
+    const styleName = { crush: '冲刺型', genius: '天才型', steady: '稳健型', balanced: '均衡型' };
+    const rule = typeof rivalRuleText === 'function' ? rivalRuleText() : '';
+    let rows = '';
+    if (!peers.length) {
+      rows = `<div class="roster-empty">目前没有实力接近（差 ≤ ${band}）的同辖区学校；不公布其他学校。</div>`;
+    } else {
+      rows = `<table class="help-table history-table"><tr><th>#</th><th>学校</th><th>校风</th><th>实力</th><th>较上年</th><th>王牌 / 年级 / 实力</th><th>近5年</th></tr>` +
+        peers.map((x, i) => {
+          const g = x.lastGrowth || {};
+          const hist = (x.growthLog || []).slice(-5);
+          const spark = hist.length ? hist.map(h => `${h.delta >= 0 ? '+' : ''}${h.delta}`).join(' → ') : '—';
+          const breakdown = g.delta != null
+            ? `风格${g.base >= 0 ? '+' : ''}${g.base} · 王牌${g.aceBonus >= 0 ? '+' : ''}${g.aceBonus} · 环境${g.env >= 0 ? '+' : ''}${g.env} · 波动${g.noise >= 0 ? '+' : ''}${g.noise}`
+            : '尚未结算成长';
+          return `<tr><td>${i + 1}</td><td>${esc(x.name)}${x.id === state.schools.rivalId ? ' <span class="note">最接近</span>' : ''}</td><td>${esc(styleName[x.style] || x.style)}</td><td>${Number(x.strength).toFixed(1)}</td><td>${g.delta != null ? `${g.delta >= 0 ? '+' : ''}${g.delta}` : '—'}</td><td>${esc(x.ace.name)} / ${esc(x.ace.grade)} / ${x.ace.power}</td><td>${spark}</td></tr><tr><td></td><td colspan="6" class="note">${breakdown}</td></tr>`;
+        }).join('') + '</table>';
+    }
+    return `<div class="history-sub">同辖区实力榜 · 仅公布实力差 ≤ ${band} 的学校（我校实力 ${me}）</div>${rows}<div class="note">规则：${esc(rule)}只有榜单内学校有人进入省队时，赛后才具名；其他学校选手不公布。</div>`;
+  }
+
   function renderHistoryModal() {
     if (!uiState.historyOpen) return '';
     const reports = state.yearly || [];
@@ -3835,7 +3861,7 @@
           <div class="history-head"><div><div class="history-title">校史馆</div><div class="history-sub">每学年自动记录；只保留最近 20 年。</div></div><button class="help-x" data-history-close="1" type="button">×</button></div>
           <div class="history-main">
             <nav class="history-list">${list || '<div class="roster-empty">暂无记录</div>'}</nav>
-            <div class="history-detail">${detail}</div>
+            <div class="history-detail">${detail}${renderRivalBoard()}</div>
           </div>
         </div>
       </div>`;
