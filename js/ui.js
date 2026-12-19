@@ -2512,8 +2512,12 @@
         `<button class="pick" type="button" data-schedule-act="${id}" data-schedule-slot="${i}" aria-pressed="${act === id}"${id === 'experiment' && !expReady ? ' disabled title="需要实验室 + 第 1 次考纲改革预告"' : ''}>${scheduleActLabel(id)}</button>`).join('');
       let extra = '';
       if (['class', 'self', 'camp'].includes(act)) {
-        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${schedMods.map(m =>
-          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('')}</div></div>`;
+        const modBtns = schedMods.map(m =>
+          `<button class="pick" type="button" data-schedule-mod="${esc(m)}" data-schedule-slot="${i}" aria-pressed="${(slot.mod || schedMods[0]) === m}">${esc(m)}</button>`).join('');
+        const allBtn = act === 'self'
+          ? `<button class="pick" type="button" data-schedule-mod="${CAMP_ALL_MODULE}" data-schedule-slot="${i}" aria-pressed="${slot.mod === CAMP_ALL_MODULE}">全科复习</button>`
+          : '';
+        extra += `<div class="schedule-field"><span class="schedule-field-label">模块</span><div class="picks">${modBtns}${allBtn}</div></div>`;
       }
       if (act === 'drill') {
         const drillMode = DRILL_MODES[slot.mode] ? slot.mode : 'combo';
@@ -2696,7 +2700,7 @@
           <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : (a.id === 'camp' ? '外培模块' : '知识模块')}</span><span>${a.kind === 'drill' && drillModeNow === 'mixed' ? '综合卷会再自动覆盖 2 科' : (a.target === 'all' ? '作用于全体学生' : '作用于所选学生')}</span></div>
           <div class="picks">
             ${trainableModules().map(m => `<button class="pick" type="button" data-mod="${esc(m)}" aria-pressed="${uiState.mod === m}">${esc(m)}</button>`).join('')}
-            ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${uiState.mod === CAMP_ALL_MODULE}">${CAMP_ALL_MODULE}</button>` : ''}
+            ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${uiState.mod === CAMP_ALL_MODULE}">${a.id === 'self' ? '全科复习' : CAMP_ALL_MODULE}</button>` : ''}
           </div>
         </div>` : `
         <div class="field">

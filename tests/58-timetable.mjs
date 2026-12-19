@@ -13,7 +13,7 @@ sb.window = sb; sb.globalThis = sb; vm.createContext(sb); vm.runInContext(code, 
 const G = sb.window.PhysCoach, C = G.constants, API = sb.window.GameEngine.api;
 const MODS = C.MODULES;
 const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
-const reset = () => { G.reset({ neutral: true }); return G.getState(); };
+const reset = () => { G.reset({ neutral: true }); const s = G.getState(); s.eventsEnabled = false; s.lastSchoolEventWeek = 99999; s.ideaCount = { 1: 999, 2: 999, 3: 999, 4: 999, 5: 999 }; return s; };
 const st = () => G.getState();
 
 /* 1. 默认课表与结构 */

@@ -4,6 +4,11 @@
 
 **读完这一份就能接着改。**
 
+**v11.6 复习“全科复习”（2026-12-20，已实现）**：
+- 行动面板：`self` 的模块选项仍用内部 `CAMP_ALL_MODULE='全模块'`，但按钮文字改为 **全科复习**（camp 仍是“全模块”）。
+- 课表：`normalizeSchedule` 对 `act==='self' && mod===CAMP_ALL_MODULE` 保留全模块（此前会归一化成力学）；schedule 编辑弹层为 self 追加“全科复习”按钮；setGroupSchedule/执行共用全模块逻辑（五科各 25% 基础，熟练+1，XP/压力照旧）。
+- 帮助：复习（自习）说明改为“全科复习：五科各+1”；main constants 暴露 CAMP_ALL_MODULE。
+- 测试：新增 `tests/96-review-all.mjs`（课表保存/执行五科 XP均增长）；因停表修复，tests/58/60 reset 禁用随机事件/灵感保证暂停断言确定；全量 **92/92**。
 **v11.5 多场考试直播队列 + 高三落选者过期回放过滤（2026-12-20，已实现）**：
 - 根因1：`doExam` 只写单个 `state.lastExam`，同周多个组各考一场综合/模块考试时后一场覆盖前一场，`maybeAutoLive` 只播最后一场。
 - 修复1：新增 `state.weekExams`（最多40条）+ `state.nextExamId`，每次 doExam 记录 `examId/groupId/groupName/kind/week/title/paper/entries/max`；仍更新 `lastExam` 供当前成绩卡；`maybeAutoLive` 按执行顺序把所有 week 当前/上一周的 module/full 考试入列，播完一场后继续播下一场；`examLiveKey` 使用 examId；`findLiveRecord`/`markLiveSeen` 兼容 weekExams。

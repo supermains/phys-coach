@@ -5436,12 +5436,16 @@
       const slot = { act: raw.act };
       if (['class', 'self', 'drill', 'camp', 'moduleExam'].includes(raw.act)) {
         let m = raw.mod;
-        if (!MODULES.includes(m)) {
-          // 读档时 state 尚未建立，只保留已知模块名，训练门槛留到 setGroupSchedule/执行时校验
-          const known = EXTRA_MODULES.some(e => e.id === m) || m === EXPERIMENT.module;
-          m = known ? m : MODULES[0];
+        if (raw.act === 'self' && m === CAMP_ALL_MODULE) {
+          slot.mod = CAMP_ALL_MODULE;   // 全科复习：保留全模块选择（只适用于复习）
+        } else {
+          if (!MODULES.includes(m)) {
+            // 读档时 state 尚未建立，只保留已知模块名，训练门槛留到 setGroupSchedule/执行时校验
+            const known = EXTRA_MODULES.some(e => e.id === m) || m === EXPERIMENT.module;
+            m = known ? m : MODULES[0];
+          }
+          slot.mod = m;
         }
-        slot.mod = m;
       }
       if (raw.act === 'drill') {
         slot.mode = DRILL_MODES[raw.mode] ? raw.mode : 'combo';
