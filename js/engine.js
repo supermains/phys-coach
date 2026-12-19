@@ -2164,6 +2164,8 @@
       pendingIdea: null,
       ideaCount: {},
       epiphany: {},
+      ideaLibrary: [],
+      nextIdeaId: 1,
       lastIdea: null,
       // 校本教辅 v9.39
       textbooks: [],
@@ -3410,6 +3412,7 @@
       state.epiphany[key] = true;
       state.affinityPractice = state.affinityPractice || {};
       state.affinityPractice[key] = Math.max(state.affinityPractice[key] || 0, AFFINITY_DISCOVER_COUNT);
+      addIdeaLibraryEntry(p.style, p.module, true);
       members.forEach(s => { s.prof[p.module] = Math.min(100, (s.prof[p.module] || 0) + (already ? IDEA.dupProf : IDEA.winProf)); });
       if (proposer) proposer.styleProf[p.style] = Math.min(100, (proposer.styleProf[p.style] || 0) + (already ? IDEA.dupStyle : IDEA.winStyle));
       addRep(IDEA.winRep, `讨论成功：${p.styleName} × ${p.module}`);
@@ -3571,6 +3574,55 @@
     const ed = edition >= 3 ? '经典版' : edition === 2 ? '修订版' : '初版';
     return `${module}${sn ? '·' + sn : ''}校本教辅（${ed}）`;
   }
+  function ideaLibraryMatch(entry, mod, style) {
+    if (!entry) return null;
+    const exact = entry.module === mod && (!style || entry.style === style);
+    const partial = entry.module === mod || (!!style && entry.style === style);
+    return exact ? 'exact' : partial ? 'partial' : null;
+  }
+  function ideaLibraryBonus(entry, match) {
+    const pot = Math.max(1, Math.min(3, entry.potency || 1));
+    return match === 'exact' ? 20 + 4 * (pot - 1) : 10 + 2 * (pot - 1);
+  }
+  function addIdeaLibraryEntry(style, module, gainUse) {
+    if (!style || !module) return null;
+    state.ideaLibrary = state.ideaLibrary || [];
+    let e = state.ideaLibrary.find(x => x && x.style === style && x.module === module);
+    if (!e) {
+      e = { id: 'il' + (state.nextIdeaId || 1), style, module, potency: 1, uses: 0, usedCount: 0, createdWeek: state.week, createdSeason: seasonOf(state.week) };
+      state.nextIdeaId = (state.nextIdeaId || 1) + 1;
+      state.ideaLibrary.push(e);
+    } else if (gainUse) {
+      e.potency = Math.min(3, (e.potency || 1) + 1);
+    }
+    if (gainUse) e.uses = (e.uses || 0) + 1;
+    e.lastWeek = state.week;
+    return e;
+  }
+  function useLibraryIdea(entryId) {
+    const proj = state.textbookProject;
+    if (!proj) return { ok: false, msg: '当前没有进行中的教辅项目。' };
+    if ((proj.ideas || []).length >= TEXTBOOK.maxInspiration) return { ok: false, msg: `每个教辅项目最多融合 ${TEXTBOOK.maxInspiration} 个灵感。` };
+    const entries = state.ideaLibrary || [];
+    const entry = entries.find(x => x.id === entryId);
+    if (!entry) return { ok: false, msg: '找不到该灵感库条目。' };
+    if ((entry.uses || 0) <= 0) return { ok: false, msg: '该灵感当前没有可用次数，先去成功讨论一次同组合灵感。' };
+    if ((proj.libraryIds || []).includes(entryId)) return { ok: false, msg: '该灵感已经用于本项目。' };
+    const match = ideaLibraryMatch(entry, proj.module, proj.style);
+    if (!match) return { ok: false, msg: '该灵感与当前教辅的学科或风格不匹配。' };
+    const bonus = ideaLibraryBonus(entry, match);
+    proj.ideas = proj.ideas || [];
+    proj.ideas.push({ id: entryId + ':lib:' + state.week, style: entry.style, module: entry.module, match: match === 'exact', source: 'library', entryId, bonus });
+    proj.libraryIds = proj.libraryIds || [];
+    proj.libraryIds.push(entryId);
+    proj.inspirationBonus = (proj.inspirationBonus || 0) + bonus;
+    entry.uses = Math.max(0, (entry.uses || 0) - 1);
+    entry.usedCount = (entry.usedCount || 0) + 1;
+    entry.lastUsedSeason = seasonOf(state.week);
+    pushLog(`[[b:灵感库]]：把成熟灵感「${styleNameOf(entry.style)} × ${entry.module}」用于教辅，质量 +${bonus}（${match === 'exact' ? '完美契合' : '部分契合'}）。`);
+    save();
+    return { ok: true, bonus, match };
+  }
   function useIdeaForTextbook() {
     const p = state.pendingIdea, proj = state.textbookProject;
     if (!p || !proj) return { ok: false, msg: '当前没有可投入的灵感或进行中的教辅项目。' };
@@ -3588,6 +3640,7 @@
     const key = affinityKey(p.style, p.module);
     state.epiphany[key] = true;
     state.affinityPractice[key] = Math.max(state.affinityPractice[key] || 0, AFFINITY_DISCOVER_COUNT);
+    addIdeaLibraryEntry(p.style, p.module, false);
     if (stu && stu.styleProf) stu.styleProf[p.style] = Math.min(100, (stu.styleProf[p.style] || 0) + Math.round(IDEA.winStyle * 0.7));
     state.lastIdea = { ok: true, name: p.name, style: p.styleName, module: p.module, week: state.week, usedForTextbook: true };
     state.pendingIdea = null;
@@ -6493,6 +6546,16 @@
         if (typeof s.assessWeek !== 'number') s.assessWeek = -999;
       });
       if (obj.lastIdea === undefined) obj.lastIdea = null;
+      if (!Array.isArray(obj.ideaLibrary)) obj.ideaLibrary = [];
+      if (typeof obj.nextIdeaId !== 'number') obj.nextIdeaId = obj.ideaLibrary.length + 1;
+      // 旧档迁移：已顿悟的「风格×模块」自动进入灵感库（各提供1次成熟灵感）
+      Object.keys(obj.epiphany || {}).forEach(k => {
+        if (!obj.epiphany[k]) return;
+        const [stId, modId] = String(k).split('|');
+        if (!stId || !modId) return;
+        if (obj.ideaLibrary.some(e => e && e.style === stId && e.module === modId)) return;
+        obj.ideaLibrary.push({ id: 'il' + (obj.nextIdeaId++), style: stId, module: modId, potency: 1, uses: 1, usedCount: 0, createdWeek: obj.week || 1, createdSeason: seasonOf(obj.week || 1) });
+      });
       if (!Array.isArray(obj.textbooks)) obj.textbooks = [];
       if (obj.textbookProject === undefined) obj.textbookProject = null;
       if (!obj.textbookAssign || typeof obj.textbookAssign !== 'object') obj.textbookAssign = {};
@@ -6851,6 +6914,7 @@
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, coverShortfallWithBonus, BONUS_PAYOUT,
     textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookCeilingConfirmedS, textbookQualityBase, textbookBreakthroughCapable, startTextbookProject, textbookTitle, useIdeaForTextbook, tickTextbookProject, textbookDailyBonus, noteTextbookDailyUse, assignTextbook, startTextbookStudy, finishTextbookStudy, tickTextbookStudies, resetTextbookYearSlots, textbookStudyInfo, textbookSlotCap,
+    ideaLibraryMatch, ideaLibraryBonus, addIdeaLibraryEntry, useLibraryIdea,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,

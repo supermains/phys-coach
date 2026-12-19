@@ -102,5 +102,22 @@ function setup(){
   const later=st.students[1]; later.xp[MOD]=0; later.prof[MOD]=0;
   check(API.textbookNormalEligible(later,b)===false, '后来学生仍需达到普通研习门槛');
 }
+// 5 灵感库：成功讨论自动入库，成熟灵感可用于教辅并消耗次数
+{
+  const {st,s}=setup();
+  st.pendingIdea={group:'g1',sid:s.id,name:s.name,style:'est',styleName:C.STYLE_DEFS[0].name,module:MOD,chance:1,week:st.week,expire:st.week+8};
+  const ok=API.resolveIdea('accept'); check(ok===true, '灵感讨论应成功');
+  const entry=(st.ideaLibrary||[]).find(e=>e.style==='est'&&e.module===MOD);
+  check(entry && entry.uses>=1, '成功讨论应自动沉淀到灵感库: '+JSON.stringify(st.ideaLibrary));
+  const r=API.startTextbookProject({module:MOD,style:'est',leadId:'c1',studentIds:[s.id]});
+  check(r.ok,'准备灵感库教辅项目: '+JSON.stringify(r));
+  const uses0=entry.uses;
+  const res=API.useLibraryIdea(entry.id);
+  check(res.ok && res.match==='exact' && res.bonus>=20, '成熟灵感应用于完美契合教辅: '+JSON.stringify(res));
+  check(entry.uses===uses0-1, '使用成熟灵感应扣1次可用次数');
+  check(st.textbookProject.inspirationBonus===res.bonus, '成熟灵感加成应记录到项目');
+  const res2=API.useLibraryIdea(entry.id);
+  check(res2.ok===false, '同一项目不能重复使用同一条灵感');
+}
 if(fail.length){ console.error('FAIL 校本教辅：\n - '+fail.join('\n - ')); process.exit(1); }
 console.log('PASS 校本教辅：解锁/作者门槛/质量上限/灵感融合/日常从零生效/普通与突破研习/作者名额/年度刷新 全部通过');

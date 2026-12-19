@@ -20,6 +20,7 @@
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
     TEXTBOOK, textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookQualityBase, textbookBreakthroughCapable, startTextbookProject, textbookTitle, useIdeaForTextbook, textbookDailyBonus, assignTextbook, startTextbookStudy, textbookStudyInfo, textbookSlotCap,
+    useLibraryIdea, ideaLibraryMatch, ideaLibraryBonus,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     groupSchedule, setGroupSchedule, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
@@ -1589,6 +1590,22 @@
       </div>
     </div>`;
   }
+  function renderIdeaLibrary(proj) {
+    const entries = state.ideaLibrary || [];
+    if (!entries.length) return `<div class="note" style="margin-bottom:8px">灵感库为空：创意讨论成功后会沉淀「风格×模块」的成熟灵感；编研时每次使用消耗 1 次，同组合再次讨论成功会提升强度与次数。</div>`;
+    const cards = entries.map(e => {
+      const match = proj ? ideaLibraryMatch(e, proj.module, proj.style) : null;
+      const used = !!(proj && (proj.libraryIds || []).includes(e.id));
+      const can = !!(proj && match && (e.uses || 0) > 0 && !used && (proj.ideas || []).length < TEXTBOOK.maxInspiration);
+      const bonus = match ? ideaLibraryBonus(e, match) : null;
+      const stName = (STYLE_DEFS.find(x => x.id === e.style) || {}).name || e.style;
+      return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid rgba(127,127,127,.15)">
+        <b>「${esc(stName)} × ${esc(e.module)}」</b><span class="note">强度 ${e.potency || 1}/3 · 剩余 ${e.uses || 0} 次${bonus ? ` · 用于本项目 +${bonus}` : ''}${used ? ' · 已用于本项目' : ''}</span>
+        <button class="btn-ghost" type="button" data-tb-use-library="${e.id}" ${can ? '' : 'disabled'}>${can ? '使用成熟灵感' : (used ? '已使用' : !proj ? '需进行中的项目' : !match ? '学科/风格不匹配' : (e.uses||0) <= 0 ? '无可用次数' : '灵感槽已满')}</button>
+      </div>`;
+    }).join('');
+    return `<div class="card" style="margin-bottom:10px"><div class="card-head"><span class="card-title">灵感库</span><span class="card-note">成功讨论自动入库；每个教辅项目最多 2 个灵感（待处理或成熟）</span></div>${cards}</div>`;
+  }
   function renderTextbookSection() {
     const unlocked = textbookUnlocked();
     const items = unlocked ? '' : `<div class="note">尚未达到编研条件：需要 学校评级省示范（当前 ${state.schoolRating}） · 名声 ≥ ${TEXTBOOK.unlockFame}（当前 ${Math.round(state.fame || 0)}） · 至少 2 名 Lv3 外校教练（当前 ${(state.coachList || []).filter(c => !c.training && c.level >= 3).length} 名）</div>`;
@@ -1620,6 +1637,7 @@
     }
     return `${items}
       ${projHtml}
+      ${renderIdeaLibrary(proj)}
       ${studyHtml}
       <div style="margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap">
         ${unlocked && !proj ? '<button class="btn-primary" type="button" data-tb-open-new="1">＋ 编研新教辅</button>' : ''}
@@ -4456,7 +4474,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library]')
       : null;
 
     if (el) {
@@ -4661,6 +4679,11 @@
           render();
         }
         return;
+      }
+      if (el.dataset.tbUseLibrary) {
+        const r = useLibraryIdea(el.dataset.tbUseLibrary);
+        setMsg(r.ok ? `成熟灵感已用于教辅，质量 +${r.bonus}。` : (r.msg || '无法使用该灵感。'), r.ok ? 'ok' : 'bad');
+        render(); return;
       }
       if (el.dataset.tbFuseIdea) {
         const r = useIdeaForTextbook();
