@@ -9,13 +9,13 @@
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
     weeklyIncome, monthlyFundingQuote, bonusPending, bonusMonthly, bonusDueThisWeek, BONUS_PAYOUT, currentGroup, groupMembers, healthyStudents, findStudent, facilityMaintenance, eduRating, scoutLockReason, schoolCondition, upgradeRequirements, classStaminaBonus, achProfile, achTitle, takeAchievementToasts, setStudentRoute, setGroupRoute, routeWindowOpen, routeOf,
     coachSalary, coachSkill, schoolClassDef, upgradeSchoolClass, allocateCoachSkill, respecCoach,
-    weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade,
+    weeklyCost, estimateStudyGain, expectedScoreFor, bondLabel, resolveOf, persuade, canRetire,
     setMsg, examHeatKey, actionMoney, costText, startTraining, applyAction,
     profOf, styleProfOf, unlockedStyles, affinityOf, affinityPracticeOf, affinityKnown, bestDrillStyle, rotatingStyleFor, rotatingModuleFor, memLevelOf,
     coachBonus, bankBonus,
     campMoney, reformInfo, effectiveWeekOfGen, experimentUnlocked, experimentAvailable, availableModules,
     paperMax, paperTheoryMax, paperExperimentMax, paperHasExperiment, EXAM_MAX, THEORY_MAX, FULL_MAX, EXPERIMENT_MAX,
-    publicPeers, rivalRuleText, RIVAL_PUBLIC_BAND,
+    publicPeers, rivalRuleText, RIVAL_PUBLIC_BAND, examDiagnosis, assistantRecommendSchedule,
     labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, facilityRestoreQuote, labUpgradeQuote, labRestoreQuote, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
@@ -476,8 +476,8 @@
     if (!p) return '';
     const g = state.groups.find(x => x.id === p.group);
     if (!g || g.id !== (currentGroup() || {}).id) return '';
-    const cap = groupStaminaMax(g);
-    const canRun = state.stamina >= cap;
+    const cost = (typeof IDEA !== 'undefined' && IDEA.cost) || 2;
+    const canRun = state.stamina >= cost;
     const pct = Math.round(p.chance * 100);
     const tone = pct >= 60 ? 'ok' : pct >= 40 ? 'mid' : 'bad';
     return `<div class="card idea">
@@ -488,14 +488,14 @@
       <div class="idea-body">
         <div class="idea-title">「${esc(p.styleName)} × ${esc(p.module)}」</div>
         <div class="idea-chance ${tone}">成功率 <b>${pct}%</b></div>
-        <div class="invite-row"><span>成功</span><b>顿悟：该组合考试 +5% · 熟练 +6 · 关系点 +3</b></div>
-        <div class="invite-row"><span>失败</span><b>熟练 −3 · 知识 −2% · 压力 +25</b></div>
-        <div class="invite-row"><span>消耗</span><b>本周全部体力（${cap} 点）</b></div>
+        <div class="invite-row"><span>成功</span><b>顿悟：该组合考试 +5% · 熟练 +5 · 提案者风格 +6 · 关系点 +3</b></div>
+        <div class="invite-row"><span>失败</span><b>熟练 −2 · 不扣知识 · 压力 +10（提案者 +3）</b></div>
+        <div class="invite-row"><span>消耗</span><b>当前组 2 点体力（不是整周）</b></div>
         <div class="idea-actions">
-          <button class="idea-btn primary" type="button" data-idea="accept" ${canRun ? '' : 'disabled'}>讨论 ▸</button>
+          <button class="idea-btn primary" type="button" data-idea="accept" ${canRun ? '' : 'disabled'}>花 2 点体力讨论 ▸</button>
           <button class="idea-btn" type="button" data-idea="decline">放弃</button>
         </div>
-        ${canRun ? '' : `<div class="invite-why">需要保留本周全部体力（${cap} 点）</div>`}
+        ${canRun ? '' : `<div class="invite-why">当前组至少需要 2 点体力</div>`}
       </div>
     </div>`;
   }
@@ -505,9 +505,10 @@
     const info = invitationInfo();
     if (!info) return '';
     const inv = info.inv;
-    const gateTxt = inv.gate === 'shot' ? '有机会冲省队的学生（全省前 600）' : '全队可参加';
+    const gateTxt = inv.gate === 'shot' ? '全省模拟考排名前 25 的健康学生' : '全校健康在校学生';
     const tierTxt = `前列 ¥${inv.money[0]} / 中段 ¥${inv.money[1]} / 参与 ¥${inv.money[2]}`;
-    const why = info.done ? '本周已经参赛' : (!info.staminaOk ? `需要保留本周全部体力（${info.cap} 点）` : (!info.list.length ? '没有符合资格的学生' : ''));
+    const groupTxt = info.groupCaps.length ? info.groupCaps.map(g => `${g.name}（${g.cap} 点）`).join('、') : '—';
+    const why = info.done ? '本周已经参赛' : (!info.staminaOk ? (info.shortGroups && info.shortGroups.length ? `以下组未保留整周体力：${info.shortGroups.map(g => g.name).join('、')}` : `需要每个参赛组保留整周体力`) : (!info.list.length ? '没有符合资格的学生' : ''));
     return `<div class="card invite">
       <div class="card-head">
         <span class="card-title">${esc(inv.name)}</span>
@@ -516,11 +517,13 @@
       <div class="invite-body">
         <div class="invite-row"><span>资格</span><b>${gateTxt}</b></div>
         <div class="invite-row"><span>符合条件</span><b>${info.list.length} 人</b></div>
-        <div class="invite-row"><span>消耗</span><b>本周全部体力（${info.cap} 点）</b></div>
+        <div class="invite-row"><span>参赛组</span><b>${groupTxt}</b></div>
+        <div class="invite-row"><span>消耗</span><b>参赛学生所在组各消耗整周体力（共 ${info.cap} 点）</b></div>
+        <div class="invite-row"><span>名单</span><b>${info.list.slice(0, 8).map(x => esc(x.name)).join('、')}${info.list.length > 8 ? ` 等 ${info.list.length} 人` : ''}</b></div>
         <div class="invite-row"><span>奖金</span><b>${tierTxt}</b></div>
         <div class="invite-row"><span>发放</span><b>即发 40% · 其余 60% 分 ${(BONUS_PAYOUT && BONUS_PAYOUT.months) || 12} 个月</b></div>
         <div class="invite-row"><span>附带</span><b>关系点 + 名声 + 随机模块熟练 +${inv.prof}</b></div>
-        <button class="btn-primary invite-btn" type="button" data-invite="${inv.id}" ${info.canRun ? '' : 'disabled'}>参赛 ▸</button>
+        <button class="btn-primary invite-btn" type="button" data-invite="${inv.id}" ${info.canRun ? '' : 'disabled'}>派这 ${info.groupCaps.length} 个组参赛 ▸</button>
         ${why ? `<div class="invite-why">${why}</div>` : ''}
       </div>
     </div>`;
@@ -729,6 +732,7 @@
               ${unlocked ? '' : `<span class="coach-tag bad">${scoutLockReason(i)}</span>`}
             </div>
             <div class="scout-sub">每年 ${quotaText} · 每人 ¥${t.recruitCost}${t.recruitRep ? ` + ${t.recruitRep} 关系点` : ''}${t.fameReq ? ` · 名声 >=${t.fameReq}` : ''}</div>
+            <div class="scout-sub">${t.ceil.some(([k]) => k === 'S') ? '上限：含 S 档' : '上限：A（无 S）· 省队通常需要 S 档，A 档可靠超常发挥偶尔擦线'}</div>
             <div class="scout-pips">${pips}</div>
           </div>
           <div class="scout-action">
@@ -785,7 +789,7 @@
         return `<div class="rc-card${on ? ' on' : ''}">
           <div class="rc-top">
             <b>${esc(c.name)}</b>
-            <span class="rc-src">${t.name}</span>
+            <span class="rc-src" title="${t.ceil.some(([k]) => k === 'S') ? '本档最高含 S' : '本档最高 A（无 S）：省队通常需要 S 档，但极端发挥可擦线'}">${t.name}${t.ceil.some(([k]) => k === 'S') ? '' : ' · 最高 A'}</span>
             ${scout >= 2 ? '<span class="rc-note" data-tip="潜力已确认：\n' + esc(potTip) + '">已看清</span>' : scout >= 1 ? `<span class="rc-note" data-tip="再评估一次可看清：\n${esc(potTip)}">已评估 1/2</span>` : ''}
             ${c.contested ? `<span class="rc-note hot">◆ 被 ${esc(c.contested.schoolName)} 接触过</span>` : ''}
           </div>
@@ -1731,7 +1735,13 @@
     const tabsHtml = ACT_TABS.map(t =>
       `<button class="act-tab${t.id === curTab ? ' on' : ''}" type="button" data-act-tab="${t.id}" aria-pressed="${t.id === curTab}">${t.name}</button>`).join('');
     const groups = ACT_GROUPS.filter(g => tabDef.groups.includes(g.title) && (!g.onlyWhenRetire || (state.retire && state.retire.list.length)));
-    return `<div class="act-tabs" role="tablist" aria-label="行动分类">${tabsHtml}</div>` + groups.map(g => `
+    const assistBar = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px">
+      <button class="btn-ghost" type="button" data-assistant-toggle="1">教练助手：${state.assistant ? '开' : '关'}</button>
+      ${state.assistant ? '<button class="btn-ghost" type="button" data-assistant-recommend="1">推荐本组课表</button>' : ''}
+      ${(state.retire && state.retire.list && state.retire.list.length >= 2) ? '<button class="btn-ghost" type="button" data-retire-batch-open="1">批量退役谈话</button>' : ''}
+      ${state.runLength === 10 ? '<span class="note">10 年挑战模式</span>' : ''}
+    </div>`;
+    return assistBar + `<div class="act-tabs" role="tablist" aria-label="行动分类">${tabsHtml}</div>` + groups.map(g => `
       <div class="act-group">${g.title}</div>
       ${g.ids.map(id => {
         const a = ACTS[id];
@@ -2695,6 +2705,7 @@
               <div class="rel-quote">${comment}</div>
             </div>
             ${(e.aces && e.aces.length) ? `<div class="ace-board">${e.aces.slice().sort((a, b) => a.rank - b.rank).slice(0, 6).map(a => `<div class="ace-row${a.rank <= 3 ? ' top' : ''}"><b>#${a.rank}</b><span>${esc(a.name)}</span><em>${esc(a.school)}</em><strong>${a.score}</strong></div>`).join('')}</div>` : ''}
+            ${renderExamDiagnosis(e)}
             <div class="contest-summary">${summary}</div>
             <div class="contest-list">${rows2}</div>`}
       </div>`;
@@ -3524,12 +3535,13 @@
           <p class="start-tagline">从县中起步，用三年带出一支省队。<br>每周 3 点体力，训练、考试、比赛、招生，全由你决定。</p>
           <div class="start-actions">
             <button class="start-btn primary" type="button" data-start-continue="1">${hasSave ? '继续游戏' : '进入游戏'}</button>
-            <button class="start-btn" type="button" data-start-new="1">新开一局</button>
+            <button class="start-btn" type="button" data-start-new="1">新开一局（20 年）</button>
+            <button class="start-btn" type="button" data-start-new10="1">10 年挑战</button>
             <button class="start-btn" type="button" data-seed-open="1">挑战种子</button>
             <button class="start-btn ghost" type="button" data-start-help="1">快速开始</button>
           </div>
           <div class="start-palettes">配色 ${PALETTES.map(p => `<button class="pal-dot${p.id === curPal ? ' on' : ''}" type="button" data-palette-set="${p.id}" title="${p.name} · ${p.desc}" aria-label="配色：${p.name}" style="--dot:${p.sw[2]}"></button>`).join('')}</div>
-          <div class="start-foot">进度保存在本机浏览器 · 建议桌面横屏游玩 · 每局约 20~40 分钟</div>
+          <div class="start-foot">进度保存在本机浏览器 · 建议桌面横屏游玩 · 每局约 20~40 分钟<br><button class="link-btn" type="button" data-assistant-toggle="1">教练助手：${state.assistant ? '开' : '关'}</button></div>
         </div>
       </div>
     </div>`;
@@ -3829,6 +3841,101 @@
     return `<div class="history-sub">同辖区实力榜 · 仅公布实力差 ≤ ${band} 的学校（我校实力 ${me}）</div>${rows}<div class="note">规则：${esc(rule)}只有榜单内学校有人进入省队时，赛后才具名；其他学校选手不公布。</div>`;
   }
 
+  /** 1. 10/20 年生涯结算（只读；不强制结束） */
+  function renderCareerSummary() {
+    const cs = state.careerSummary;
+    if (!cs || cs.dismissed) return '';
+    const reports = (state.yearly || []).filter(r => r.season <= (cs.year || 20));
+    const total = { 省一: 0, 省二: 0, 省队: 0, 金牌: 0, 银牌: 0, 铜牌: 0, 集训队: 0 };
+    reports.forEach(r => { Object.keys(total).forEach(k => { total[k] += ((r.awards || {})[k] || 0); }); });
+    const alumni = state.alumni || [];
+    const ac = { top2: 0, c9: 0, '985': 0, '211': 0 };
+    alumni.forEach(a => { const c = alumniCategory(a); if (ac[c] != null) ac[c]++; });
+    const scoreOf = a => ({ '集训队': 9, '金牌': 7, '银牌': 5, '铜牌': 3, '省队': 3, '省一': 2, '省二': 1 }[a.award] || 0);
+    const bestAlumni = alumni.slice().sort((a, b) => scoreOf(b) - scoreOf(a) || (b.season || 0) - (a.season || 0)).slice(0, 5);
+    const firstTeam = reports.find(r => ((r.awards || {}).省队 || 0) > 0);
+    const firstGold = reports.find(r => ((r.awards || {}).金牌 || 0) > 0);
+    const firstCamp = reports.find(r => ((r.awards || {}).集训队 || 0) > 0);
+    const items = [
+      ['首支省队', firstTeam ? `第 ${firstTeam.season} 学年` : '未达成'],
+      ['首枚国金', firstGold ? `第 ${firstGold.season} 学年` : '未达成'],
+      ['首位集训队', firstCamp ? `第 ${firstCamp.season} 学年` : '未达成']
+    ];
+    return `<div class="history-overlay" style="z-index:1200">
+      <div class="history-backdrop"></div>
+      <div class="history-panel" role="dialog" aria-modal="true" aria-label="生涯结算" style="max-width:820px">
+        <div class="history-head"><div><div class="history-title">${cs.year || 20} 年教练生涯结算</div><div class="history-sub">第 ${cs.year || 20} 学年结束 · 可以继续第 ${(cs.year || 20) + 1} 学年</div></div><button class="help-x" data-career-continue="1" type="button">×</button></div>
+        <div style="padding:0 20px 18px;overflow:auto;max-height:72vh">
+          <div class="history-kpis">
+            <div><span>省一</span><b>${total.省一}</b></div><div><span>省队</span><b>${total.省队}</b></div><div><span>国金</span><b>${total.金牌}</b></div><div><span>集训队</span><b>${total.集训队}</b></div>
+            <div><span>省示范</span><b>${state.schoolRating >= 4 ? '达成' : '未达'}</b></div><div><span>期末经费</span><b>¥${Math.round((state.money || 0) / 1000)}k</b></div>
+          </div>
+          <table class="help-table history-table">
+            <tr><th>项目</th><th>结果</th><th>项目</th><th>结果</th></tr>
+            <tr><td>省二</td><td>${total.省二}</td><td>国银 / 国铜</td><td>${total.银牌} / ${total.铜牌}</td></tr>
+            <tr><td>校友</td><td>${alumni.length} 人</td><td>top2 / C9 / 985 / 211</td><td>${ac.top2} / ${ac.c9} / ${ac['985']} / ${ac['211']}</td></tr>
+            ${items.map((it, i) => i % 2 === 0 ? `<tr><td>${it[0]}</td><td>${it[1]}</td>${items[i + 1] ? `<td>${items[i + 1][0]}</td><td>${items[i + 1][1]}</td>` : '<td></td><td></td>'}</tr>` : '').join('')}
+          </table>
+          ${trendChart([{ key: 'awards.省一', label: '省一', color: '#3b82f6' }, { key: 'awards.省队', label: '省队', color: '#5ac8a0' }, { key: 'awards.集训队', label: '集训队', color: '#f4c95d' }], '生涯成绩曲线')}
+          <div class="history-sub">代表学生</div>
+          ${bestAlumni.length ? bestAlumni.map(a => `<div class="alumni-row"><div class="alumni-name"><b>${esc(a.name)}</b><span>第 ${a.season} 学年 · ${esc(a.award || '无奖')}</span></div><div class="alumni-dest"><span class="uni-badge">${esc(a.university)}</span></div></div>`).join('') : '<div class="roster-empty">还没有校友记录。</div>'}
+          <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-primary" type="button" data-career-continue="1">继续下一届</button>
+            <button class="btn-ghost" type="button" data-restart="1">重新开始</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /** 5. 赛后个人诊断卡：只读本场卷面/切线；无可诊断数据时不显示 */
+  function renderExamDiagnosis(e) {
+    const rs = ((e && e.results) || []).filter(r => r && Array.isArray(r.qs) && r.qs.length);
+    if (!rs.length) return '';
+    const cards = rs.map(r => {
+      const d = examDiagnosis(e, r.sid);
+      if (!d) return '';
+      const next = d.nextLine ? `离${esc(d.nextLine.name)}还差 <b>${d.nextLine.gap}</b> 分` : (d.passedLine ? `已过${esc(d.passedLine.name)} <b>+${d.passedLine.margin}</b> 分` : '');
+      const mods = d.topModules.length ? '失分：' + d.topModules.map(x => `${esc(x.name)} −${x.loss}`).join('、') : '';
+      const styles = d.topStyles.length ? '风格：' + d.topStyles.map(x => `${esc(x.name)} −${x.loss}`).join('、') : '';
+      const exp = d.experiment.points > 0 ? `实验 ${d.experiment.score}/${d.experiment.points}` : '';
+      return `<div class="alumni-row" style="align-items:flex-start;flex-direction:column;gap:4px">
+        <div><b>${esc(d.name)}</b> · ${d.total}${e.max ? '/' + e.max : ''} 分 ${next ? `· ${next}` : ''}</div>
+        <div class="note">${[exp, mods, styles].filter(Boolean).join(' · ')}</div>
+        ${d.suggestions.length ? `<div class="note">建议：${d.suggestions.map(esc).join('；')}</div>` : ''}
+      </div>`;
+    }).join('');
+    if (!cards) return '';
+    return `<details class="help" style="margin-top:10px"><summary>赛后个人诊断（${rs.length} 人）</summary><div class="help-body">${cards}</div></details>`;
+  }
+
+  /** 7. 批量退役谈话弹层 */
+  function renderRetireBatch() {
+    if (!uiState.retireBatchOpen) return '';
+    const items = ((state.retire && state.retire.list) || []).map(it => ({ it, s: findStudent(it.sid) })).filter(x => x.s && canRetire(x.s));
+    if (items.length < 2) return '';
+    const rows = items.map(({ it, s }) => {
+      const pct = Math.round((it.chance || 0) * 100);
+      const after = Math.max(0, Math.min(1, (it.chance || 0) * (1 - 0.35 * (1 - resolveOf(s)))));
+      return `<div class="alumni-row" style="align-items:center;gap:8px">
+        <div class="alumni-name"><b>${esc(s.name)}</b><span>${gradeLabel(s)} · 当前退役概率 ${pct}% → 谈一次预计 ${Math.round(after * 100)}%</span></div>
+        <button class="btn-ghost" type="button" data-retire-batch-talk="${s.id}" ${it.visited ? 'disabled' : ''}>谈一次</button>
+      </div>`;
+    }).join('');
+    return `<div class="history-overlay" style="z-index:1250"><div class="history-backdrop" data-retire-batch-close="1"></div>
+      <div class="history-panel" role="dialog" aria-modal="true" aria-label="批量退役谈话" style="max-width:680px">
+        <div class="history-head"><div><div class="history-title">批量退役谈话</div><div class="history-sub">每名学生可单独谈一次；也可按当前组体力批量进行（谈心为免费谈话）</div></div><button class="help-x" data-retire-batch-close="1" type="button">×</button></div>
+        <div style="padding:0 20px 18px;overflow:auto;max-height:68vh">
+          ${rows}
+          <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-primary" type="button" data-retire-batch-talk="all" ${state.stamina > 0 ? '' : 'disabled'}>尽量逐个谈一次（每次 1 点当前组体力）</button>
+            <button class="btn-ghost" type="button" data-retire-batch-close="1">稍后处理</button>
+          </div>
+          <div class="note" style="margin-top:8px">只改变退役概率，不替玩家决定是否保留；结束后按原规则到期判定。</div>
+        </div>
+      </div></div>`;
+  }
+
   function renderHistoryModal() {
     if (!uiState.historyOpen) return '';
     const reports = state.yearly || [];
@@ -3858,7 +3965,7 @@
       <div class="history-overlay">
         <div class="history-backdrop" data-history-close="1"></div>
         <div class="history-panel" role="dialog" aria-modal="true" aria-label="校史馆">
-          <div class="history-head"><div><div class="history-title">校史馆</div><div class="history-sub">每学年自动记录；只保留最近 20 年。</div></div><button class="help-x" data-history-close="1" type="button">×</button></div>
+          <div class="history-head"><div><div class="history-title">校史馆</div><div class="history-sub">每学年自动记录；只保留最近 20 年。</div></div><div>${state.careerSummary ? `<button class="btn-ghost" data-career-open="1" type="button">生涯结算</button>` : ''}<button class="help-x" data-history-close="1" type="button">×</button></div></div>
           <div class="history-main">
             <nav class="history-list">${list || '<div class="roster-empty">暂无记录</div>'}</nav>
             <div class="history-detail">${detail}${renderRivalBoard()}</div>
@@ -4023,6 +4130,8 @@
       ${renderEnding()}
       ${renderAlumniModal()}
       ${renderHistoryModal()}
+      ${renderCareerSummary()}
+      ${renderRetireBatch()}
       ${renderArtModal()}
       ${renderScheduleModal()}
       ${renderAutoSummaryModal()}
@@ -4196,7 +4305,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk]')
       : null;
 
     if (el) {
@@ -4323,6 +4432,40 @@
       if (el.dataset.startNew) {
         const yes = typeof confirm === 'function' ? confirm('新开一局会覆盖当前存档，继续？') : true;
         if (yes) { resetGame(); resetLive(); uiState.startScreen = false; render(); }
+        return;
+      }
+      if (el.dataset.startNew10) {
+        const yes = typeof confirm === 'function' ? confirm('开始 10 年挑战会覆盖当前存档，继续？') : true;
+        if (yes) { resetGame({ runLength: 10 }); resetLive(); uiState.startScreen = false; render(); }
+        return;
+      }
+      if (el.dataset.careerContinue) { if (state.careerSummary) state.careerSummary.dismissed = true; save(); render(); return; }
+      if (el.dataset.careerOpen) { if (state.careerSummary) state.careerSummary.dismissed = false; save(); render(); return; }
+      if (el.dataset.assistantToggle) { state.assistant = !state.assistant; setMsg(state.assistant ? '教练助手已开启：可推荐本组课表，所有决定仍需你确认。' : '教练助手已关闭。', 'ok'); save(); render(); return; }
+      if (el.dataset.assistantRecommend) {
+        const r = assistantRecommendSchedule(currentGroup().id);
+        setMsg(r.ok ? '教练助手已为当前组推荐课表（自动按压力/最弱科安排）。' : (r.msg || '推荐失败。'), r.ok ? 'ok' : 'bad');
+        render(); return;
+      }
+      if (el.dataset.retireBatchOpen) { uiState.retireBatchOpen = true; render(); return; }
+      if (el.dataset.retireBatchClose) { uiState.retireBatchOpen = false; render(); return; }
+      if (el.dataset.retireBatchTalk) {
+        const v = el.dataset.retireBatchTalk;
+        if (v === 'all') {
+          let done = 0;
+          const items = ((state.retire && state.retire.list) || []).slice();
+          for (const it of items) {
+            if (state.stamina <= 0) break;
+            const s = findStudent(it.sid);
+            if (!s || !canRetire(s) || it.visited) continue;
+            if (applyAction('talk', MODULES[0], it.sid)) done++;
+          }
+          uiState.retireBatchOpen = false;
+          setMsg(`批量退役谈话完成 ${done} 人（消耗当前组体力 ${done} 点）。`, done ? 'ok' : 'bad');
+          render(); return;
+        }
+        uiState.retireBatchOpen = false;
+        applyAction('talk', MODULES[0], v);
         return;
       }
       if (el.dataset.startHelp) { openHelp('quickstart'); return; }

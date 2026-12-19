@@ -45,7 +45,7 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
 {
   G.reset({ neutral: true });
   const st = G.getState();
-  st.week = 4;
+  st.week = 14;
   st.students.forEach(s => {
     s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0;
     s.xp = Object.fromEntries(C.MODULES.map(m => [m, 2000]));
@@ -53,7 +53,7 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   });
   st.stamina = C.MAX_STAMINA;
   const rep0 = st.reputation;
-  check(G.runInvitational('gold') === true, '满级队应能参加金牌联盟');
+  check(G.runInvitational('qihui') === true, '满级队应能参加启慧邀请赛');
   check(st.reputation > rep0, '邀请赛没有给关系点');
 }
 

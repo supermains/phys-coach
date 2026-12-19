@@ -75,4 +75,63 @@ window.STUDENT_EVENTS = [
       { id: 'skip', label: '不办', desc: '全队压力 +2', effects: { teamStress: 2, bond: -2 } }
     ]
   }
-];
+,
+  {
+    id: 'late_night_game', title: '深夜开黑', weight: 6, target: 'student', cooldown: 10,
+    when: (s, st) => (s.stress || 0) < 80,
+    text: '{name} 最近晚上偷偷和同学联机，白天训练有点没精神。',
+    choices: [
+      { id: 'talk', label: '聊一聊', desc: '压力 -3，关系 +3', effects: { stress: -3, bond: 3 } },
+      { id: 'ban', label: '禁手机一周', desc: '压力 +5，退役倾向 +0.03', effects: { stress: 5, disposition: 0.03, bond: -2 } },
+      { id: 'balance', label: '约定周末玩', desc: '压力 -2，关系 +2', effects: { stress: -2, bond: 2 } }
+    ]
+  },
+  {
+    id: 'study_buddy', title: '同桌互助', weight: 6, target: 'student', cooldown: 10,
+    when: (s, st) => (s.stress || 0) < 60,
+    text: '{name} 说同桌最近在帮他梳理错题。',
+    choices: [
+      { id: 'encourage', label: '鼓励互助', desc: '最弱一科 XP +25，关系 +2', effects: { xpWeak: 25, bond: 2 } },
+      { id: 'solo', label: '让他专攻竞赛', desc: '最弱一科 XP +15，压力 +3', effects: { xpWeak: 15, stress: 3 } }
+    ]
+  },
+  {
+    id: 'teacher_praise', title: '班主任表扬', weight: 5, target: 'student', cooldown: 12,
+    when: (s, st) => true,
+    text: '班主任在班会上表扬了 {name}，说他最近状态不错。',
+    choices: [
+      { id: 'public', label: '公开肯定', desc: '压力 -6，关系 +3', effects: { stress: -6, bond: 3 } },
+      { id: 'keep', label: '私下提醒别骄傲', desc: '压力 +1，关系 +1', effects: { stress: 1, bond: 1 } }
+    ]
+  },
+  {
+    id: 'small_fever', title: '有点感冒', weight: 6, target: 'student', cooldown: 10,
+    when: (s, st) => (s.stress || 0) > 35,
+    text: '{name} 早上有点咳嗽，说还能坚持训练。',
+    choices: [
+      { id: 'rest', label: '准他休息', desc: '压力 -8，请假 1 周，退役倾向 -0.03', effects: { stress: -8, leave: 1, disposition: -0.03 } },
+      { id: 'clinic', label: '去校医院 ¥300', desc: '压力 -4，关系 +3', cost: { money: 300 }, effects: { stress: -4, bond: 3 } },
+      { id: 'push', label: '带病坚持', desc: '压力 +6，最弱一科 XP +20', effects: { stress: 6, xpWeak: 20 } }
+    ]
+  },
+  {
+    id: 'parent_meeting', title: '家长来访', weight: 5, target: 'student', cooldown: 14,
+    when: (s, st) => true,
+    text: '{name} 的家长来学校，想了解孩子的竞赛前景。',
+    choices: [
+      { id: 'honest', label: '如实沟通', desc: '关系 +4，压力 +2', effects: { bond: 4, stress: 2 } },
+      { id: 'promise', label: '多鼓励', desc: '关系 +2，压力 -3', effects: { bond: 2, stress: -3 } },
+      { id: 'short', label: '简短接待', desc: '关系 -2', effects: { bond: -2 } }
+    ]
+  },
+  {
+    id: 'exam_pressure', title: '模考焦虑', weight: 6, target: 'student', cooldown: 10,
+    when: (s, st) => (s.stress || 0) >= 55,
+    text: '{name} 说最近一想到考试就睡不好。',
+    choices: [
+      { id: 'relax', label: '带他散步', desc: '压力 -10，关系 +3', effects: { stress: -10, bond: 3 } },
+      { id: 'drill', label: '加练稳住手感', desc: '压力 +4，最弱一科 XP +35', effects: { stress: 4, xpWeak: 35 } },
+      { id: 'coach', label: '亲自疏导', desc: '压力 -14，教练经验 +8', cost: { stamina: 1 }, require: { skill: 'psych', level: 1 }, effects: { stress: -14, coachXp: 8, bond: 5 } }
+    ]
+  }
+]

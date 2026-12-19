@@ -135,14 +135,14 @@ const strong = st => st.students.forEach(s => {
   reset();
   const st = G.getState();
   strong(st);
-  st.week = 4;
+  st.week = 14;
   st.students.forEach(s => { s.stress = 0; s.sick = false; s.leave = false; });
   st.stamina = C.MAX_STAMINA;
   // 参赛前卡片写明发放方式
   let html = render();
   check(html.includes('即发 40%') && html.includes('其余 60% 分 12 个月'), '邀请赛卡片没有说明奖金发放方式');
   const money0 = st.money;
-  check(G.runInvitational('gold') === true, '邀请赛参赛失败');
+  check(G.runInvitational('qihui') === true, '邀请赛参赛失败');
   const e = st.lastInvite;
   check(e && e.bonus && e.bonus.months === 12, '邀请赛结果缺少分期信息');
   check(st.money === money0 + e.bonus.immediate, '邀请赛应只即发 40%：' + (st.money - money0));
@@ -151,7 +151,7 @@ const strong = st => st.students.forEach(s => {
   check(st.log.some(l => /邀请赛|金牌联盟/.test(l.text) && /即发 40%/.test(l.text)), '邀请赛日志没有说明 40/60');
   // 结果卡（lastInvite）在下一周弹出，显示即发/月发
   st.ui.tab = 'coach';
-  st.week = 5;
+  st.week = 15;
   html = render();
   check(html.includes('result-overlay') && html.includes('即发 ¥' + e.bonus.immediate) && html.includes('月发 ¥' + e.bonus.per), '邀请赛结果卡没有显示即发/月发');
 }

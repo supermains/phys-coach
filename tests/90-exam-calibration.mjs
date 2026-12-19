@@ -29,6 +29,6 @@ check(API.paperMax(full)===400 && API.paperMax(mod)===320, '解锁后综合卷/�
 check(API.mockRankOf(210,'prelim',400).rank === API.mockRankOf(168,'prelim',320).rank, '模拟考400/320排名换算不一致');
 // 帮助与奖金/标定文案同步
 const help=fs.readFileSync(new URL('../js/help.js',import.meta.url),'utf8');
-check(help.includes('2024') && help.includes('省队约 205') && help.includes('至少一科知识达到 S'), '帮助未同步2024参考线与省队S资格');
+check(help.includes('2024') && help.includes('省队约 205') && help.includes('不设 S 档硬门槛'), '帮助未同步2024参考线与省队S硬门槛取消');
 if(fail.length){ console.error('FAIL 2024标定：\n - '+fail.join('\n - ')); process.exit(1); }
 console.log('PASS 2024 参考标定：第41届/八省/理论320与400字段/模拟考缩放/帮助/省队S资格 全部通过');

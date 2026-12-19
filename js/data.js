@@ -394,6 +394,11 @@ const UNIVERSITY_SCORE_SCALE = 0.95;
 const EVENT_CHANCE = 0.12;
 const EVENT_MIN_GAP = 3;
 const EVENT_STUDENT_CD = 8;
+const EVENT_GLOBAL_GAP = 12;    // 同一事件全校冷却周数（8A）
+const EVENT_TYPE_DECAY = 0.35;  // 过去48周出现过的同类事件权重衰减
+const EVENT_DECAY_WINDOW = 48;
+const RUN_LENGTHS = [10, 20];   // 周目长度：10年/20年
+const RUN_LENGTH_DEFAULT = 20;
 // 每周维护费：教练按年级计（每级一档）、题库按等级、教室按人数 × 等级
 // 声望：模拟考超过达标线就按超出幅度给 1~5 点；比赛按学生年级乘倍率
 const REP_MOCK_STEP = 10;        // 每高出达标线 10 分 +1 点，不封顶
@@ -611,6 +616,9 @@ const GIVEN = [
 // 季度邀请赛：8 月金牌联盟 / 1 月启慧 / 4 月泛珠。
 // 消耗「本周全部体力」，不产生省一/省队资格；名次给钱/名声/关系点，并小幅影响退役倾向。
 // money/rep/fame 三档 = [前列(省前 10%), 中段(前 25%), 参与]
+const INVITE_GOLD_TOP = 25;      // 金牌联盟只允许全省模拟考排名前25
+const INVITE_PASSIVE_RATIO = 0.35; // B 方案未入选同组成员顺带自习：沿用顺带自习的35%小幅知识 XP
+
 const INVITATIONS = [
   { id: 'gold',   month: 8, name: '金牌联盟模拟赛', diff: 'final', gate: 'shot',
     money: [2000, 1200, 400], rep: [10, 6, 2], fame: [6, 3, 1], prof: 6, retireDown: 0.06, retireUp: 0.03 },
@@ -771,10 +779,12 @@ const EPIPHANY_BONUS = 0.05;          // 创意讨论成功后升级为「顿悟
 // 创意讨论：知识课/外培后学生冒出想法，下周可花全组体力讨论，成败两分
 const IDEA = {
   chance: 0.08, cooldownWeeks: 8, perYear: 3, ttlWeeks: 8,
-  base: 0.35, styleWeight: 0.30, tierWeight: 0.10, stressWeight: 0.20,
+  // v9.38 A 方案：低体力小投资；失败不扣知识、只少量熟练/压力
+  cost: 2,
+  base: 0.45, styleWeight: 0.30, tierWeight: 0.10, stressWeight: 0.20,
   minChance: 0.15, maxChance: 0.85,
-  winProf: 6, winStyle: 8, winRep: 3,
-  loseProf: 3, loseKnowledgePct: 0.02, loseStress: 25, loseStressProposer: 5,
+  winProf: 5, winStyle: 6, winRep: 3,
+  loseProf: 2, loseKnowledgePct: 0, loseStress: 10, loseStressProposer: 3,
   dupProf: 8, dupStyle: 10
 };
 const STYLE_SWING = 0.20;         // 考试风格乘区：±10%

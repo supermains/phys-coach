@@ -98,7 +98,7 @@ setRandom(0.001);
   const rep0 = st.reputation;
   const ok = G.resolveIdea('accept');
   check(ok === true, '讨论应成功执行');
-  check(st.stamina === 0, `讨论后体力应清零，实际 ${st.stamina}`);
+  check(st.stamina === C.MAX_STAMINA - C.IDEA.cost, `讨论后体力应只扣 ${C.IDEA.cost} 点，实际 ${st.stamina}`);
   const key = p.style + '|' + p.module;
   check(st.epiphany && st.epiphany[key], '成功应写入顿悟标记');
   check(G.affinityBonusOf(p.style, p.module) === C.EPIPHANY_BONUS, '顿悟后加成应为 5%');

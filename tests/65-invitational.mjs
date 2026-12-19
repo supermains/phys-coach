@@ -1,105 +1,90 @@
-// 季度邀请赛：时间点 / 资格 / 消耗全部体力 / 奖励 / 只有一次 / 月度成长评审
+// 季度邀请赛 B 方案：时间点 / 金牌联盟全省前25资格 / 参赛学生所在组各付整周体力 / 奖励 / 一次
 import fs from 'node:fs';
 import vm from 'node:vm';
-
-const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const code = ['data', 'engine', 'ui', 'main'].map(f => fs.readFileSync(new URL('../js/' + f + '.js', import.meta.url), 'utf8')).join('\n');
+const els = new Map();
+const document = { getElementById(id) { if (!els.has(id)) els.set(id, { innerHTML: '', textContent: '', style: {} }); return els.get(id); }, addEventListener() {} };
+const store = new Map();
+const sb = { document, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) }, confirm: () => true, console };
+sb.window = sb; sb.globalThis = sb; vm.createContext(sb); vm.runInContext(code, sb);
+const G = sb.window.PhysCoach, C = G.constants, MODS = C.MODULES;
+const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
+const maxAll = st => st.students.forEach(s => {
+  s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0;
+  s.xp = Object.fromEntries(MODS.map(m => [m, 2050]));
+  s.prof = Object.fromEntries(MODS.map(m => [m, 100]));
+  s.styleProf = Object.fromEntries(C.STYLE_DEFS.map(x => [x.id, 100]));
+});
+const setGroupFull = st => st.groups.forEach(g => { g.stamina = C.groupStaminaMax(g); });
 
-function makeEnv() {
-  const els = new Map();
-  const el = () => ({ innerHTML: '', textContent: '', style: {} });
-  const document = { getElementById(id) { if (!els.has(id)) els.set(id, el()); return els.get(id); }, addEventListener() {} };
-  const store = new Map();
-  const sandbox = {
-    document,
-    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
-    confirm: () => true, console
-  };
-  sandbox.window = sandbox; sandbox.globalThis = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext(code, sandbox, { filename: 'game.js' });
-  return { sandbox, store };
-}
+/* 时间点 */
+G.reset({ neutral: true });
+check(G.invitationAt(4)?.id === 'gold' && G.invitationAt(14)?.id === 'qihui' && G.invitationAt(20)?.id === 'panzhu', '邀请赛时间点不对');
+check(G.invitationAt(5) === null && G.invitationAt(6) === null, '非邀请赛周不应出现邀请赛');
 
-const fail = [];
-const check = (ok, msg) => { if (!ok) fail.push(msg); };
-const env = makeEnv();
-const G = env.sandbox.window.PhysCoach;
-const raw = G.reset.bind(G);
-G.reset = (opts) => raw(Object.assign({ neutral: true }, opts || {}));
-const MODS = G.constants.MODULES;
-
-/* ---------- 时间点 ---------- */
-G.reset();
-check(G.invitationAt(4) && G.invitationAt(4).id === 'gold', '8 月下半月应是金牌联盟');
-check(G.invitationAt(14) && G.invitationAt(14).id === 'qihui', '1 月下半月应是启慧邀请赛');
-check(G.invitationAt(20) && G.invitationAt(20).id === 'panzhu', '4 月下半月应是泛珠联赛');
-check(G.invitationAt(5) === null, '9 月上半月不应有邀请赛');
-check(G.invitationAt(6) === null, '比赛周之外不应有邀请赛');
-
-/* ---------- 金牌联盟资格门 ---------- */
+/* 金牌联盟=全省前25：满配学生可进；资格名单受前25限制 */
+G.reset({ neutral: true });
 {
-  G.reset();
-  const st = G.getState();
-  st.week = 4;
+  const st = G.getState(); st.week = 4; maxAll(st);
   const info = G.invitationInfo();
-  check(info && info.inv.id === 'gold', '第 4 周应看到金牌联盟');
-  check(info.list.length >= 1 && info.list.length <= 2, `资格门生效时最多放行队内前 2，实际 ${info.list.length}`);
+  check(info && info.inv.id === 'gold', '第4周应是金牌联盟');
+  check(info.list.length >= 1 && info.list.length <= C.INVITE_GOLD_TOP, `前25资格名单异常：${info.list.length}`);
+  check(info.list.length <= st.students.length && info.list.every(s => st.students.includes(s)), '资格名单含非法学生');
+  check(info.groupCaps.length >= 1 && info.cap === info.groupCaps.reduce((n, g) => n + g.cap, 0), '参赛组体力统计不对');
 }
-
-/* ---------- 参赛：消耗全部体力 + 奖励 + 熟练 ---------- */
+/* B：所有符合资格学生参赛；参赛学生所在组各扣整周体力，未参与组不动；未入选同组有顺带自习 */
+G.reset({ neutral: true });
 {
-  G.reset();
-  const st = G.getState();
-  st.week = 4;
-  st.students.forEach(s => {
-    s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0;
-    s.xp = Object.fromEntries(MODS.map(m => [m, 1500]));
-    s.prof = Object.fromEntries(MODS.map(m => [m, 50]));
-  });
-  st.stamina = G.constants.MAX_STAMINA;
-  const money0 = st.money, rep0 = st.reputation, fame0 = st.fame;
+  const st = G.getState(); st.week = 4; maxAll(st);
+  st.groups.push({ id: 'g2', name: '2 组', stamina: 3, schedule: [] });
+  st.students[1].groupId = 'g2'; st.students[2].groupId = 'g2';
+  setGroupFull(st);
+  const info = G.invitationInfo();
+  const beforeMoney = st.money, beforeRep = st.reputation, beforeFame = st.fame;
+  const paidIds = info.groups.map(g => g.id);
+  check(paidIds.length === 2, '两个组都应有符合资格学生：' + JSON.stringify(info.groupCaps));
   const prof0 = MODS.map(m => st.students[0].prof[m]);
   const ok = G.runInvitational('gold');
   check(ok === true, '参赛应成功');
-  check(st.stamina === 0, `参赛后体力应清空，实际 ${st.stamina}`);
-  check(st.money > money0, '应获得奖金');
-  check(st.reputation >= rep0, '应获得关系点');
-  check(st.fame >= fame0, '应获得名声');
-  const profUp = MODS.some(m => st.students[0].prof[m] > 50);
-  check(profUp, '应随机抬升一个模块的熟练');
-  check(st.lastInvite && st.lastInvite.id === 'gold', '应记录 lastInvite');
+  check(paidIds.every(id => st.groups.find(g => g.id === id).stamina === 0), '参赛学生所在组应全部清空体力');
+  check(st.money > beforeMoney && st.reputation >= beforeRep && st.fame >= beforeFame, '邀请赛奖励没有到账');
+  check(MODS.some(m => st.students[0].prof[m] > 50), '应随机抬升一个模块熟练');
+  check(st.lastInvite && st.lastInvite.id === 'gold' && st.lastInvite.paidGroups.length === 2 && st.lastInvite.participants === info.list.length, 'lastInvite 未记录参赛组/人数');
   check(st.inviteDone === 4, '应记录本周已参赛');
-
-  const again = G.runInvitational('gold');
-  check(again === false, '同一周不能参赛两次');
+  check(G.runInvitational('gold') === false, '同一周不能参赛两次');
 }
-
-/* ---------- 体力不满不能参赛 ---------- */
+/* 未参与组不动（只让g2有资格学生：把g1学生移走） */
+G.reset({ neutral: true });
 {
-  G.reset();
-  const st = G.getState();
-  st.week = 4;
+  const st = G.getState(); st.week = 14; maxAll(st);
+  st.groups.push({ id: 'g2', name: '2 组', stamina: 3, schedule: [] });
+  st.students.forEach(s => { s.groupId = 'g2'; });
+  setGroupFull(st);
+  const info = G.invitationInfo();
+  check(info.groups.length === 1 && info.groups[0].id === 'g2', '应只有 g2 参赛');
+  const ok = G.runInvitational('qihui');
+  check(ok === true, '启慧邀请赛应成功');
+  check(st.groups.find(g => g.id === 'g2').stamina === 0 && st.groups.find(g => g.id === 'g1').stamina === C.groupStaminaMax(st.groups[0]), '未参与组不应被扣体力');
+}
+/* 体力不满不能参赛 */
+G.reset({ neutral: true });
+{
+  const st = G.getState(); st.week = 14;
   st.students.forEach(s => { s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0; });
   st.stamina = 1;
-  check(G.runInvitational('gold') === false, '体力不满时不能参赛');
+  check(G.runInvitational('qihui') === false, '体力不满时不能参赛');
 }
-
-/* ---------- 月度成长评审 ---------- */
+/* 月度成长评审 */
+G.reset({ neutral: true });
 {
-  G.reset();
   const st = G.getState();
   st.students.forEach(s => { s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0; });
-  G.runMonthlyReview();                    // 建立基线
+  G.runMonthlyReview();
   const repBefore = st.reputation;
   st.students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, 1200])); });
   G.runMonthlyReview();
   check(st.reputation > repBefore, `成长评审应发关系点，实际 +${st.reputation - repBefore}`);
   check(st.log.some(l => l.text.includes('月度评审')), '日志应有月度评审记录');
 }
-
-if (fail.length) {
-  console.error('FAIL 邀请赛/成长评审：\n - ' + fail.join('\n - '));
-  process.exit(1);
-}
-console.log('PASS 邀请赛/成长评审：时间点/资格/消耗/奖励/熟练/一次/评审 全部通过');
+if (fail.length) { console.error('FAIL 邀请赛/成长评审：\n - ' + fail.join('\n - ')); process.exit(1); }
+console.log('PASS 邀请赛/成长评审：时间点/前25资格/B方案按组清体力/未参与组不动/奖励/一次/评审 全部通过');

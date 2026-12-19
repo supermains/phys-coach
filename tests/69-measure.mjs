@@ -122,13 +122,13 @@ G.reset();
 G.reset();
 {
   const st = G.getState();
-  st.week = 4;
+  st.week = 14;
   st.students.forEach(x => { x.joinWeek = -40; x.sick = false; x.stress = 0; x.xp = Object.fromEntries(MODS.map(m => [m, 1200])); x.measure = {}; });
   st.stamina = C.MAX_STAMINA;
   st.money = 50000;
   st.attention = C.ATTENTION.cap;
   const before = MODS.reduce((n, m) => n + (G.measureDisplay(st.students[0].id, m).serious || 0), 0);
-  G.runInvitational('gold');
+  G.runInvitational('qihui');
   const after = MODS.reduce((n, m) => n + (G.measureDisplay(st.students[0].id, m).serious || 0), 0);
   check(after > before, `邀请赛应计入观测（${before} → ${after}）`);
 }
