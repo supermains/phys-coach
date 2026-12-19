@@ -545,7 +545,7 @@ const DIFF_ORDER = ['prelim', 'semi', 'final'];
 
 const DIFF_PENALTY = { D: 0, C: 0.11, B: 0.22, A: 0.33, S: 0.44 };   // 2024 参考分标定：由 EXAM_DIFFICULTY_ADD 统一附加
 const EXAM_DIFFICULTY_ADD = 0.16;
-const NATION_FINAL_SCALE = 0.94;   // v9.40 全国决赛卷面系数轻微校准 0.90→0.94（集训队仍需要经典教辅/顶尖状态）
+const NATION_FINAL_SCALE = 0.94;   // 已试验0.96：国集不变但金牌膨胀（16.2→25均值），回退保持0.94
 
 const FIT_PEAK = 0.55;
 
