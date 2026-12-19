@@ -1,4 +1,5 @@
-// 当前版本（v9.34）的模拟机器人：node tools/bot.mjs [选项]
+// 当前版本（v9.41）的模拟机器人：node tools/bot.mjs [选项]
+// 默认会经营校本教辅（编研/灵感库/日常配发/突破/竞赛级）；--no-textbook 可关闭对照。
 // 与旧 tools/sim.mjs 并存，不改旧脚本；本机器人按当前规则管理升级、分组、教练与考纲训练，
 // 用于观察初始/前 5 年升级节奏与长期基准。不参与 tests/run-all。
 import fs from 'node:fs';
@@ -18,6 +19,8 @@ const USAGE = `用法：node tools/bot.mjs [选项]
   --json <path>     把完整结果写到指定 JSON 文件
   --quiet           只打印总表
   --camp           额外尝试解锁外培并签约最合适的竞赛机构（默认关闭，避免前期占关系点）
+  --textbook       经营校本教辅（默认开启；v9.41）
+  --no-textbook    关闭校本教辅策略（用于对照旧基线）
   --help, -h        显示本帮助并退出
 
 输出重点：
@@ -44,6 +47,7 @@ const maxGroups = intOpt('max-groups', 6, 1, 6);
 const detail = intOpt('detail', 0, 0, 2);
 const quiet = argv.includes('--quiet');
 const useCamp = argv.includes('--camp');
+const useTextbook = !argv.includes('--no-textbook');
 const jsonPath = opt('json', null);
 const jsDirArg = opt('js', null);
 const jsDir = path.resolve(jsDirArg || new URL('../js/', import.meta.url).pathname);
@@ -81,6 +85,7 @@ export function runBot(seed, options = {}) {
   const simYears = options.years || 5;
   const groupCap = Math.min(6, options.maxGroups || 6);
   const campEnabled = !!options.camp;
+  const textbookEnabled = options.textbook !== false;
   const { G, E, C, win } = boot(seed);
   const s = () => G.getState();
   const MODS = C.MODULES;
@@ -134,6 +139,13 @@ export function runBot(seed, options = {}) {
       avgStyleNew: r1(avg(st.students.map(x => (x.styleProf && x.styleProf.calc) || 0))),
       actions: { ...actionCounts },
       avgStress: Math.round(avg(st.students.map(x => x.stress || 0))),
+      textbooks: (st.textbooks || []).length,
+      classicBooks: (st.textbooks || []).filter(b => b.quality >= C.TEXTBOOK.classicQuality).length,
+      avgBookQuality: r1(avg((st.textbooks || []).map(b => b.quality || 0))),
+      ideaLibrary: (st.ideaLibrary || []).length,
+      ideaUses: (st.ideaLibrary || []).reduce((n, e) => n + (e.usedCount || 0), 0),
+      sPlus: st.students.filter(x => MODS.some(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1])).length,
+      masteryCount: st.students.reduce((n, x) => n + MODS.filter(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1]).length, 0),
       weekIncome: E.weeklyIncome(st), weekCost: E.weeklyCost(),
       pendingBonus: E.bonusPending ? E.bonusPending() : 0,
       campUnlocked: !!st.campUnlocked, contractor: E.currentContractor ? (E.currentContractor()?.name || null) : null
@@ -204,6 +216,153 @@ export function runBot(seed, options = {}) {
       const idea = st.pendingIdea;
       if (idea.chance >= 0.55) { const ok = G.resolveIdea('accept'); record('灵感', `${idea.name}「${idea.styleName}×${idea.module}」${ok ? '接受' : '未接成'}`); }
       else { G.resolveIdea('decline'); }
+    }
+  }
+
+  /* ---------------- 校本教辅（v9.39+） ---------------- */
+  function textbookAuthorList(st, mod) {
+    return (st.students || []).filter(x => E.textbookAuthorEligible(x, mod));
+  }
+  function bestBooksByModule(st) {
+    const out = {};
+    (st.textbooks || []).filter(b => !b.retired).forEach(b => {
+      if (!out[b.module] || b.quality > out[b.module].quality) out[b.module] = b;
+    });
+    return out;
+  }
+  function textbookPickStyle(st, mod, authors) {
+    if (mod === C.EXPERIMENT.module) return null;
+    const styles = E.unlockedStyles();
+    let best = styles[0] ? styles[0].id : 'est', bestV = -1;
+    for (const stl of styles) {
+      const v = avg(authors.map(s => (s.styleProf && s.styleProf[stl.id]) || 0));
+      if (v > bestV) { bestV = v; best = stl.id; }
+    }
+    return best;
+  }
+  function textbookTryFusePending() {
+    const st = s(), proj = st.textbookProject, p = st.pendingIdea;
+    if (!proj || !p) return false;
+    if ((proj.ideas || []).length >= C.TEXTBOOK.maxInspiration) return false;
+    if (!(p.module === proj.module || (proj.style && p.style === proj.style))) return false;
+    const r = E.useIdeaForTextbook();
+    if (r && r.ok) { record('教辅灵感', `${p.name}「${p.styleName}×${p.module}」融入教辅（+${r.bonus}）`); return true; }
+    return false;
+  }
+  function textbookUseLibraryIdeas() {
+    const st = s(), proj = st.textbookProject;
+    if (!proj) return;
+    let guard = 0;
+    while (guard++ < 4 && (proj.ideas || []).length < C.TEXTBOOK.maxInspiration) {
+      const entries = (st.ideaLibrary || []).filter(e => e && (e.uses || 0) > 0 && !(proj.libraryIds || []).includes(e.id) && E.ideaLibraryMatch(e, proj.module, proj.style));
+      if (!entries.length) break;
+      entries.sort((a, b) => E.ideaLibraryBonus(b, E.ideaLibraryMatch(b, proj.module, proj.style)) - E.ideaLibraryBonus(a, E.ideaLibraryMatch(a, proj.module, proj.style)));
+      const e = entries[0];
+      const r = E.useLibraryIdea(e.id);
+      if (!r || !r.ok) break;
+      record('教辅灵感', `灵感库「${e.style}×${e.module}」用于教辅（+${r.bonus}）`);
+    }
+  }
+  function manageTextbooks() {
+    if (!textbookEnabled) return;
+    let st = s();
+    if (!E.textbookUnlocked()) return;
+
+    // 有进行中的项目：先收编当前待处理灵感，再消耗灵感库
+    if (st.textbookProject) {
+      textbookTryFusePending();
+      textbookUseLibraryIdeas();
+    } else {
+      const books = bestBooksByModule(st);
+      const allMods = MODS.concat(E.experimentUnlocked() ? [C.EXPERIMENT.module] : []);
+      const pending = st.pendingIdea;
+      const lib = st.ideaLibrary || [];
+      let mode = null, modPick = null, stylePick = null, bookId = null;
+      // 优先让待处理灵感变成一本/一次修订（只有达到作者门槛的学科才值得开工）
+      if (pending && allMods.includes(pending.module)) {
+        const authors = textbookAuthorList(st, pending.module);
+        const existing = books[pending.module];
+        if (authors.length) {
+          if (!existing) { mode = 'new'; modPick = pending.module; stylePick = pending.style; }
+          else if (existing.quality < C.TEXTBOOK.classicQuality) { mode = 'revise'; modPick = pending.module; stylePick = existing.style; bookId = existing.id; }
+        }
+      }
+      // 没有待处理灵感：先补齐每个学科的第一本书
+      if (!mode) {
+        for (const m of allMods) {
+          if (books[m]) continue;
+          const authors = textbookAuthorList(st, m);
+          if (authors.length) { mode = 'new'; modPick = m; stylePick = textbookPickStyle(st, m, authors); break; }
+        }
+      }
+      // 全部学科都有书后：只做有灵感可用的修订（否则只会在75以下空转）
+      if (!mode) {
+        const candidates = (st.textbooks || []).filter(b => !b.retired && b.quality < C.TEXTBOOK.classicQuality).sort((a, b) => a.quality - b.quality);
+        for (const b of candidates) {
+          const authors = textbookAuthorList(st, b.module);
+          if (!authors.length) continue;
+          const hasIdea = lib.some(e => e && (e.uses || 0) > 0 && E.ideaLibraryMatch(e, b.module, b.style));
+          if (hasIdea) { mode = 'revise'; modPick = b.module; stylePick = b.style; bookId = b.id; break; }
+        }
+      }
+      if (mode) {
+        const authors = textbookAuthorList(st, modPick).sort((a, b) =>
+          (tierOf(b.xp[modPick] || 0) - tierOf(a.xp[modPick] || 0)) ||
+          (((b.prof && b.prof[modPick]) || 0) - ((a.prof && a.prof[modPick]) || 0)) ||
+          ((b.xp[modPick] || 0) - (a.xp[modPick] || 0)));
+        const lead = (E.textbookLeadOptions() || [])[0];
+        const cost = mode === 'revise' ? C.TEXTBOOK.reviseCost : C.TEXTBOOK.createCost;
+        if (authors.length && lead && st.money >= cost + reserveMoney()) {
+          const r = E.startTextbookProject({ mode, bookId, module: modPick, style: stylePick, leadId: lead, studentIds: authors.slice(0, 2).map(x => x.id) });
+          if (r && r.ok) {
+            record('校本教辅', `${mode === 'revise' ? '修订' : '编研'}《${modPick}${stylePick ? '·' + stylePick : ''}》¥${cost}`);
+            textbookTryFusePending();
+            textbookUseLibraryIdeas();
+          }
+        }
+      }
+    }
+
+    st = s();
+    // 日常教材：每组每科配最高质量书
+    const byMod = bestBooksByModule(st);
+    for (const g of st.groups) {
+      for (const m of Object.keys(byMod)) {
+        const best = byMod[m];
+        if (!best) continue;
+        const cur = ((st.textbookAssign || {})[g.id] || {})[m] || '';
+        if (cur !== best.id) E.assignTextbook(g.id, m, best.id);
+      }
+    }
+
+    // 研习：每组本周最多启动一个，优先竞赛级 > 突破 > 普通（仅 A 及以上）
+    st = s();
+    const books = (st.textbooks || []).filter(b => !b.retired).sort((a, b) => (b.quality || 0) - (a.quality || 0));
+    for (const g of st.groups) {
+      const members = st.students.filter(x => x.groupId === g.id && !x.sick && !x.leave);
+      const cands = [];
+      for (const stu of members) {
+        if ((st.textbookStudies || []).some(x => x.sid === stu.id)) continue;
+        let best = null;
+        for (const b of books) {
+          const inf = E.textbookStudyInfo(stu.id, b.id);
+          if (!inf) continue;
+          let mode = null, pri = 0;
+          if (inf.mastery && (b.masteriesLeft || 0) > 0) { mode = 'mastery'; pri = 3; }
+          else if (inf.breakthrough && inf.read && (inf.authorQuota || (b.breakthroughsLeft || 0) > 0)) { mode = 'breakthrough'; pri = 2; }
+          else if (inf.normal && !inf.read && (b.quality || 0) >= C.TEXTBOOK.lowQuality && tierOf(stu.xp[b.module] || 0) >= 3) { mode = 'normal'; pri = 1; }
+          if (mode && (!best || pri > best.pri || (pri === best.pri && (b.quality || 0) > (best.book.quality || 0)))) best = { pri, mode, book: b };
+        }
+        if (best) cands.push({ stu, ...best });
+      }
+      cands.sort((a, b) => b.pri - a.pri || (b.stu.xp[b.book.module] || 0) - (a.stu.xp[a.book.module] || 0));
+      for (const c of cands) {
+        const r = E.startTextbookStudy(c.book.id, c.stu.id, c.mode);
+        if (r && r.ok) {
+          record('教辅研习', `${c.stu.name} ${c.mode}《${c.book.title}》`);
+          break;
+        }
+      }
     }
   }
 
@@ -498,7 +657,7 @@ export function runBot(seed, options = {}) {
       const capRatioOf = (x, m) => {
         const cap = (x.ceil && x.ceil[m]) || 'S';
         const idx = C.TIERS.indexOf(cap);
-        const capXp = C.TIER_XP[Math.max(0, idx)];
+        const capXp = idx >= C.TIERS.length - 1 ? (C.MAX_XP || (C.TIER_XP[C.TIER_XP.length - 1] + 600)) : C.TIER_XP[Math.max(0, idx)];
         return capXp > 0 ? Math.min(1.2, (x.xp[m] || 0) / capXp) : 0;
       };
       let weakXpMod = mods[0], weakCapRatio = Infinity, weakXpV = Infinity;
@@ -507,7 +666,7 @@ export function runBot(seed, options = {}) {
         if (r < weakCapRatio - 1e-9) { weakCapRatio = r; weakXpMod = m; weakXpV = avgXp(members, m); }
       }
       const weakTier = tierOf(weakXpV);
-      const nearCap = weakCapRatio >= 0.82;
+      const nearCap = weakCapRatio >= (weakTier >= 4 ? 0.97 : 0.82);
       // 知识是分数主项：B 及以下以知识课为主，只在“最久没练”达到阈值时穿插习题课防遗忘/补熟练。
       // 接近该生源自己的潜力上限后转入熟练/风格，不把体力浪费在 5% 的溢出收益上。
       if (!nearCap && weakTier <= 2) {
@@ -523,6 +682,16 @@ export function runBot(seed, options = {}) {
           if (act('drill', weakProfMod, pick.id, { mode: 'combo', style: styleId })) continue;
         }
         // A 段：知识课 XP 最高，优先推过 A；钱紧时才用复习
+        if (st.money >= 260 + reserveMoney()) { if (act('class', weakXpMod, pick.id)) continue; }
+        if (act('self', weakXpMod, pick.id)) continue;
+      } else if (weakTier >= 4 && weakCapRatio < 0.97) {
+        // v9.41：S 档之后 XP 仍可到 2650；先补熟练，再用知识课推 S+（普通训练保留25%成长）
+        if (staleV >= 4 && freshMods.length) {
+          if (act('drill', freshStale, pick.id, { mode: 'combo', style: styleId })) continue;
+        }
+        if (weakProfV < 90) {
+          if (act('drill', weakProfMod, pick.id, { mode: 'combo', style: styleId })) continue;
+        }
         if (st.money >= 260 + reserveMoney()) { if (act('class', weakXpMod, pick.id)) continue; }
         if (act('self', weakXpMod, pick.id)) continue;
       } else {
@@ -563,8 +732,9 @@ export function runBot(seed, options = {}) {
   const weeks = [];
   for (let i = 0; i < totalWeeks; i++) {
     if (s().ended) break;
-    handlePending();
     manageUpgrades();
+    manageTextbooks();
+    handlePending();
     balanceGroups();
     // 比赛/开学周的事件保险：调度前若又有待处理，再清一次
     handlePending();
@@ -601,6 +771,16 @@ export function runBot(seed, options = {}) {
     groups: stEnd.groups.length, capacity: stEnd.capacity, students: stEnd.students.length,
     coaches: (stEnd.coachList || []).length, coachLevels: (stEnd.coachList || []).map(c => c.level),
     awards: { ...awardAcc }, stats: { ...stEnd.stats },
+    textbook: {
+      books: (stEnd.textbooks || []).length,
+      classic: (stEnd.textbooks || []).filter(b => b.quality >= C.TEXTBOOK.classicQuality).length,
+      avgQuality: r1(avg((stEnd.textbooks || []).map(b => b.quality || 0))),
+      ideaLibrary: (stEnd.ideaLibrary || []).length,
+      ideaUses: (stEnd.ideaLibrary || []).reduce((n, e) => n + (e.usedCount || 0), 0),
+      sPlusStudents: stEnd.students.filter(x => MODS.some(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1])).length,
+      sPlusModules: stEnd.students.reduce((n, x) => n + MODS.filter(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1]).length, 0),
+      booksDetail: (stEnd.textbooks || []).map(b => ({ module: b.module, style: b.style, quality: b.quality, edition: b.edition, authors: b.authorNames || [], breakBack: b.breakthroughCapable, ideas: b.inspirationBonus || 0, masteryUses: (b.masteriesUsed || []).length, heritage: b.heritage || 0 }))
+    },
     ended: stEnd.ended ? true : false, allS: stEnd.students.filter(x => MODS.every(m => (x.xp[m] || 0) >= TIER_XP[TIER_XP.length - 1])).length,
     studentDetail: stEnd.students.map(x => ({
       name: x.name, group: x.groupId, joinWeek: x.joinWeek, stress: Math.round(x.stress || 0),
@@ -644,7 +824,11 @@ function printSeedResult(r, det) {
       ['市重点', firstWeek(r.events, '办学评估', e => /市重点/.test(e.detail))],
       ['省示范', firstWeek(r.events, '办学评估', e => /省示范/.test(e.detail))],
       ['首次教练培训', firstWeek(r.events, '教练培训')],
-      ['首次教室扩建', firstWeek(r.events, '教室扩建')]
+      ['首次教室扩建', firstWeek(r.events, '教室扩建')],
+      ['首次校本教辅', firstWeek(r.events, '校本教辅')],
+      ['首次教辅研习', firstWeek(r.events, '教辅研习')],
+      ['首次教辅灵感', firstWeek(r.events, '教辅灵感')],
+      ['首次竞赛级研习', firstWeek(r.events, '教辅研习', e => /mastery/.test(e.detail))]
     ].map(([k, w]) => `${k}=${w == null ? '未发生' : 'W' + w + ' (Y' + Math.ceil(w / 24) + ')'}`).join(' · '));
     if (r.weeks && det >= 2) {
       console.log('逐周状态（周:经费/关系/均压）：');
@@ -653,6 +837,7 @@ function printSeedResult(r, det) {
   }
   const f = r.final;
   console.log(`FINAL seed=${r.seed}: 评级 ${f.ratingName} · 实力 ${f.strength} · 建制 ${f.schoolClass} · 设施 ${JSON.stringify(f.facilities)} · ${f.groups}组×${f.capacity} · 学生${f.students} · 教练[${f.coachLevels.join(',')}] · 经费 ${fmtMoney(f.money)} · 关系${f.reputation} · 名声${f.fame} · 省一${f.awards.省一} 省二${f.awards.省二} 省队${f.awards.省队} 金${f.awards.金牌} 银${f.awards.银牌} 铜${f.awards.铜牌} 集${f.awards.集训队}`);
+  if (f.textbook) console.log(`  教辅：${f.textbook.books}本/经典${f.textbook.classic} · 均质${f.textbook.avgQuality} · 灵感库${f.textbook.ideaLibrary}（用${f.textbook.ideaUses}次） · S+学生${f.textbook.sPlusStudents} · S+模块${f.textbook.sPlusModules}`);
 }
 
 function aggregate(rows) {
@@ -667,7 +852,9 @@ function aggregate(rows) {
     ['竞赛班', '学校支持', e => /竞赛班/.test(e.detail)], ['拔尖班', '学校支持', e => /拔尖班/.test(e.detail)],
     ['实验室', '实验室'], ['首次评级升级', '办学评估'], ['市重点', '办学评估', e => /市重点/.test(e.detail)],
     ['省示范', '办学评估', e => /省示范/.test(e.detail)], ['首次教练培训', '教练培训'],
-    ['首次实验室升级', '实验室', e => /Lv\.1→/.test(e.detail)]
+    ['首次实验室升级', '实验室', e => /Lv\.1→/.test(e.detail)],
+    ['首次校本教辅', '校本教辅'], ['首次教辅研习', '教辅研习'],
+    ['首次教辅灵感', '教辅灵感'], ['首次竞赛级研习', '教辅研习', e => /mastery/.test(e.detail)]
   ]) {
     const ws = rows.map(r => firstWeek(r.events, predKind, match)).filter(x => x != null);
     firsts[name] = { n: ws.length, medianWeek: ws.length ? med(ws) : null, minWeek: ws.length ? Math.min(...ws) : null, maxWeek: ws.length ? Math.max(...ws) : null };
@@ -708,6 +895,12 @@ function aggregate(rows) {
       ratingCounts: rows.reduce((o, r) => { o[r.final.ratingName] = (o[r.final.ratingName] || 0) + 1; return o; }, {}),
       classCounts: rows.reduce((o, r) => { o[r.final.schoolClass] = (o[r.final.schoolClass] || 0) + 1; return o; }, {}),
       ended: rows.filter(r => r.final.ended).length,
+      textbook: {
+        books: stat(r => r.final.textbook.books), classic: stat(r => r.final.textbook.classic),
+        avgQuality: stat(r => r.final.textbook.avgQuality), ideaLibrary: stat(r => r.final.textbook.ideaLibrary),
+        ideaUses: stat(r => r.final.textbook.ideaUses), sPlusStudents: stat(r => r.final.textbook.sPlusStudents),
+        sPlusModules: stat(r => r.final.textbook.sPlusModules)
+      },
       actions: Object.fromEntries(['class', 'walk', 'meal', 'drill:combo', 'drill:style', 'self', 'experiment', 'sport', 'camp'].map(k => [k, stat(r => ((r.seasons[r.seasons.length - 1].actions || {})[k] || 0))]))
     },
     firsts, byYear
@@ -718,7 +911,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const rows = [];
   for (let i = 0; i < seedCount; i++) {
     const seed = (seedStart + i) >>> 0;
-    const r = runBot(seed, { years, maxGroups, camp: useCamp });
+    const r = runBot(seed, { years, maxGroups, camp: useCamp, textbook: useTextbook });
     rows.push(r);
     if (!quiet && detail >= 1) printSeedResult(r, detail);
     else if (!quiet) console.log(`seed ${seed}: ${r.final.ratingName} · 经费${fmtMoney(r.final.money)} · 省一${r.final.awards.省一} 省队${r.final.awards.省队} 金${r.final.awards.金牌} 集${r.final.awards.集训队}`);
@@ -738,10 +931,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     console.log('  经费', fmtMoney(agg.final.money.mean), '/', fmtMoney(agg.final.money.median), '· 关系点', agg.final.reputation.mean, '/', agg.final.reputation.median, '· 名声', agg.final.fame.mean, '· 学生', agg.final.students.mean, '· 组', agg.final.groups.mean);
     console.log('  奖项均值：', Object.entries(agg.final.awards).map(([k, v]) => `${k} ${v.mean}（中位 ${v.median}）`).join(' · '));
     console.log('  设施等级均值：', Object.entries(agg.final.facilityLevels).map(([k, v]) => `${k} ${v.mean}`).join(' · '), '· 评级分布', JSON.stringify(agg.final.ratingCounts), '· 建制分布', JSON.stringify(agg.final.classCounts));
+    console.log('  教辅均值：', Object.entries(agg.final.textbook).map(([k, v]) => `${k} ${v.mean}`).join(' · '));
     console.log('  动作均值（全期累计）：', Object.entries(agg.final.actions).map(([k, v]) => `${k} ${v.mean}`).join(' · '));
   }
   if (jsonPath) {
-    fs.writeFileSync(path.resolve(jsonPath), JSON.stringify({ options: { years, maxGroups, camp: useCamp, seedStart, seedCount }, aggregate: agg, rows }, null, 2));
+    fs.writeFileSync(path.resolve(jsonPath), JSON.stringify({ options: { years, maxGroups, camp: useCamp, textbook: useTextbook, seedStart, seedCount }, aggregate: agg, rows }, null, 2));
     console.log('\nJSON 已写入 ' + path.resolve(jsonPath));
   }
 }

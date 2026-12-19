@@ -36,7 +36,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | `HANDOFF.md` | 本文件 |
 | `tests/` | 83 个 Node 测试 + 6 个浏览器测试（浏览器一次跑用 `tests/browser/run-all.mjs`） |
 | `tools/sim.mjs` | 10 年模拟脚本（不参与 run-all；已接入 `rng.js`，同种子与浏览器开局一致） |
-| `tools/bot.mjs` | 当前 v9.34 的 5 年/长期模拟机器人（升级/分组/教练/评级/考纲训练，`--help` 看参数；不参与 run-all、不部署 COS） |
+| `tools/bot.mjs` | v9.41 5/20年模拟机器人：升级/分组/教练/评级/考纲训练 + 默认校本教辅策略（编研/灵感库/日常配发/普通/突破/竞赛级研习、S+ 2650），`--no-textbook` 可关闭对照；输出教辅统计/首次里程碑；不参与 run-all、不部署 COS |
 
 > 分层：`engine.js` 不直接调 `render`（由 `main.js` 注入），也不拼展示 HTML；`ui.js` 从 `window.GameEngine.api` 解构所用规则函数，只对外暴露 `window.GameUI`。UI 状态（页签/选中学生/难度）的 `uiState` 实际定义在 `engine.js` 内（不在 `ui.js`），以非枚举 getter 挂在 `state.ui` 上，不进存档。全部是经典 script，`file://` 双击可玩。
 >
