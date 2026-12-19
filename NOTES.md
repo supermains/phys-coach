@@ -4,6 +4,10 @@
 
 **读完这一份就能接着改。**
 
+**v11.4 自动时钟事件暂停修复（2026-12-20，已实现）**：
+- 根因：`autoBlockReason/autoPostPause` 只调 `pauseEvent()`，而 `pauseEvent()` 只检查 `state.events.pending`；漏掉 `state.schoolEvent` 和 `state.pendingIdea`，所以学校事件/灵感待处理时自动时钟仍继续推进。
+- 修复：`pauseEvent()` 依次检查学生事件、学校事件（schoolEventInfo）、待处理灵感，返回 `event/schoolEvent/idea` 暂停原因；`autoBlockReason` 与 `autoPostPause` 自然都会停。`advanceToNextStop` 前置阻断 key 加入 schoolEvent/idea。UI `PAUSE_LABELS` 补学校事件/学生灵感。
+- tests/60-clock：新增§9验证学生事件/学校事件/灵感期间 `advanceAuto` 周数0、周次不变；测试 reset 关闭随机事件/灵感避免对暂停矩阵造成随机干扰。全量 **90/90**。
 **v11.3 直播背景闪动修复（2026-12-20，已实现）**：
 - 根因：`liveStep` 每轮调用完整 `render()`，替换整个 `#app.innerHTML`；`.live-overlay` 又用 `backdrop-filter: blur(4px)`，导致每轮背景重新栅格化，观感像闪一下/叠两个窗口。
 - 修复：`render()` 在 `liveSession.stage==='live'` 且页面已有 `.live-overlay/.live-panel` 时，仅用新 `renderLiveOverlay()` 的 panel innerHTML 更新面板（保留背景 DOM、滚动位置），不再替换整页；然后返回，不再跑其它全页刷新。首次打开 live（无 overlay）仍走完整 render。

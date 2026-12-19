@@ -5262,14 +5262,32 @@
   }
   function pauseEvent() {
     const ev = state.events && state.events.pending;
-    if (!ev) return null;
-    const def = eventById(ev.id);
-    const stu = findStudent(ev.sid);
-    return {
-      key: 'event',
-      text: `学生事件：${(def && def.title) || ev.title || ev.id}${stu ? `（${stu.name}）` : ''}`,
-      detail: '处理完事件后才能继续自动推进。'
-    };
+    if (ev) {
+      const def = eventById(ev.id);
+      const stu = findStudent(ev.sid);
+      return {
+        key: 'event',
+        text: `学生事件：${(def && def.title) || ev.title || ev.id}${stu ? `（${stu.name}）` : ''}`,
+        detail: '处理完事件后才能继续自动推进。'
+      };
+    }
+    if (state.schoolEvent) {
+      const info = schoolEventInfo();
+      const def = info && info.def;
+      return {
+        key: 'schoolEvent',
+        text: `学校事件：${(def && (def.title || def.name)) || state.schoolEvent.id || '待处理'}`,
+        detail: '处理完学校事件后才能继续自动推进。'
+      };
+    }
+    if (state.pendingIdea) {
+      return {
+        key: 'idea',
+        text: `学生灵感：${state.pendingIdea.name || ''}「${state.pendingIdea.styleName || ''} × ${state.pendingIdea.module || ''}」`,
+        detail: '处理完灵感后才能继续自动推进。'
+      };
+    }
+    return null;
   }
   function pauseRecruit() {
     if (!state.recruitPending) return null;
@@ -5572,7 +5590,7 @@
     let reason = null;
     for (let i = 0; i < limit; i++) {
       const pre = autoPauseReason(0);
-      if (pre && ['ended', 'event', 'recruit', 'stress', 'retire'].includes(pre.key)) { reason = pre; break; }
+      if (pre && ['ended', 'event', 'schoolEvent', 'idea', 'recruit', 'stress', 'retire'].includes(pre.key)) { reason = pre; break; }
       const executedWeek = state.week;
       runScheduledWeek();
       advanceWeek();

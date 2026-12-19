@@ -12,7 +12,7 @@ const sb = { document, localStorage: { getItem: k => store.get(k) ?? null, setIt
 sb.window = sb; sb.globalThis = sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach, C = G.constants, API = sb.window.GameEngine.api;
 const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
-const reset = () => { G.reset({ neutral: true }); return G.getState(); };
+const reset = () => { G.reset({ neutral: true }); const s = G.getState(); s.eventsEnabled = false; s.lastSchoolEventWeek = 99999; s.ideaCount = { 1: 999, 2: 999, 3: 999, 4: 999, 5: 999 }; return s; };
 const st = () => G.getState();
 const noPause = (extra = {}) => Object.assign({ contest: false, academic: false, eval: false, money: false, stress: false, retire: false, reform: false, summary: false }, extra);
 
@@ -93,12 +93,14 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
 /* 5. 比赛/课内考试结束暂停（可关） */
 {
   reset();
+  st().ideaCount = { 1: 99 }; st().eventsEnabled = false; st().lastSchoolEventWeek = 9999;   // 本测试只验证比赛/课内暂停，不让随机事件/灵感插入提前暂停
   st().clock.pauseSettings = noPause({ contest: true });
   const r = API.advanceAuto(12);
   check(r.pause && r.pause.key === 'contest', '比赛结束没有暂停：' + JSON.stringify(r));
   check(r.weeks > 0 && r.weeks <= 12, '比赛暂停周数异常：' + r.weeks);
 
   reset();
+  st().ideaCount = { 1: 99 }; st().eventsEnabled = false; st().lastSchoolEventWeek = 9999;
   st().clock.pauseSettings = noPause({ academic: true });
   const r2 = API.advanceAuto(12);
   check(r2.pause && r2.pause.key === 'academic', '课内考试结束没有暂停：' + JSON.stringify(r2));
@@ -151,6 +153,31 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
   const migrated = API.load();
   check(migrated && migrated.v === 9, 'v8 档没有迁移到 9');
   check(migrated.clock && migrated.clock.auto === true && migrated.clock.suspended === true, '迁移没有补默认 clock');
+}
+
+/* 9. 学生事件/学校事件/灵感待处理时，自动推进必须停住（v11.4） */
+{
+  reset();
+  const c = st().clock; c.auto = true; c.suspended = false;
+  st().events.pending = { id: 'family_issue', sid: st().students[0].id, week: st().week };
+  const p1 = API.autoBlockReason();
+  check(p1 && p1.key === 'event', '学生事件未阻止自动时钟: ' + JSON.stringify(p1));
+  const w0 = st().week;
+  let r = API.advanceAuto(3);
+  check(r.weeks === 0 && st().week === w0 && r.pause && r.pause.key === 'event', '学生事件期间仍推进了时间');
+  st().events.pending = null;
+  st().schoolEvent = { id: 'x', schoolId: 'x', schoolName: '测试学校', week: st().week };
+  const p2 = API.autoBlockReason();
+  check(p2 && p2.key === 'schoolEvent', '学校事件未阻止自动时钟: ' + JSON.stringify(p2));
+  r = API.advanceAuto(3);
+  check(r.weeks === 0 && st().week === w0, '学校事件期间仍推进了时间');
+  st().schoolEvent = null;
+  st().pendingIdea = { group: st().groups[0].id, sid: st().students[0].id, name: st().students[0].name, style: 'est', styleName: '估算', module: '力学', chance: 0.5, week: st().week };
+  const p3 = API.autoBlockReason();
+  check(p3 && p3.key === 'idea', '学生灵感未阻止自动时钟: ' + JSON.stringify(p3));
+  r = API.advanceAuto(3);
+  check(r.weeks === 0 && st().week === w0, '灵感待处理期间仍推进了时间');
+  st().pendingIdea = null;
 }
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }

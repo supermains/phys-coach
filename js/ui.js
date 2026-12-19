@@ -188,7 +188,8 @@
     ready: '准备就绪', manual: '手动暂停', hidden: '切到后台', event: '学生事件',
     recruit: '招生季', contest: '比赛结束', academic: '课内考试', eval: '学年评估',
     money: '经费不足', stress: '学生压力', retire: '退役判定', reform: '考纲改革',
-    summary: '阶段小结', ended: '本局结束', legacy: '回合制'
+    summary: '阶段小结', ended: '本局结束', legacy: '回合制',
+    schoolEvent: '学校事件', idea: '学生灵感'
   };
   function renderPauseActions(lp) {
     const btn = (attr, label) => `<button class="btn-ghost" type="button" ${attr}>${label}</button>`;
