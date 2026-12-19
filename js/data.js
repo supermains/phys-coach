@@ -544,7 +544,7 @@ const DIFF_ORDER = ['prelim', 'semi', 'final'];
 
 const DIFF_PENALTY = { D: 0, C: 0.11, B: 0.22, A: 0.33, S: 0.44 };   // 2024 参考分标定：由 EXAM_DIFFICULTY_ADD 统一附加
 const EXAM_DIFFICULTY_ADD = 0.16;
-const NATION_FINAL_SCALE = 0.90;   // 全国决赛单独卷面难度系数：让省队成员的金牌比例接近真实决赛，不再多数省队=金牌
+const NATION_FINAL_SCALE = 0.94;   // v9.40 全国决赛卷面系数轻微校准 0.90→0.94（集训队仍需要经典教辅/顶尖状态）
 
 const FIT_PEAK = 0.55;
 
@@ -801,7 +801,12 @@ const TEXTBOOK = {
   authorMinTier: 'A', authorMinProf: 60,
   studyXpBase: 80, studyProf: 3, studyStyle: 2,
   authorWeeklyProf: 2, authorWeeklyStyle: 1,
-  authorSpeedMul: 1.25
+  authorSpeedMul: 1.25,
+  // 经典版教辅的 S 段之后：竞赛级掌握（最多2级，每级知识得分率 +0.03）
+  classicMasteryMinProf: 85,
+  classicMasteryMax: 2,
+  classicMasteryRate: 0.03,
+  masteryStudyWeeks: 3
 };
 const STYLE_SWING = 0.20;         // 考试风格乘区：±10%
 const STYLE_INIT = 35;            // 新生初始风格熟练

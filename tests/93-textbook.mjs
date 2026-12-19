@@ -119,5 +119,31 @@ function setup(){
   const res2=API.useLibraryIdea(entry.id);
   check(res2.ok===false, '同一项目不能重复使用同一条灵感');
 }
+// 6 经典版竞赛级：质量≥85 经典书可让 S 段后继续增长；全国决赛系数0.94
+{
+  const {st,s}=setup();
+  let r=API.startTextbookProject({module:MOD,style:'est',leadId:'c1',studentIds:[s.id]});
+  check(r.ok,'经典书项目开始');
+  st.pendingIdea={group:'g1',sid:s.id,name:s.name,style:'est',styleName:C.STYLE_DEFS[0].name,module:MOD,chance:0.6,week:st.week,expire:st.week+8};
+  const fr=API.useIdeaForTextbook(); check(fr.ok,'经典书灵感融合');
+  for(let i=0;i<C.TEXTBOOK.createWeeks;i++) API.tickTextbookProject();
+  const b=st.textbooks[st.textbooks.length-1];
+  check(b.quality>=C.TEXTBOOK.classicQuality,'经典书质量应≥85: '+b.quality);
+  s.textbookReads={[b.id]:true}; s.xp[MOD]=2050; s.prof[MOD]=90; st.groups[0].stamina=7;
+  s.mastery={};
+  let inf=API.textbookStudyInfo(s.id,b.id);
+  check(inf && inf.mastery===true && (b.masteriesLeft||0)>=1,'经典书应解锁竞赛级研习: '+JSON.stringify({q:b.quality,inf,left:b.masteriesLeft}));
+  const k0=API.knowledgeRate(s,MOD);
+  r=API.startTextbookStudy(b.id,s.id,'mastery'); check(r.ok,'竞赛级研习应可开始: '+JSON.stringify(r));
+  for(let i=0;i<C.TEXTBOOK.masteryStudyWeeks;i++) API.tickTextbookStudies();
+  check(s.mastery[MOD]===1 && API.knowledgeRate(s,MOD)>k0,'竞赛级掌握应+1并提高知识得分率: '+JSON.stringify({m:s.mastery[MOD],k0,k:API.knowledgeRate(s,MOD)}));
+  API.resetTextbookYearSlots(); st.groups[0].stamina=7;
+  r=API.startTextbookStudy(b.id,s.id,'mastery'); check(r.ok,'第二级竞赛级应可开始: '+JSON.stringify(r));
+  for(let i=0;i<C.TEXTBOOK.masteryStudyWeeks;i++) API.tickTextbookStudies();
+  check(s.mastery[MOD]===2,'竞赛级最多2级');
+  st.groups[0].stamina=7;
+  r=API.startTextbookStudy(b.id,s.id,'mastery'); check(!r.ok,'达到2级后不能再竞赛级研习');
+  check(C.NATION_FINAL_SCALE===0.94,'全国决赛卷面系数应为0.94: '+C.NATION_FINAL_SCALE);
+}
 if(fail.length){ console.error('FAIL 校本教辅：\n - '+fail.join('\n - ')); process.exit(1); }
-console.log('PASS 校本教辅：解锁/作者门槛/质量上限/灵感融合/日常从零生效/普通与突破研习/作者名额/年度刷新 全部通过');
+console.log('PASS 校本教辅：解锁/作者门槛/质量上限/灵感融合/灵感库/日常从零生效/普通与突破研习/经典竞赛级/作者名额/年度刷新 全部通过');

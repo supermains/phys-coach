@@ -1580,6 +1580,7 @@
       <div style="font-size:12px;line-height:1.8;color:var(--muted,#666)">
         学科：<b>${esc(b.module)}${b.style ? ` · ${esc((STYLE_DEFS.find(x => x.id === b.style) || {}).name || b.style)}` : ''}</b> · 主编：${esc(b.leadName || textbookLeadName(b.leadId))} · 助编：${esc(names.join('、'))}<br>
         ${b.breakthroughCapable ? `突破名额：本年 ${b.breakthroughsLeft || 0} / ${slots} 个 · 作者专用名额：${(b.authors || []).filter(id => !(b.authorQuotaUsed || []).includes(id)).length} 人` : '<span class="warn">仅普通教辅：没有 S 档助编（或实验未解锁），不能写入突破名额</span>'}
+        ${b.quality >= TEXTBOOK.classicQuality && b.breakthroughCapable ? ` · 竞赛级名额：本年 ${b.masteriesLeft || 0} / ${b.quality >= 95 ? 2 : 1}` : ''}
         · 已用：研习 ${b.ordinaryUses || 0} 次 · 突破 ${(b.breakthroughsUsed || []).length} 次 · 日常配发：${groups || '—'}<br>
         灵感融合：+${b.inspirationBonus || 0} 质量${thisS.length ? ` · 本生研习中：${thisS.map(x => escape((findStudent(x.sid) || {}).name || '') + '（' + x.weeksLeft + '周）').join('、')}` : ''}
       </div>
@@ -1625,14 +1626,15 @@
         const rows = cand.map(s => {
           const inf = textbookStudyInfo(s.id, b.id);
           const status = inf ? [
-            `普通${inf.normal ? '✓' : '×'}`, `突破前置${inf.read ? '✓' : '×'}`, `突破${inf.breakthrough ? '✓' : '×'}`, inf.author ? '作者' : ''
+            `普通${inf.normal ? '✓' : '×'}`, `突破前置${inf.read ? '✓' : '×'}`, `突破${inf.breakthrough ? '✓' : '×'}`, `竞赛级${inf.mastery ? '✓' : '×'}${inf.masteryLevel ? '(' + inf.masteryLevel + '/2)' : ''}`, inf.author ? '作者' : ''
           ].filter(Boolean).join(' · ') : '';
           return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0"><b>${esc(s.name)}</b><span class="note">${status}</span>
             <button class="btn-ghost" type="button" data-tb-study="${b.id}" data-tb-sid="${s.id}" data-tb-mode="normal" ${inf && inf.normal ? '' : 'disabled'}>普通研习（2周/2体力）</button>
             <button class="btn-ghost" type="button" data-tb-study="${b.id}" data-tb-sid="${s.id}" data-tb-mode="breakthrough" ${inf && inf.breakthrough && inf.read && (inf.authorQuota || (b.breakthroughsLeft || 0) > 0) ? '' : 'disabled'}>突破研习（3周/3体力）</button>
+            <button class="btn-ghost" type="button" data-tb-study="${b.id}" data-tb-sid="${s.id}" data-tb-mode="mastery" ${inf && inf.mastery && inf.read && (b.masteriesLeft || 0) > 0 ? '' : 'disabled'}>竞赛级研习（3周/3体力）</button>
           </div>`;
         }).join('') || '<div class="note">当前组没有可研习的健康学生。</div>';
-        studyHtml = `<div class="card" style="margin-bottom:10px"><div class="card-head"><span class="card-title">安排研习 · 《${esc(b.title)}》</span><button class="help-x" type="button" data-tb-study-close="1">×</button></div><div class="note">${esc(currentGroup().name)} · 普通门槛：B 档 + 熟练40（实验 60%上限/40）；突破：已确认 S 上限、A 档前50%、熟练65、先完成本书普通研习，并占名额。<br>普通研习完成后可按突破门槛继续。</div>${rows}</div>`;
+        studyHtml = `<div class="card" style="margin-bottom:10px"><div class="card-head"><span class="card-title">安排研习 · 《${esc(b.title)}》</span><button class="help-x" type="button" data-tb-study-close="1">×</button></div><div class="note">${esc(currentGroup().name)} · 普通门槛：B 档 + 熟练40（实验 60%上限/40）；突破：已确认 S 上限、A 档前50%、熟练65、先完成本书普通研习，并占名额；<b>竞赛级</b>：仅经典版（质量≥85）、该科已 S 档且熟练≥85、完成本书普通研习，占年度竞赛级名额，最多2级，每级知识得分率 +3%。</div>${rows}</div>`;
       }
     }
     return `${items}

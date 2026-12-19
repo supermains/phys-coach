@@ -541,7 +541,9 @@
   }
   /** 知识得分率：沿用 XP→等级锚点插值（玩家界面只显示等级+进度） */
   function knowledgeRate(stu, mod) {
-    return xpMean((stu.xp || {})[mod] || 0);
+    const base = xpMean((stu.xp || {})[mod] || 0);
+    const m = Math.max(0, Math.min(TEXTBOOK.classicMasteryMax, (stu.mastery && stu.mastery[mod]) || 0));
+    return Math.min(0.99, base + m * TEXTBOOK.classicMasteryRate);
   }
   function profOf(stu, mod) {
     if (stu.prof && typeof stu.prof[mod] === 'number') return stu.prof[mod];
@@ -679,6 +681,7 @@
   }
   function normalizeStudentV8(stu) {
     stu.prof = stu.prof || {};
+    stu.mastery = stu.mastery || {};
     stu.drillCount = stu.drillCount || {};
     stu.peakXP = stu.peakXP || {};
     stu.lowProfWeeks = stu.lowProfWeeks || {};
@@ -3490,6 +3493,20 @@
       xp >= TIER_XP[3] + (TIER_XP[4] - TIER_XP[3]) * TEXTBOOK.breakthroughMinProgress &&
       (s.prof[mod] || 0) >= TEXTBOOK.breakthroughMinProf;
   }
+  function textbookMasterySlots(quality) {
+    return quality >= 95 ? 2 : quality >= TEXTBOOK.classicQuality ? 1 : 0;
+  }
+  function textbookMasteryEligible(s, book) {
+    if (!s || !book || s.sick || s.leave) return false;
+    if (book.quality < TEXTBOOK.classicQuality) return false;
+    const mod = book.module;
+    const lvl = (s.mastery && s.mastery[mod]) || 0;
+    if (lvl >= TEXTBOOK.classicMasteryMax) return false;
+    if ((s.xp[mod] || 0) < TIER_XP[4]) return false;
+    if ((s.prof[mod] || 0) < TEXTBOOK.classicMasteryMinProf) return false;
+    if (!s.textbookReads || !s.textbookReads[book.id]) return false;
+    return true;
+  }
   function textbookSlotCap(quality) {
     return quality >= 95 ? 3 : quality >= 80 ? 2 : quality >= TEXTBOOK.lowQuality ? 1 : 0;
   }
@@ -3693,6 +3710,8 @@
       old.reviseCount = (old.reviseCount || 0) + 1;
       old.breakthroughCapable = capable;
       old.breakthroughsLeft = capable ? textbookSlotCap(quality) : 0;
+      old.masteryCapable = capable && quality >= TEXTBOOK.classicQuality;
+      old.masteriesLeft = capable ? textbookMasterySlots(quality) : 0;
       old.authorQuotaUsed = [];
       old.lastIdeas = (p.ideas || []).map(x => ({ ...x }));
       book = old;
@@ -3702,7 +3721,8 @@
         module: p.module, style: p.style, edition: 1, baseQuality: base, inspirationBonus: insp, quality,
         leadId: p.leadId, authors: p.studentIds.slice(), authorNames: p.studentIds.map(id => { const ss = findStudent(id); return ss ? ss.name : '学生'; }), leadName: textbookLeadName(p.leadId), createdSeason: seasonOf(state.week), createdWeek: state.week,
         breakthroughCapable: capable, breakthroughsLeft: capable ? textbookSlotCap(quality) : 0,
-        authorQuotaUsed: [], usageTotal: 0, ordinaryUses: 0, breakthroughsUsed: [], heritage: 0,
+        masteryCapable: capable && quality >= TEXTBOOK.classicQuality, masteriesLeft: capable ? textbookMasterySlots(quality) : 0,
+        authorQuotaUsed: [], usageTotal: 0, ordinaryUses: 0, breakthroughsUsed: [], masteriesUsed: [], heritage: 0,
         usageBySeason: {}, ideas: (p.ideas || []).map(x => ({ ...x })), retired: false
       };
       state.nextTextbookId = (state.nextTextbookId || 1) + 1;
@@ -3752,6 +3772,7 @@
     return { ok: true };
   }
   function textbookStudyWeeks(mode) {
+    if (mode === 'mastery') return TEXTBOOK.masteryStudyWeeks;
     return mode === 'breakthrough' ? TEXTBOOK.breakthroughStudyWeeks : TEXTBOOK.ordinaryStudyWeeks;
   }
   function startTextbookStudy(bookId, sid, mode) {
@@ -3760,8 +3781,12 @@
     if (!b) return { ok: false, msg: '找不到这本教辅。' };
     if (!s) return { ok: false, msg: '找不到该学生。' };
     if ((state.textbookStudies || []).some(x => x.sid === sid)) return { ok: false, msg: '该学生已在上一个教辅研习中。' };
-    mode = mode === 'breakthrough' ? 'breakthrough' : 'normal';
+    if (!['normal', 'breakthrough', 'mastery'].includes(mode)) mode = 'normal';
     if (mode === 'normal' && !textbookNormalEligible(s, b)) return { ok: false, msg: '普通研习门槛未达到：该科知识 B 档、熟练 40（实验按已达途径 60%/熟练40）。' };
+    if (mode === 'mastery') {
+      if (!textbookMasteryEligible(s, b)) return { ok: false, msg: '竞赛级研习门槛未达到：需经典版教辅（质量≥85）、该科已 S 档且熟练≥85，并完成本书普通研习。' };
+      if ((b.masteriesLeft || 0) <= 0) return { ok: false, msg: '本版本本学年的竞赛级名额已用完。' };
+    }
     if (mode === 'breakthrough') {
       if (!s.textbookReads || !s.textbookReads[b.id]) return { ok: false, msg: '突破研习前必须先完成本书的普通研习。' };
       if (!textbookBreakthroughEligible(s, b)) return { ok: false, msg: '突破门槛未达到：已确认 S 上限、当前 A 档前50%、熟练65（实验按达到上限/熟练70）。' };
@@ -3776,7 +3801,7 @@
     const author = (b.authors || []).includes(sid);
     const st = { id: 'ts' + Date.now() + '_' + Math.floor(Math.random() * 1000), bookId, sid, mode, weeksLeft: weeks, totalWeeks: weeks, author, startedWeek: state.week };
     state.textbookStudies.push(st);
-    pushLog(`[[b:校本教辅]]：${s.name} 开始${mode === 'breakthrough' ? '突破' : '普通'}研习《${b.title}》（${weeks} 周）。`);
+    pushLog(`[[b:校本教辅]]：${s.name} 开始${mode === 'mastery' ? '竞赛级' : mode === 'breakthrough' ? '突破' : '普通'}研习《${b.title}》（${weeks} 周）。`);
     save();
     return { ok: true, study: st };
   }
@@ -3786,6 +3811,23 @@
     if (!b || !s) return;
     const q = Math.max(0.4, b.quality / 100);
     const authorMul = st.author ? TEXTBOOK.authorSpeedMul : 1;
+    if (st.mode === 'mastery') {
+      if (!textbookMasteryEligible(s, b) || (b.masteriesLeft || 0) <= 0) {
+        pushLog(`[[warn:校本教辅]]：${s.name} 完成竞赛级研习时已不满足条件或名额已用完，本次未生效。`);
+        return;
+      }
+      b.masteriesLeft = Math.max(0, (b.masteriesLeft || 0) - 1);
+      s.mastery = s.mastery || {};
+      s.mastery[b.module] = Math.min(TEXTBOOK.classicMasteryMax, (s.mastery[b.module] || 0) + 1);
+      s.prof[b.module] = Math.min(100, (s.prof[b.module] || 0) + 3);
+      b.masteriesUsed = b.masteriesUsed || [];
+      b.masteriesUsed.push({ sid: s.id, week: state.week, season: seasonOf(state.week), level: s.mastery[b.module] });
+      b.usageTotal = (b.usageTotal || 0) + 1; b.heritage = (b.heritage || 0) + 1;
+      const sn0 = seasonOf(state.week); b.usageBySeason = b.usageBySeason || {}; b.usageBySeason[sn0] = (b.usageBySeason[sn0] || 0) + 1;
+      observeDaily(s, b.module);
+      pushLog(`[[b:校本教辅]]：${s.name} 完成《${b.title}》竞赛级研习，${b.module} 竞赛级掌握 Lv.${s.mastery[b.module]}（知识得分率 +${Math.round(TEXTBOOK.classicMasteryRate * 100 * s.mastery[b.module])}%）。`);
+      return;
+    }
     if (st.mode === 'normal') {
       const before = clampXP(s.xp[b.module] || 0);
       let gain = Math.round(TEXTBOOK.studyXpBase * q * authorMul);
@@ -3837,6 +3879,7 @@
   function resetTextbookYearSlots() {
     (state.textbooks || []).forEach(b => {
       b.breakthroughsLeft = b.breakthroughCapable && b.quality >= TEXTBOOK.lowQuality ? textbookSlotCap(b.quality) : 0;
+      b.masteriesLeft = b.masteryCapable ? textbookMasterySlots(b.quality) : 0;
     });
   }
   function textbookStudyInfo(sid, bookId) {
@@ -3844,6 +3887,7 @@
     if (!s || !b) return null;
     return {
       normal: textbookNormalEligible(s, b), breakthrough: textbookBreakthroughEligible(s, b),
+      mastery: textbookMasteryEligible(s, b), masteryLevel: (s.mastery && s.mastery[b.module]) || 0,
       read: !!(s.textbookReads && s.textbookReads[b.id]), author: (b.authors || []).includes(sid),
       authorQuota: (b.authors || []).includes(sid) && !(b.authorQuotaUsed || []).includes(sid)
     };
@@ -6913,7 +6957,7 @@
     expectedScoreFor, avgTierLabel, doExam, mockDiffByCount, mockRankOf, teamScoreNow, updateStanding, studentStandingOf, examDiagnosis, assistantRecommendSchedule, contestEstimate, invitationAt, invitationInfo, invitationStudents, runInvitational, runMonthlyReview, maybeTriggerIdea, resolveIdea, ideaChanceFor, affinityBonusOf, assessStudent, ceilingSetOf, aptWordOf, weeklyScout, checkMilestones, takeMilestoneToasts, ensureSchools, updateSchoolsYearly, payMonthlyFunding, contestAces, computePlayerStrength, playerStrengthOf, schoolLevelOf, measureDisplay, measureEvidence, measureStateOf, observeMeasure, observeDaily, observeExam, rateToTier, lockCandidate, buildRecruitPool, assessCandidate, recruitSelected, findCandidate, candidateScore, bondRetireMul, bondAcademicMul,
     bondLabel, retireChance, resolveOf, persuade, canRetire, scheduleRetire,
     runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, coverShortfallWithBonus, BONUS_PAYOUT,
-    textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookCeilingConfirmedS, textbookQualityBase, textbookBreakthroughCapable, startTextbookProject, textbookTitle, useIdeaForTextbook, tickTextbookProject, textbookDailyBonus, noteTextbookDailyUse, assignTextbook, startTextbookStudy, finishTextbookStudy, tickTextbookStudies, resetTextbookYearSlots, textbookStudyInfo, textbookSlotCap,
+    textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookCeilingConfirmedS, textbookQualityBase, textbookBreakthroughCapable, textbookMasterySlots, textbookMasteryEligible, startTextbookProject, textbookTitle, useIdeaForTextbook, tickTextbookProject, textbookDailyBonus, noteTextbookDailyUse, assignTextbook, startTextbookStudy, finishTextbookStudy, tickTextbookStudies, resetTextbookYearSlots, textbookStudyInfo, textbookSlotCap,
     ideaLibraryMatch, ideaLibraryBonus, addIdeaLibraryEntry, useLibraryIdea,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
