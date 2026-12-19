@@ -27,7 +27,8 @@ const MOD_COLORS = {
 const MODULES = ['力学', '电磁学', '热学', '光学', '近代物理'];
 const TIERS = ['D', 'C', 'B', 'A', 'S'];
 const TIER_XP = [0, 240, 600, 1250, 2050];
-const MAX_XP = TIER_XP[TIER_XP.length - 1];
+const MAX_XP = TIER_XP[TIER_XP.length - 1] + 600;   // v9.41 S 之后仍可成长：S 2050→S+ 2650（+600 XP，知识得分率0.90→0.96）
+const POST_S_CEIL_FACTOR = 0.25;   // S 上限学生越过2050后，普通训练保留25%成长（仍慢于未满S）
 
 const GROUP_CAP_BASE = 8;      // 每组初始最多容纳的学生数
 const GROUP_CAP_STEP = 2;      // 每次扩建提升 2 个名额

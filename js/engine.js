@@ -526,7 +526,12 @@
   function xpMean(xp) {
     const v = clampXP(xp);
     const i = tierIndex(v);
-    if (i >= TIERS.length - 1) return TIER_MEAN[TIERS[i]];
+    const last = TIERS.length - 1;
+    if (i >= last) {
+      const cap = TIER_XP[last], maxV = MAX_XP;
+      const t = Math.max(0, Math.min(1, (v - cap) / (maxV - cap || 1)));
+      return TIER_MEAN[TIERS[last]] + (0.96 - TIER_MEAN[TIERS[last]]) * t;
+    }
     const t = (v - TIER_XP[i]) / (TIER_XP[i + 1] - TIER_XP[i]);
     return TIER_MEAN[TIERS[i]] + (TIER_MEAN[TIERS[i + 1]] - TIER_MEAN[TIERS[i]]) * t;
   }
@@ -535,15 +540,17 @@
   function tierInfo(xp) {
     const v = clampXP(xp);
     const i = tierIndex(v);
-    if (i >= TIERS.length - 1) return { tier: i, prog: 0 };
+    if (i >= TIERS.length - 1) {
+      const lo = TIER_XP[TIERS.length - 1];
+      return { tier: i, prog: Math.max(0, Math.min(1, (v - lo) / (MAX_XP - lo || 1))) };
+    }
     const lo = TIER_XP[i], hi = TIER_XP[i + 1];
     return { tier: i, prog: Math.max(0, Math.min(1, (v - lo) / (hi - lo || 1))) };
   }
   /** 知识得分率：沿用 XP→等级锚点插值（玩家界面只显示等级+进度） */
   function knowledgeRate(stu, mod) {
-    const base = xpMean((stu.xp || {})[mod] || 0);
-    const m = Math.max(0, Math.min(TEXTBOOK.classicMasteryMax, (stu.mastery && stu.mastery[mod]) || 0));
-    return Math.min(0.99, base + m * TEXTBOOK.classicMasteryRate);
+    // v9.41：竞赛级已并入 XP，2050→2650 的 S 后成长由 xpMean 连续计算
+    return xpMean((stu.xp || {})[mod] || 0);
   }
   function profOf(stu, mod) {
     if (stu.prof && typeof stu.prof[mod] === 'number') return stu.prof[mod];
@@ -1495,7 +1502,7 @@
     const soft = CEIL_SOFT + coachSoftBonus(stu);
     if (capXp <= 0) return soft;
     const xp = Math.max(0, Math.min(MAX_XP, stu.xp && stu.xp[mod] || 0));
-    if (xp >= capXp) return soft;
+    if (xp >= capXp) return idx === TIERS.length - 1 ? POST_S_CEIL_FACTOR : soft;
     // 到上限前就平滑减速：r=0 时 1.0，r=1 时 soft（与触顶后的系数连续衔接）
     const r = Math.max(0, Math.min(1, xp / capXp));
     return 1 - (1 - soft) * r * r * r * r * r * r;
@@ -2205,7 +2212,7 @@
   function tierProgress(xp) {
     const v = clampXP(xp);
     const i = tierIndex(v);
-    if (i >= TIER_XP.length - 1) return 1;
+    if (i >= TIER_XP.length - 1) return Math.max(0, Math.min(1, (v - TIER_XP[i]) / (MAX_XP - TIER_XP[i] || 1)));
     return (v - TIER_XP[i]) / (TIER_XP[i + 1] - TIER_XP[i]);
   }
 
@@ -3500,9 +3507,8 @@
     if (!s || !book || s.sick || s.leave) return false;
     if (book.quality < TEXTBOOK.classicQuality) return false;
     const mod = book.module;
-    const lvl = (s.mastery && s.mastery[mod]) || 0;
-    if (lvl >= TEXTBOOK.classicMasteryMax) return false;
     if ((s.xp[mod] || 0) < TIER_XP[4]) return false;
+    if ((s.xp[mod] || 0) >= MAX_XP) return false;
     if ((s.prof[mod] || 0) < TEXTBOOK.classicMasteryMinProf) return false;
     if (!s.textbookReads || !s.textbookReads[book.id]) return false;
     return true;
@@ -3784,7 +3790,7 @@
     if (!['normal', 'breakthrough', 'mastery'].includes(mode)) mode = 'normal';
     if (mode === 'normal' && !textbookNormalEligible(s, b)) return { ok: false, msg: '普通研习门槛未达到：该科知识 B 档、熟练 40（实验按已达途径 60%/熟练40）。' };
     if (mode === 'mastery') {
-      if (!textbookMasteryEligible(s, b)) return { ok: false, msg: '竞赛级研习门槛未达到：需经典版教辅（质量≥85）、该科已 S 档且熟练≥85，并完成本书普通研习。' };
+      if (!textbookMasteryEligible(s, b)) return { ok: false, msg: '竞赛级研习门槛未达到：需经典版教辅（质量≥85）、该科已 S 档且尚未满 S+（XP<2650）、熟练≥85，并完成本书普通研习。' };
       if ((b.masteriesLeft || 0) <= 0) return { ok: false, msg: '本版本本学年的竞赛级名额已用完。' };
     }
     if (mode === 'breakthrough') {
@@ -3817,15 +3823,15 @@
         return;
       }
       b.masteriesLeft = Math.max(0, (b.masteriesLeft || 0) - 1);
-      s.mastery = s.mastery || {};
-      s.mastery[b.module] = Math.min(TEXTBOOK.classicMasteryMax, (s.mastery[b.module] || 0) + 1);
+      const before = clampXP(s.xp[b.module] || 0);
+      s.xp[b.module] = clampXP(Math.min(MAX_XP, Math.max(before, TIER_XP[4]) + 300));
       s.prof[b.module] = Math.min(100, (s.prof[b.module] || 0) + 3);
       b.masteriesUsed = b.masteriesUsed || [];
-      b.masteriesUsed.push({ sid: s.id, week: state.week, season: seasonOf(state.week), level: s.mastery[b.module] });
+      b.masteriesUsed.push({ sid: s.id, week: state.week, season: seasonOf(state.week), xp: s.xp[b.module] });
       b.usageTotal = (b.usageTotal || 0) + 1; b.heritage = (b.heritage || 0) + 1;
       const sn0 = seasonOf(state.week); b.usageBySeason = b.usageBySeason || {}; b.usageBySeason[sn0] = (b.usageBySeason[sn0] || 0) + 1;
       observeDaily(s, b.module);
-      pushLog(`[[b:校本教辅]]：${s.name} 完成《${b.title}》竞赛级研习，${b.module} 竞赛级掌握 Lv.${s.mastery[b.module]}（知识得分率 +${Math.round(TEXTBOOK.classicMasteryRate * 100 * s.mastery[b.module])}%）。`);
+      pushLog(`[[b:校本教辅]]：${s.name} 完成《${b.title}》竞赛级研习，${b.module} 知识 XP ${before} → ${s.xp[b.module]}（S 段之后继续成长，知识得分率 ${(knowledgeRate(s, b.module) * 100).toFixed(1)}%）。`);
       return;
     }
     if (st.mode === 'normal') {
@@ -3887,7 +3893,7 @@
     if (!s || !b) return null;
     return {
       normal: textbookNormalEligible(s, b), breakthrough: textbookBreakthroughEligible(s, b),
-      mastery: textbookMasteryEligible(s, b), masteryLevel: (s.mastery && s.mastery[b.module]) || 0,
+      mastery: textbookMasteryEligible(s, b), masteryLevel: Math.max(0, Math.min(2, Math.ceil(((s.xp[b.module] || 0) - TIER_XP[4]) / 300))),
       read: !!(s.textbookReads && s.textbookReads[b.id]), author: (b.authors || []).includes(sid),
       authorQuota: (b.authors || []).includes(sid) && !(b.authorQuotaUsed || []).includes(sid)
     };
@@ -6588,6 +6594,14 @@
         if (!s.measure || typeof s.measure !== 'object') s.measure = {};
         if (typeof s.timeObs !== 'number') s.timeObs = 0;
         if (typeof s.assessWeek !== 'number') s.assessWeek = -999;
+        // v9.41：旧版独立竞赛级 mastery 并入 XP（每级 +300 XP；只升不回退）
+        if (s.mastery && typeof s.mastery === 'object') {
+          MODULES.concat([EXPERIMENT.module]).forEach(m => {
+            const lv = Math.max(0, Math.min(2, Number(s.mastery[m]) || 0));
+            if (lv > 0) s.xp[m] = Math.max(s.xp[m] || 0, Math.min(MAX_XP, TIER_XP[4] + lv * 300));
+          });
+          s.mastery = {};
+        }
       });
       if (obj.lastIdea === undefined) obj.lastIdea = null;
       if (!Array.isArray(obj.ideaLibrary)) obj.ideaLibrary = [];

@@ -130,19 +130,19 @@ function setup(){
   const b=st.textbooks[st.textbooks.length-1];
   check(b.quality>=C.TEXTBOOK.classicQuality,'经典书质量应≥85: '+b.quality);
   s.textbookReads={[b.id]:true}; s.xp[MOD]=2050; s.prof[MOD]=90; st.groups[0].stamina=7;
-  s.mastery={};
   let inf=API.textbookStudyInfo(s.id,b.id);
   check(inf && inf.mastery===true && (b.masteriesLeft||0)>=1,'经典书应解锁竞赛级研习: '+JSON.stringify({q:b.quality,inf,left:b.masteriesLeft}));
+  check(API.ceilFactor(s,MOD)>0.01,'S 档之后普通训练应保留低但真实的成长系数，而非只剩1%');
   const k0=API.knowledgeRate(s,MOD);
   r=API.startTextbookStudy(b.id,s.id,'mastery'); check(r.ok,'竞赛级研习应可开始: '+JSON.stringify(r));
   for(let i=0;i<C.TEXTBOOK.masteryStudyWeeks;i++) API.tickTextbookStudies();
-  check(s.mastery[MOD]===1 && API.knowledgeRate(s,MOD)>k0,'竞赛级掌握应+1并提高知识得分率: '+JSON.stringify({m:s.mastery[MOD],k0,k:API.knowledgeRate(s,MOD)}));
+  check(s.xp[MOD]===2350 && API.knowledgeRate(s,MOD)>k0,'S 后竞赛级研习应 +300 XP 并提高知识得分率: '+JSON.stringify({xp:s.xp[MOD],k0,k:API.knowledgeRate(s,MOD)}));
   API.resetTextbookYearSlots(); st.groups[0].stamina=7;
-  r=API.startTextbookStudy(b.id,s.id,'mastery'); check(r.ok,'第二级竞赛级应可开始: '+JSON.stringify(r));
+  r=API.startTextbookStudy(b.id,s.id,'mastery'); check(r.ok,'第二次竞赛级应可开始: '+JSON.stringify(r));
   for(let i=0;i<C.TEXTBOOK.masteryStudyWeeks;i++) API.tickTextbookStudies();
-  check(s.mastery[MOD]===2,'竞赛级最多2级');
+  check(s.xp[MOD]===2650 && API.knowledgeRate(s,MOD)>0.95,'S 后最多到 2650 XP，知识得分率约0.96: '+JSON.stringify({xp:s.xp[MOD],k:API.knowledgeRate(s,MOD)}));
   st.groups[0].stamina=7;
-  r=API.startTextbookStudy(b.id,s.id,'mastery'); check(!r.ok,'达到2级后不能再竞赛级研习');
+  r=API.startTextbookStudy(b.id,s.id,'mastery'); check(!r.ok,'S+ 满 2650 后不能再竞赛级研习');
   check(C.NATION_FINAL_SCALE===0.94,'全国决赛卷面系数应为0.94: '+C.NATION_FINAL_SCALE);
 }
 if(fail.length){ console.error('FAIL 校本教辅：\n - '+fail.join('\n - ')); process.exit(1); }
