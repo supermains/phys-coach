@@ -4221,6 +4221,23 @@
     const app = document.getElementById('app');
     if (!app) return;
     maybeAutoLive();
+    // v11.3：直播每轮只更新直播面板，不替换整个 #app（避免背景闪动/遮罩重绘）
+    if (liveSession && liveSession.stage === 'live' && app.querySelector && typeof document.createElement === 'function') {
+      const existing = app.querySelector('.live-overlay');
+      const panel = existing && existing.querySelector('.live-panel');
+      if (existing && panel) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = renderLiveOverlay();
+        const fresh = tmp.firstElementChild && tmp.firstElementChild.querySelector && tmp.firstElementChild.querySelector('.live-panel');
+        if (fresh) {
+          panel.innerHTML = fresh.innerHTML;
+          if (existing.className !== tmp.firstElementChild.className) existing.className = tmp.firstElementChild.className;
+          const logEl = document.getElementById('liveLog');
+          if (logEl) logEl.scrollTop = logEl.scrollHeight;
+          return;
+        }
+      }
+    }
     let liveOldRects = null;
     if (liveSession && liveSession.stage === 'live' && app.querySelectorAll && typeof app.querySelectorAll === 'function') {
       liveOldRects = {};

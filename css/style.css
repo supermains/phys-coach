@@ -2474,7 +2474,7 @@ html:not([data-theme="8bit"]) .contests-head .h{color:#8a94a6}
 @keyframes rvStamp { 0%{opacity:0;transform:scale(1.6) rotate(-14deg)} 60%{opacity:1;transform:scale(.94) rotate(-6deg)} 100%{opacity:1;transform:scale(1) rotate(-6deg)} }
 @keyframes rvStampFlat { 0%{opacity:0;transform:scale(1.4)} 100%{opacity:1;transform:scale(1)} }
 
-.live-overlay{position:fixed;inset:0;z-index:2800;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;background:rgba(15,23,42,.52);backdrop-filter:blur(4px);overflow:auto}
+.live-overlay{position:fixed;inset:0;z-index:2800;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;background:rgba(15,23,42,.62);overflow:auto}
 .live-panel{position:relative;margin:auto;width:min(1180px,100%);background:var(--card,#fff);color:var(--ink,#0f172a);border:1px solid var(--line,#e6eaf1);border-radius:18px;box-shadow:0 24px 80px rgba(15,23,42,.34);overflow:hidden;font-size:13px}
 .live-head{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line-soft,#f0f2f6);flex-wrap:wrap}
 .live-badge{display:inline-flex;align-items:center;gap:6px;background:#fdeceb;color:#c0392b;font-weight:700;font-size:11px;padding:3px 9px;border-radius:999px;white-space:nowrap}

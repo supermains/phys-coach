@@ -4,6 +4,11 @@
 
 **读完这一份就能接着改。**
 
+**v11.3 直播背景闪动修复（2026-12-20，已实现）**：
+- 根因：`liveStep` 每轮调用完整 `render()`，替换整个 `#app.innerHTML`；`.live-overlay` 又用 `backdrop-filter: blur(4px)`，导致每轮背景重新栅格化，观感像闪一下/叠两个窗口。
+- 修复：`render()` 在 `liveSession.stage==='live'` 且页面已有 `.live-overlay/.live-panel` 时，仅用新 `renderLiveOverlay()` 的 panel innerHTML 更新面板（保留背景 DOM、滚动位置），不再替换整页；然后返回，不再跑其它全页刷新。首次打开 live（无 overlay）仍走完整 render。
+- CSS `.live-overlay` 去掉 backdrop-filter，改用更实的半透明遮罩 `rgba(15,23,42,.62)`。
+- 测试全量 90/90。
 **v11.2 考试直播界面简化（2026-12-20，已实现）**：
 - `renderLiveOverlay` 重排：左侧紧凑排名列表（`data-live-focus` 点击切换焦点，显示名次/姓名/当前题/实时分）；右侧焦点学生卡（总分、当前题/思考时间、按大题汇总的得分，仅展开当前大题的小问）；默认不再同时铺开所有学生所有小问。
 - 日志：默认只显示关键战报（full/good/bad/talent/skip/adjust/sys，最近8条）；`data-live-log-toggle` 可展开/收起完整日志（最近80）。日志移动到主体下方独立面板，不再与焦点卡抢宽度。
