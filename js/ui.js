@@ -19,7 +19,7 @@
     labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, facilityRestoreQuote, labUpgradeQuote, labRestoreQuote, contentAgeMul, moduleGainMul, styleGainMul,
     academicCram, monthNumber, isAcademicWeek, savePreset, clearPreset, runPreset,
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
-    TEXTBOOK, textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookQualityBase, textbookBreakthroughCapable, startTextbookProject, textbookTitle, useIdeaForTextbook, textbookDailyBonus, assignTextbook, startTextbookStudy, textbookStudyInfo, textbookSlotCap,
+    TEXTBOOK, TEXTBOOK_DIFF, textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookQualityBase, textbookBreakthroughCapable, startTextbookProject, textbookTitle, useIdeaForTextbook, textbookDailyBonus, assignTextbook, startTextbookStudy, textbookStudyInfo, textbookSlotCap, textbookDifficultyDef, textbookDifficultyName, textbookDifficultyMatches, textbookWeeklyStudy,
     useLibraryIdea, ideaLibraryMatch, ideaLibraryBonus,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     groupSchedule, setGroupSchedule, runGroupSchedule, advanceToNextStop,
@@ -1511,11 +1511,12 @@
     const b = bookId ? (state.textbooks || []).find(x => x.id === bookId) : null;
     const mod = b ? b.module : MODULES[0];
     const style = b ? (b.style || null) : (unlockedStyles()[0] ? unlockedStyles()[0].id : 'est');
-    const eligible = state.students.filter(x => textbookAuthorEligible(x, mod));
+    const diff = b ? (b.difficulty || 'first') : 'first';
+    const eligible = state.students.filter(x => textbookAuthorEligible(x, mod, diff));
     const leads = textbookLeadOptions();
     uiState.textbookDraft = {
       mode: mode === 'revise' ? 'revise' : 'new', bookId: b ? b.id : null,
-      module: mod, style: mod === EXPERIMENT.module ? null : style,
+      module: mod, style: mod === EXPERIMENT.module ? null : style, difficulty: diff,
       leadId: leads[0] || '', studentIds: eligible.length ? [eligible[0].id] : []
     };
     uiState.textbookCreateOpen = true;
@@ -1525,28 +1526,31 @@
     const d = uiState.textbookDraft;
     if (!d) return '';
     const revise = d.mode === 'revise';
-    const b = revise ? (state.textbooks || []).find(x => x.id === d.bookId) : null;
     const mods = MODULES.concat(experimentUnlocked() ? [EXPERIMENT.module] : []);
     const styles = unlockedStyles();
     const leads = textbookLeadOptions();
     const isExp = d.module === EXPERIMENT.module;
-    const eligible = state.students.filter(s => textbookAuthorEligible(s, d.module));
+    const diff = d.difficulty || 'first';
+    const def = textbookDifficultyDef(diff);
+    const eligible = state.students.filter(s => textbookAuthorEligible(s, d.module, diff));
     const modOpts = (revise ? [d.module] : mods).map(m => `<option value="${esc(m)}" ${m === d.module ? 'selected' : ''}>${esc(m)}</option>`).join('');
     const styleOpts = styles.map(x => `<option value="${esc(x.id)}" ${x.id === d.style ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
     const leadOpts = leads.map(id => `<option value="${esc(id)}" ${id === d.leadId ? 'selected' : ''}>${esc(textbookLeadName(id))}</option>`).join('');
+    const diffOpts = Object.values(TEXTBOOK_DIFF).map(x => `<option value="${x.id}" ${x.id === diff ? 'selected' : ''}>${esc(x.name)}（适合 ${x.minTiers.join('/')}，目标 ${x.targetTier}，作者 ${x.authors.tier}+${Math.round(x.authors.progress*100)}% / 熟练${x.authors.prof}）</option>`).join('');
     const authorRows = eligible.length ? eligible.map(s => {
       const on = (d.studentIds || []).includes(s.id);
-      return `<button class="btn-ghost" type="button" data-tb-author="${s.id}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(s.name)}（${esc(gradeLabel(s))}，${d.module} ${TIERS[tierIndex(s.xp[d.module] || 0)]}，熟练 ${Math.round(s.prof[d.module] || 0)}）</button>`;
-    }).join(' ') : '<span class="warn">没有达到助编门槛的学生（A 档 + 熟练 60；实验按对应门槛）</span>';
+      return `<button class="btn-ghost" type="button" data-tb-author="${s.id}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(s.name)}（${esc(gradeLabel(s))}，${d.module} ${TIERS[tierIndex(s.xp[d.module] || 0)]}，熟练 ${Math.round((s.prof || {})[d.module] || 0)}）</button>`;
+    }).join(' ') : `<span class="warn">没有达到【${esc(def.name)}】助编门槛的学生（需该科 A 档进度与熟练达标）</span>`;
     const cost = revise ? TEXTBOOK.reviseCost : TEXTBOOK.createCost;
     const weeks = revise ? TEXTBOOK.reviseWeeks : TEXTBOOK.createWeeks;
     return `<div class="card" style="margin-bottom:10px">
-      <div class="card-head"><span class="card-title">${revise ? '修订教辅' : '编研新教辅'}</span><span class="card-note">${weeks} 周 · ¥${cost.toLocaleString('zh-CN')} · 同时只可进行 1 个项目</span></div>
+      <div class="card-head"><span class="card-title">${revise ? '修订教辅（难度不可变）' : '编研新教辅'}</span><span class="card-note">${weeks} 周 · ¥${cost.toLocaleString('zh-CN')} · 同时只可进行 1 个项目</span></div>
       <div class="field"><div class="field-label">学科</div>${revise ? `<b>${esc(d.module)}</b>` : `<select data-tb-field="module">${modOpts}</select>`}</div>
+      <div class="field"><div class="field-label">教辅难度（编写时固定，修订不能改）</div>${revise ? `<b>${esc(def.name)}</b>` : `<select data-tb-field="difficulty">${diffOpts}</select>`}</div>
       ${isExp ? '<div class="note">实验教辅不需要风格；在实验课中配发日常教材可生效。</div>' : `<div class="field"><div class="field-label">配套风格</div><select data-tb-field="style">${styleOpts}</select></div>`}
       <div class="field"><div class="field-label">主编（需主教练 Lv4+教学Lv3，或空闲 Lv3 外校教练）</div><select data-tb-field="lead">${leadOpts || '<option value="">没有合格主编</option>'}</select></div>
-      <div class="field"><div class="field-label">学生助编（1~2 人，目标模块 A 档且熟练≥60；不要求 S 档，教辅质量≥60 即具有突破资格）</div>${authorRows}</div>
-      <div class="note">已选学生：${(d.studentIds || []).map(id => esc((findStudent(id) || {}).name || id)).join('、') || '—'} · 无灵感质量上限 ${TEXTBOOK.noInspirationCap}，灵感可大幅提高质量。</div>
+      <div class="field"><div class="field-label">学生助编（1~2 人，${esc(def.name)}门槛：${esc(def.authors.tier)}档进度≥${Math.round(def.authors.progress*100)}%且熟练≥${def.authors.prof}）</div>${authorRows}</div>
+      <div class="note">已选学生：${(d.studentIds || []).map(id => esc((findStudent(id) || {}).name || id)).join('、') || '—'} · 无灵感质量上限 ${TEXTBOOK.noInspirationCap}，灵感可大幅提高质量。成书时作者直接获得成书提升。</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn-primary" type="button" data-tb-submit="1" ${(!d.leadId || !(d.studentIds || []).length) ? 'disabled' : ''}>${revise ? '开始修订' : '开始编研'}</button><button class="btn-ghost" type="button" data-tb-close="1">取消</button></div>
     </div>`;
   }
@@ -1557,7 +1561,7 @@
       const bl = books.filter(b => b.module === m && !b.retired);
       const gs = state.groups.map(g => {
         const cur = ((state.textbookAssign || {})[g.id] || {})[m] || '';
-        const opts = ['<option value="">不配发</option>'].concat(bl.map(b => `<option value="${b.id}" ${cur === b.id ? 'selected' : ''}>${esc(b.title)}（质量${b.quality}）</option>`)).join('');
+        const opts = ['<option value="">不配发</option>'].concat(bl.map(b => `<option value="${b.id}" ${cur === b.id ? 'selected' : ''}>${esc(b.title)}（${esc(textbookDifficultyDef(b.difficulty || 'first').name)}·质量${b.quality}）</option>`)).join('');
         return `<label>${esc(g.name)} <select data-tb-assign-module="${esc(m)}" data-tb-assign-group="${g.id}">${opts}</select></label>`;
       }).join(' ');
       return `<div style="margin:4px 0"><b>${esc(m)}</b>：${gs}</div>`;
@@ -1565,29 +1569,25 @@
     return `<div class="card" style="margin-bottom:10px"><div class="card-head"><span class="card-title">日常教材配发</span><span class="card-note">每组每科 1 本 · 只作用知识课/复习/实验课；配发即对所有在读学生生效（不再要求已有基础）</span></div>${rows}</div>`;
   }
   function renderTextbookBookCard(b) {
-    const slots = textbookSlotCap(b.quality);
+    const def = textbookDifficultyDef(b.difficulty || 'first');
     const names = (b.authorNames || []).length ? b.authorNames : (b.authors || []).map(id => (findStudent(id) || {}).name || '往届学生');
-    const usage = state.textbookStudies || [];
-    const thisS = usage.filter(x => x.bookId === b.id);
     const groups = state.groups.map(g => {
       const cur = ((state.textbookAssign || {})[g.id] || {})[b.module] || '';
       return `${esc(g.name)}${cur === b.id ? '（日常教材）' : ''}`;
     }).join('、');
-    const fuseBtn = (state.textbookProject && state.pendingIdea && state.textbookProject.mode && (state.textbookProject.ideas || []).length < TEXTBOOK.maxInspiration)
+    const fuseBtn = (state.textbookProject && state.pendingIdea && (state.textbookProject.ideas || []).length < TEXTBOOK.maxInspiration)
       ? `<button class="btn-primary" type="button" data-tb-fuse-idea="1">把当前灵感融入教辅</button>` : '';
     return `<div class="card" style="margin-bottom:10px">
       <div class="card-head"><span class="card-title">《${esc(b.title)}》</span><span class="card-note">${b.retired ? '已退役' : `质量 ${b.quality}/100 · ${b.edition >= 3 || b.quality >= TEXTBOOK.classicQuality ? '经典版' : b.edition >= 2 ? '修订版' : '初版'} · 传承 ${b.heritage || 0}`}</span></div>
       <div style="font-size:12px;line-height:1.8;color:var(--muted,#666)">
-        学科：<b>${esc(b.module)}${b.style ? ` · ${esc((STYLE_DEFS.find(x => x.id === b.style) || {}).name || b.style)}` : ''}</b> · 主编：${esc(b.leadName || textbookLeadName(b.leadId))} · 助编：${esc(names.join('、'))}<br>
-        ${b.breakthroughCapable ? `突破名额：本年 ${b.breakthroughsLeft || 0} / ${slots} 个 · 作者专用名额：${(b.authors || []).filter(id => !(b.authorQuotaUsed || []).includes(id)).length} 人` : '<span class="warn">仅普通教辅：质量不足60或实验未解锁，不能写入突破名额</span>'}
-        ${b.quality >= TEXTBOOK.classicQuality && b.breakthroughCapable ? ` · 竞赛级名额：本年 ${b.masteriesLeft || 0} / ${b.quality >= 95 ? 2 : 1}` : ''}
-        · 质量反馈：+${b.feedbackBonus || 0}/${TEXTBOOK.feedbackMax}（A/S 使用者 ${b.feedbackTotal || 0} 人，已计入质量）
-        · 已用：研习 ${b.ordinaryUses || 0} 次 · 突破 ${(b.breakthroughsUsed || []).length} 次 · 日常配发：${groups || '—'}<br>
-        灵感融合：+${b.inspirationBonus || 0} 质量${thisS.length ? ` · 本生研习中：${thisS.map(x => escape((findStudent(x.sid) || {}).name || '') + '（' + x.weeksLeft + '周）').join('、')}` : ''}
+        学科：<b>${esc(b.module)}${b.style ? ` · ${esc((STYLE_DEFS.find(x => x.id === b.style) || {}).name || b.style)}` : ''}</b> · 难度：<b>${esc(def.name)}</b>（适合 ${def.minTiers.join('/')}；质变目标 ${def.targetTier}${def.id === 'advanced' ? '；经典高难可到S+' : ''}） · 主编：${esc(b.leadName || textbookLeadName(b.leadId))} · 助编：${esc(names.join('、'))}<br>
+        适用学生：本组需在难度区间内才享受日常加成；日常每名学生每周最多1次随机感悟，普通研习可更快积累。<br>
+        质量反馈：+${b.feedbackBonus || 0}/${TEXTBOOK.feedbackMax}（A/S 使用者 ${b.feedbackTotal || 0} 人，已计入质量） · 已用：日常 ${b.dailyUses || 0} · 普通研习 ${b.ordinaryUses || 0} · 已质变 ${b.leaps || 0} 人次 · 日常配发：${groups || '—'}<br>
+        灵感融合：+${b.inspirationBonus || 0} 质量
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         ${state.textbookProject ? '<button class="btn-ghost" type="button" disabled>编研项目进行中</button>' : `<button class="btn-ghost" type="button" data-tb-revise="${b.id}">修订</button>`}
-        <button class="btn-ghost" type="button" data-tb-study-open="${b.id}" ${state.textbookProject ? '' : ''}>安排研习</button>
+        <button class="btn-ghost" type="button" data-tb-study-open="${b.id}">安排本周普通研习</button>
         ${fuseBtn}
       </div>
     </div>`;
@@ -1613,7 +1613,7 @@
     const items = unlocked ? '' : `<div class="note">尚未达到编研条件：需要 学校评级省示范（当前 ${state.schoolRating}） · 名声 ≥ ${TEXTBOOK.unlockFame}（当前 ${Math.round(state.fame || 0)}） · 至少 2 名 Lv3 外校教练（当前 ${(state.coachList || []).filter(c => !c.training && c.level >= 3).length} 名）</div>`;
     const proj = state.textbookProject;
     const projHtml = proj ? `<div class="card" style="margin-bottom:10px;border-color:#6ea8ff">
-      <div class="card-head"><span class="card-title">编研项目进行中 · ${proj.mode === 'revise' ? '修订' : '编研'}</span><span class="card-note">${esc(proj.module)}${proj.style ? ' · ' + esc((STYLE_DEFS.find(x => x.id === proj.style) || {}).name || proj.style) : ''} · 还需 ${proj.weeksLeft} 周</span></div>
+      <div class="card-head"><span class="card-title">编研项目进行中 · ${proj.mode === 'revise' ? '修订' : '编研'}</span><span class="card-note">${esc(proj.module)}${proj.style ? ' · ' + esc((STYLE_DEFS.find(x => x.id === proj.style) || {}).name || proj.style) : ''} · ${esc(textbookDifficultyDef(proj.difficulty || (state.textbookProject && state.textbookProject.difficulty) || 'first').name)} · 还需 ${proj.weeksLeft} 周</span></div>
       <div class="note">主编 ${esc(textbookLeadName(proj.leadId))} · 学生助编 ${(proj.studentIds || []).map(id => esc((findStudent(id) || {}).name || id)).join('、')} · 灵感 ${(proj.ideas || []).length}/${TEXTBOOK.maxInspiration}（当前质量 +${proj.inspirationBonus || 0}，已有灵感 +${proj.priorInspiration || 0}）</div>
       ${state.pendingIdea ? `<div class="note">待处理灵感：${esc(state.pendingIdea.name)}「${esc(state.pendingIdea.styleName)} × ${esc(state.pendingIdea.module)}」${(proj.ideas || []).length < TEXTBOOK.maxInspiration ? '' : '（本项目灵感槽已满）'}</div>` : ''}
     </div>` : '';
@@ -1622,20 +1622,17 @@
     if (uiState.textbookStudyOpen && uiState.textbookStudyBook) {
       const b = books.find(x => x.id === uiState.textbookStudyBook);
       if (b) {
+        const def = textbookDifficultyDef(b.difficulty || 'first');
         const g = currentGroup();
         const cand = state.students.filter(s => s.groupId === g.id && !s.sick && !s.leave);
         const rows = cand.map(s => {
           const inf = textbookStudyInfo(s.id, b.id);
-          const status = inf ? [
-            `普通${inf.normal ? '✓' : '×'}`, `突破前置${inf.read ? '✓' : '×'}`, `突破${inf.breakthrough ? '✓' : '×'}`, `竞赛级${inf.mastery ? '✓' : '×'}${inf.masteryLevel ? '(' + inf.masteryLevel + '/2)' : ''}`, inf.author ? '作者' : ''
-          ].filter(Boolean).join(' · ') : '';
+          const status = inf ? `阶段：${esc(inf.stage)}${inf.leapt ? ' · 已质变' : ''}${inf.author ? ' · 作者' : ''}` : '';
           return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0"><b>${esc(s.name)}</b><span class="note">${status}</span>
-            <button class="btn-ghost" type="button" data-tb-study="${b.id}" data-tb-sid="${s.id}" data-tb-mode="normal" ${inf && inf.normal ? '' : 'disabled'}>普通研习（2周/2体力）</button>
-            <button class="btn-ghost" type="button" data-tb-study="${b.id}" data-tb-sid="${s.id}" data-tb-mode="breakthrough" ${inf && inf.breakthrough && inf.read && (inf.authorQuota || (b.breakthroughsLeft || 0) > 0) ? '' : 'disabled'}>突破研习（3周/3体力）</button>
-            <button class="btn-ghost" type="button" data-tb-study="${b.id}" data-tb-sid="${s.id}" data-tb-mode="mastery" ${inf && inf.mastery && inf.read && (b.masteriesLeft || 0) > 0 ? '' : 'disabled'}>竞赛级研习（3周/3体力）</button>
+            <button class="btn-ghost" type="button" data-tb-study="${b.id}" data-tb-sid="${s.id}" ${inf && inf.canStudy ? '' : 'disabled'}>普通研习（本周 / 1体力）</button>
           </div>`;
         }).join('') || '<div class="note">当前组没有可研习的健康学生。</div>';
-        studyHtml = `<div class="card" style="margin-bottom:10px"><div class="card-head"><span class="card-title">安排研习 · 《${esc(b.title)}》</span><button class="help-x" type="button" data-tb-study-close="1">×</button></div><div class="note">${esc(currentGroup().name)} · 普通门槛：B 档 + 熟练40（实验 60%上限/40）；突破：已确认 S 上限、A 档前50%、熟练65、先完成本书普通研习，并占名额；<b>竞赛级</b>：仅经典版（质量≥85）、该科已 S 档且熟练≥85、完成本书普通研习，占年度竞赛级名额，最多2级，每级知识得分率 +3%。</div>${rows}</div>`;
+        studyHtml = `<div class="card" style="margin-bottom:10px"><div class="card-head"><span class="card-title">安排本周普通研习 · 《${esc(b.title)}》</span><button class="help-x" type="button" data-tb-study-close="1">×</button></div><div class="note">${esc(currentGroup().name)} · 难度 ${esc(def.name)}：仅适合 ${def.minTiers.join('/')} 当前等级的学生；每名学生每周一次，1点组体力。普通研习获得知识/熟练/风格，并额外累积感悟（被动日常也会随机积累，但更慢）。感悟达标的那一周自动质变，无需再点突破/竞赛级研习。</div>${rows}</div>`;
       }
     }
     return `${items}
@@ -1648,7 +1645,7 @@
       </div>
       ${uiState.textbookCreateOpen && uiState.textbookDraft ? renderTextbookDraft() : ''}
       ${renderTextbookAssignments(books)}
-      ${books.length ? books.map(renderTextbookBookCard).join('') : '<div class="note">还没有校本教辅。编研需要学生助编满足该科 A 档 + 熟练60。</div>'}
+      ${books.length ? books.map(renderTextbookBookCard).join('') : '<div class="note">还没有校本教辅。编研需要学生助编满足所选难度对应的 A 档进度与熟练门槛。</div>'}
     `;
   }
 
@@ -4372,7 +4369,11 @@
         const field = tbf.dataset.tbField, v = tbf.value;
         if (field === 'module') {
           d.module = v; d.style = v === EXPERIMENT.module ? null : (unlockedStyles()[0] ? unlockedStyles()[0].id : 'est');
-          const first = state.students.find(s => textbookAuthorEligible(s, v));
+          const first = state.students.find(s => textbookAuthorEligible(s, v, d.difficulty || 'first'));
+          d.studentIds = first ? [first.id] : [];
+        } else if (field === 'difficulty') {
+          d.difficulty = v;
+          const first = state.students.find(s => textbookAuthorEligible(s, d.module, v));
           d.studentIds = first ? [first.id] : [];
         } else if (field === 'style') d.style = v;
         else if (field === 'lead') d.leadId = v;
@@ -4677,7 +4678,7 @@
       if (el.dataset.tbSubmit) {
         const d = uiState.textbookDraft;
         if (d) {
-          const r = startTextbookProject({ mode: d.mode, bookId: d.bookId, module: d.module, style: d.style, leadId: d.leadId, studentIds: d.studentIds || [] });
+          const r = startTextbookProject({ mode: d.mode, bookId: d.bookId, module: d.module, style: d.style, difficulty: d.difficulty, leadId: d.leadId, studentIds: d.studentIds || [] });
           if (!r.ok) setMsg(r.msg || '开始编研失败。', 'bad'); else uiState.textbookCreateOpen = false; uiState.textbookDraft = null;
           render();
         }
@@ -4696,9 +4697,9 @@
       if (el.dataset.tbStudyOpen) { uiState.textbookStudyOpen = true; uiState.textbookStudyBook = el.dataset.tbStudyOpen; render(); return; }
       if (el.dataset.tbStudyClose) { uiState.textbookStudyOpen = false; uiState.textbookStudyBook = null; render(); return; }
       if (el.dataset.tbStudy) {
-        const r = startTextbookStudy(el.dataset.tbStudy, el.dataset.tbSid, el.dataset.tbMode);
-        if (r.ok) { uiState.textbookStudyOpen = false; uiState.textbookStudyBook = null; setMsg('已安排教辅研习，按周自动推进。', 'ok'); }
-        else setMsg(r.msg || '安排研习失败。', 'bad');
+        const r = textbookWeeklyStudy(el.dataset.tbStudy, el.dataset.tbSid);
+        if (r.ok) { uiState.textbookStudyOpen = false; uiState.textbookStudyBook = null; setMsg('本周普通研习完成，感悟已累计。', 'ok'); }
+        else setMsg(r.msg || '安排普通研习失败。', 'bad');
         render(); return;
       }
       if (el.dataset.achOpen) { uiState.achOpen = true; save(); render(); return; }

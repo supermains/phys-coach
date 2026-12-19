@@ -146,6 +146,7 @@ export function runBot(seed, options = {}) {
       ideaUses: (st.ideaLibrary || []).reduce((n, e) => n + (e.usedCount || 0), 0),
       sPlus: st.students.filter(x => MODS.some(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1])).length,
       masteryCount: st.students.reduce((n, x) => n + MODS.filter(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1]).length, 0),
+      textbookLeaps: (st.textbooks || []).reduce((n, b) => n + (b.leaps || 0), 0),
       weekIncome: E.weeklyIncome(st), weekCost: E.weeklyCost(),
       pendingBonus: E.bonusPending ? E.bonusPending() : 0,
       campUnlocked: !!st.campUnlocked, contractor: E.currentContractor ? (E.currentContractor()?.name || null) : null
@@ -220,8 +221,8 @@ export function runBot(seed, options = {}) {
   }
 
   /* ---------------- 校本教辅（v9.39+） ---------------- */
-  function textbookAuthorList(st, mod) {
-    return (st.students || []).filter(x => E.textbookAuthorEligible(x, mod));
+  function textbookAuthorList(st, mod, difficulty) {
+    return (st.students || []).filter(x => E.textbookAuthorEligible(x, mod, difficulty));
   }
   function bestBooksByModule(st) {
     const out = {};
@@ -267,101 +268,100 @@ export function runBot(seed, options = {}) {
     if (!textbookEnabled) return;
     let st = s();
     if (!E.textbookUnlocked()) return;
-
-    // 有进行中的项目：先收编当前待处理灵感，再消耗灵感库
     if (st.textbookProject) {
       textbookTryFusePending();
       textbookUseLibraryIdeas();
     } else {
-      const books = bestBooksByModule(st);
+      const books = st.textbooks || [];
       const allMods = MODS.concat(E.experimentUnlocked() ? [C.EXPERIMENT.module] : []);
+      const diffs = ['advanced', 'second', 'first'];
       const pending = st.pendingIdea;
-      const lib = st.ideaLibrary || [];
-      let mode = null, modPick = null, stylePick = null, bookId = null;
-      // 优先让待处理灵感变成一本/一次修订（只有达到作者门槛的学科才值得开工）
+      let mode = null, modPick = null, stylePick = null, diffPick = null, bookId = null;
+      // 待处理灵感优先匹配：找该学科尚未有对应难度教辅且作者够格的难度
       if (pending && allMods.includes(pending.module)) {
-        const authors = textbookAuthorList(st, pending.module);
-        const existing = books[pending.module];
-        if (authors.length) {
-          if (!existing) { mode = 'new'; modPick = pending.module; stylePick = pending.style; }
-          else if (existing.quality < C.TEXTBOOK.classicQuality) { mode = 'revise'; modPick = pending.module; stylePick = existing.style; bookId = existing.id; }
+        for (const diff of diffs) {
+          if (books.some(b => !b.retired && b.module === pending.module && (b.difficulty || 'first') === diff)) continue;
+          if (textbookAuthorList(st, pending.module, diff).length) { mode = 'new'; modPick = pending.module; stylePick = pending.style || null; diffPick = diff; break; }
+        }
+        if (!mode) {
+          const ex = books.find(b => !b.retired && b.module === pending.module && b.quality < C.TEXTBOOK.classicQuality && textbookAuthorList(st, pending.module, b.difficulty || 'first').length);
+          if (ex) { mode = 'revise'; modPick = pending.module; stylePick = ex.style; diffPick = ex.difficulty || 'first'; bookId = ex.id; }
         }
       }
-      // 没有待处理灵感：先补齐每个学科的第一本书
+      // 补齐每个学科/难度：优先高难，再二轮、一轮（由已达标作者决定）
       if (!mode) {
-        for (const m of allMods) {
-          if (books[m]) continue;
-          const authors = textbookAuthorList(st, m);
-          if (authors.length) { mode = 'new'; modPick = m; stylePick = textbookPickStyle(st, m, authors); break; }
+        outer: for (const m of allMods) {
+          for (const diff of diffs) {
+            if (books.some(b => !b.retired && b.module === m && (b.difficulty || 'first') === diff)) continue;
+            if (!textbookAuthorList(st, m, diff).length) continue;
+            mode = 'new'; modPick = m; diffPick = diff;
+            stylePick = textbookPickStyle(st, m, textbookAuthorList(st, m, diff));
+            break outer;
+          }
         }
       }
-      // 全部学科都有书后：只做有灵感可用的修订（否则只会在75以下空转）
+      // 已有书：有可用灵感时修订（不能改难度）
       if (!mode) {
-        const candidates = (st.textbooks || []).filter(b => !b.retired && b.quality < C.TEXTBOOK.classicQuality).sort((a, b) => a.quality - b.quality);
+        const lib = st.ideaLibrary || [];
+        const candidates = books.filter(b => !b.retired && b.quality < C.TEXTBOOK.classicQuality).sort((a, b) => a.quality - b.quality);
         for (const b of candidates) {
-          const authors = textbookAuthorList(st, b.module);
-          if (!authors.length) continue;
-          const hasIdea = lib.some(e => e && (e.uses || 0) > 0 && E.ideaLibraryMatch(e, b.module, b.style));
-          if (hasIdea) { mode = 'revise'; modPick = b.module; stylePick = b.style; bookId = b.id; break; }
+          const diff = b.difficulty || 'first';
+          if (!textbookAuthorList(st, b.module, diff).length) continue;
+          if (!lib.some(e => e && (e.uses || 0) > 0 && E.ideaLibraryMatch(e, b.module, b.style))) continue;
+          mode = 'revise'; modPick = b.module; stylePick = b.style; diffPick = diff; bookId = b.id; break;
         }
       }
       if (mode) {
-        const authors = textbookAuthorList(st, modPick).sort((a, b) =>
+        const authors = textbookAuthorList(st, modPick, diffPick || 'first').sort((a, b) =>
           (tierOf(b.xp[modPick] || 0) - tierOf(a.xp[modPick] || 0)) ||
           (((b.prof && b.prof[modPick]) || 0) - ((a.prof && a.prof[modPick]) || 0)) ||
           ((b.xp[modPick] || 0) - (a.xp[modPick] || 0)));
         const lead = (E.textbookLeadOptions() || [])[0];
         const cost = mode === 'revise' ? C.TEXTBOOK.reviseCost : C.TEXTBOOK.createCost;
         if (authors.length && lead && st.money >= cost + reserveMoney()) {
-          const r = E.startTextbookProject({ mode, bookId, module: modPick, style: stylePick, leadId: lead, studentIds: authors.slice(0, 2).map(x => x.id) });
+          const r = E.startTextbookProject({ mode, bookId, module: modPick, style: stylePick, difficulty: diffPick || 'first', leadId: lead, studentIds: authors.slice(0, 2).map(x => x.id) });
           if (r && r.ok) {
-            record('校本教辅', `${mode === 'revise' ? '修订' : '编研'}《${modPick}${stylePick ? '·' + stylePick : ''}》¥${cost}`);
+            record('校本教辅', `${mode === 'revise' ? '修订' : '编研'}【${E.textbookDifficultyName(diffPick || 'first')}】${modPick} ¥${cost}`);
             textbookTryFusePending();
             textbookUseLibraryIdeas();
           }
         }
       }
     }
-
     st = s();
-    // 日常教材：每组每科配最高质量书
-    const byMod = bestBooksByModule(st);
+    // 日常教材：每组每科选一本最适配本组学生等级的（同适配人数时取质量高的）
+    const books = (st.textbooks || []).filter(b => !b.retired);
     for (const g of st.groups) {
-      for (const m of Object.keys(byMod)) {
-        const best = byMod[m];
-        if (!best) continue;
-        const cur = ((st.textbookAssign || {})[g.id] || {})[m] || '';
+      const members = st.students.filter(x => x.groupId === g.id && !x.sick && !x.leave);
+      const mods = [...new Set(books.map(b => b.module))];
+      for (const m of mods) {
+        const candidates = books.filter(b => b.module === m);
+        const scored = candidates.map(b => ({ b, score: members.filter(x => {
+          const d = C.TEXTBOOK_DIFF[b.difficulty || 'first']; return d && d.minTiers.includes(C.TIERS[tierOf(x.xp[b.module] || 0)]);
+        }).length })).sort((a, b) => b.score - a.score || b.b.quality - a.b.quality);
+        if (!scored.length || scored[0].score <= 0) continue;
+        const best = scored[0].b, cur = ((st.textbookAssign || {})[g.id] || {})[m] || '';
         if (cur !== best.id) E.assignTextbook(g.id, m, best.id);
       }
     }
-
-    // 研习：每组本周最多启动一个，优先竞赛级 > 突破 > 普通（仅 A 及以上）
+    // 每周普通研习：每组本周最多启动一个（1周/1点体力；可以逐周再选）
     st = s();
-    const books = (st.textbooks || []).filter(b => !b.retired).sort((a, b) => (b.quality || 0) - (a.quality || 0));
     for (const g of st.groups) {
-      const members = st.students.filter(x => x.groupId === g.id && !x.sick && !x.leave);
-      const cands = [];
+      const members = st.students.filter(x => x.groupId === g.id && !x.sick && !x.leave)
+        .sort((a, b) => (tierOf(b.xp[MODS[0]] || 0) - tierOf(a.xp[MODS[0]] || 0)) || ((b.xp[MODS[0]] || 0) - (a.xp[MODS[0]] || 0)));
+      let chosen = null;
       for (const stu of members) {
-        if ((st.textbookStudies || []).some(x => x.sid === stu.id)) continue;
-        let best = null;
-        for (const b of books) {
+        for (const b of books.slice().sort((a, b) => (b.quality || 0) - (a.quality || 0))) {
           const inf = E.textbookStudyInfo(stu.id, b.id);
-          if (!inf) continue;
-          let mode = null, pri = 0;
-          if (inf.mastery && (b.masteriesLeft || 0) > 0) { mode = 'mastery'; pri = 3; }
-          else if (inf.breakthrough && inf.read && (inf.authorQuota || (b.breakthroughsLeft || 0) > 0)) { mode = 'breakthrough'; pri = 2; }
-          else if (inf.normal && !inf.read && (b.quality || 0) >= C.TEXTBOOK.lowQuality && tierOf(stu.xp[b.module] || 0) >= 3) { mode = 'normal'; pri = 1; }
-          if (mode && (!best || pri > best.pri || (pri === best.pri && (b.quality || 0) > (best.book.quality || 0)))) best = { pri, mode, book: b };
+          if (!inf || !inf.canStudy) continue;
+          // 优先选“马上要质变”/难度更高的书
+          const score = (inf.threshold - inf.insight) / inf.threshold + (b.difficulty === 'advanced' ? 0.2 : 0.1) + (b.quality || 0) / 1000;
+          if (!chosen || score > chosen.score) chosen = { stu, b, score };
         }
-        if (best) cands.push({ stu, ...best });
       }
-      cands.sort((a, b) => b.pri - a.pri || (b.stu.xp[b.book.module] || 0) - (a.stu.xp[a.book.module] || 0));
-      for (const c of cands) {
-        const r = E.startTextbookStudy(c.book.id, c.stu.id, c.mode);
-        if (r && r.ok) {
-          record('教辅研习', `${c.stu.name} ${c.mode}《${c.book.title}》`);
-          break;
-        }
+      if (chosen) {
+        const r = E.textbookWeeklyStudy(chosen.b.id, chosen.stu.id);
+        if (r && r.ok) record('教辅研习', `${chosen.stu.name} 普通研习【${E.textbookDifficultyName(chosen.b.difficulty || 'first')}】《${chosen.b.title}》`);
       }
     }
   }
@@ -779,7 +779,7 @@ export function runBot(seed, options = {}) {
       ideaUses: (stEnd.ideaLibrary || []).reduce((n, e) => n + (e.usedCount || 0), 0),
       sPlusStudents: stEnd.students.filter(x => MODS.some(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1])).length,
       sPlusModules: stEnd.students.reduce((n, x) => n + MODS.filter(m => (x.xp[m] || 0) > TIER_XP[TIER_XP.length - 1]).length, 0),
-      booksDetail: (stEnd.textbooks || []).map(b => ({ module: b.module, style: b.style, quality: b.quality, edition: b.edition, authors: b.authorNames || [], breakBack: b.breakthroughCapable, ideas: b.inspirationBonus || 0, masteryUses: (b.masteriesUsed || []).length, heritage: b.heritage || 0 }))
+      booksDetail: (stEnd.textbooks || []).map(b => ({ module: b.module, style: b.style, difficulty: b.difficulty || 'first', quality: b.quality, edition: b.edition, authors: b.authorNames || [], leaps: b.leaps || 0, feedback: b.feedbackBonus || 0, ideas: b.inspirationBonus || 0, heritage: b.heritage || 0 }))
     },
     ended: stEnd.ended ? true : false, allS: stEnd.students.filter(x => MODS.every(m => (x.xp[m] || 0) >= TIER_XP[TIER_XP.length - 1])).length,
     studentDetail: stEnd.students.map(x => ({

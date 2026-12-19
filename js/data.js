@@ -808,7 +808,18 @@ const TEXTBOOK = {
   classicMasteryMax: 2,
   classicMasteryRate: 0.03,
   masteryStudyWeeks: 3,
-  feedbackMinTier: 'A', feedbackMax: 10
+  feedbackMinTier: 'A', feedbackMax: 10,
+  passiveInsightBase: 1.5,
+  studyInsightBase: 10,
+  insightRandom: 0.3,
+  insightManualMinTier: 'A',
+  authorBoost: { first: 120, second: 250, advanced: 400 }
+};
+// v10 教辅难度：编写时固定，不能修订切换；边界 B/A 可衔接相邻难度的书
+const TEXTBOOK_DIFF = {
+  first:    { id: 'first',    name: '一轮', minTiers: ['D','C','B'], targetTier: 'B', authors: { tier: 'A', progress: 0, prof: 60 }, experimentProgress: 70, threshold: 30, insightMul: 0.6, minQuality: 50 },
+  second:   { id: 'second',   name: '二轮', minTiers: ['B','A'],     targetTier: 'A', authors: { tier: 'A', progress: 0.5, prof: 70 }, experimentProgress: 85, threshold: 40, insightMul: 0.8, minQuality: 60 },
+  advanced: { id: 'advanced', name: '高难', minTiers: ['A','S'],     targetTier: 'S', authors: { tier: 'A', progress: 0.75, prof: 80 }, experimentProgress: 100, threshold: 50, insightMul: 1.0, minQuality: 70 }
 };
 const STYLE_SWING = 0.20;         // 考试风格乘区：±10%
 const STYLE_INIT = 35;            // 新生初始风格熟练
