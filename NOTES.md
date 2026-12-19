@@ -4,6 +4,10 @@
 
 **读完这一份就能接着改。**
 
+**v11.7 学生界面进阶模块 + 考纲预告期模拟/综合考（2026-12-20，已实现）**：
+- 学生名单（`renderRoster`）的 `.mods` 改为 `MODULES.concat(advMods)`，不止渲染五科；档案弹窗标题改“科目”。`advancedModules()` 改为按 `reformInfo().trainGen`（正式/预告）展示：gen2预告起显示实验操作，gen3/gen4预告起显示理论力学/统计力学/电动力学/量子力学；不再受“有没有外校教练”限制（训练门槛仍独立）。移除名单姓名下重复的 `stu-extra` 小字。
+- 模拟/综合考预览（`preview:true`）：`makePaper` 用 `trainGen` 代替 `gen`；预告期实验按 `experimentUnlocked()` 计入、新模块允许在模拟考各难度出现、新风格进入 style 池；`doExam`（综合考/模块考）全科池加入 `gen<=trainGen` 的模块并 preview；`runMockExam` 用 `mockPool=MODULES+已预告EXTRA`，`mockExpOn=experimentUnlocked()`，达标线按400分制缩放，expected用mockPool；正式比赛/邀请赛不传 preview，不提前。
+- 帮助更新模拟考/考纲说明；新增 `tests/97-preview-reform.mjs`（预告年 semi含实验400、gen3模块/近似风格提前，正式gen2决赛不提前）；全量 **93/93**。
 **v11.6 复习“全科复习”（2026-12-20，已实现）**：
 - 行动面板：`self` 的模块选项仍用内部 `CAMP_ALL_MODULE='全模块'`，但按钮文字改为 **全科复习**（camp 仍是“全模块”）。
 - 课表：`normalizeSchedule` 对 `act==='self' && mod===CAMP_ALL_MODULE` 保留全模块（此前会归一化成力学）；schedule 编辑弹层为 self 追加“全科复习”按钮；setGroupSchedule/执行共用全模块逻辑（五科各 25% 基础，熟练+1，XP/压力照旧）。

@@ -2,7 +2,7 @@
 
 ## 目录
 
-共 **92 个 Node 测试**（编号到 96，19 / 23 / 33 / 42 为历史空号）＋ **6 个浏览器测试**。
+共 **93 个 Node 测试**（编号到 97，19 / 23 / 33 / 42 为历史空号）＋ **6 个浏览器测试**。
 
 | 文件 | 作用 |
 |---|---|
@@ -158,3 +158,4 @@ node tools/sim.mjs --seeds 5 --years 10 --max-groups 6 --actions 3 --detail 1
 | `94-exam-reweight.mjs` | v11 考纲降权：模块/风格权重、gen3/gen4成长倍率、决赛难度封顶（gen3 B/A、gen4 B、模拟考同步） |
 | `95-live-queue.mjs` | 同周多组考试进入直播队列：独立 examId/组别/entries、lastExam不覆盖队列 |
 | `96-review-all.mjs` | 全科复习：课表保存全模块复习并执行五科知识增长 |
+| `97-preview-reform.mjs` | 考纲预告模拟卷：预告年实验/新模块/新风格提前进入模拟与综合考 |

@@ -287,8 +287,10 @@
   /** 已解锁的进阶模块（实验操作 + 决赛专属模块），用于名单/详情 */
   function advancedModules() {
     const out = [];
-    if (experimentUnlocked()) out.push(EXPERIMENT.module);
-    trainableModules().forEach(m => { if (!MODULES.includes(m) && !out.includes(m)) out.push(m); });
+    const rg = reformInfo();
+    const introGen = Math.max(rg.gen || 1, rg.announced || 1, rg.trainGen || 1);
+    if (introGen >= EXPERIMENT.gen) out.push(EXPERIMENT.module);
+    EXTRA_MODULES.forEach(e => { if (e.gen <= introGen) out.push(e.id); });
     return out;
   }
   function moduleLabel(mod) {
@@ -1336,7 +1338,7 @@
 
         <div class="pf-cols">
           <div class="pf-col">
-            <div class="pf-label">五科（等级 / 进度 / 熟练 / 观测 · 记忆）</div>
+            <div class="pf-label">科目（等级 / 进度 / 熟练 / 观测 · 记忆）</div>
             <div class="pf-mods">${modRows}</div>
             <div class="pf-label">潜力${confirmed ? '' : ' <span class="pf-q">?</span>'}
               <button class="assess-btn" type="button" data-assess="${s.id}" ${assessDisabled(s) ? 'disabled' : ''} title="花 ${SCOUT.assessAttention} 点注意力看清他的上限与学习能力，不改变等级判断">潜力评估 −${SCOUT.assessAttention}⚡ −¥${SCOUT.assessMoney}</button>
@@ -1803,7 +1805,7 @@
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
           <div class="row-main">
-          <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">${studentPoints(s)} 分 · 本周 ${acts} 次 · 熟练 ${curProf} · 记忆 Lv${curLv}</small>${advHtml}</span>
+          <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">${studentPoints(s)} 分 · 本周 ${acts} 次 · 熟练 ${curProf} · 记忆 Lv${curLv}</small></span>
           ${renderStress(s)}
           <span class="gcell">
             <select class="gsel" data-move="${s.id}" ${(s.weekActs || 0) > 0 ? 'disabled' : ''}
@@ -1815,7 +1817,7 @@
           </span>
           </div>
           <div class="row-tags"><span class="tags-label">天赋</span>${renderTalents(s)}<span class="rcell">${renderRetireRisk(s)}</span></div>
-          <div class="mods">${MODULES.map(m => renderModCell(s, m)).join('')}</div>
+          <div class="mods">${MODULES.concat(advMods).map(m => renderModCell(s, m)).join('')}</div>
         </div>
       `;
     }).join('');

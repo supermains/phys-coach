@@ -2534,17 +2534,19 @@
     const diff = DIFFS[diffId] || DIFFS.prelim;
     const stage = diff.id;
     const o = opts || {};
-    const gen = reformInfo().gen;
-    const expOn = !o.noExperiment && experimentAvailable();
+    const rg0 = reformInfo();
+    const gen = rg0.gen;
+    const useGen = o.preview ? rg0.trainGen : gen;   // 模拟/综合考预告期代入下一代内容
+    const expOn = !o.noExperiment && (o.preview ? experimentUnlocked() : experimentAvailable());
     const pool = (modulePool && modulePool.length ? modulePool : MODULES);
     const weightStage = stage === 'final' ? 'nation' : stage;
     const stageWeights = MODULE_WEIGHTS[weightStage] || MODULE_WEIGHTS.prelim;
     const styleWeights = STYLE_WEIGHTS[weightStage] || STYLE_WEIGHTS.prelim;
-    const styles = examStyles().filter(st => styleWeights[st.id]);
+    const styles = (o.preview ? STYLE_DEFS.filter(st => (st.gen || 1) <= rg0.trainGen) : examStyles()).filter(st => styleWeights[st.id]);
     const pickModule = () => {
       const list = pool.filter(m => {
         const extra = EXTRA_MODULES.find(e => e.id === m);
-        if (extra) return stage === 'final' && extra.gen <= gen;
+        if (extra) return (stage === 'final' || o.preview) && extra.gen <= useGen;
         if (m === EXPERIMENT.module) return false;
         return true;
       });
@@ -2704,8 +2706,10 @@
     const isModule = a.exam === 'module';
     const diffId = uiState.diff;
     const diff = DIFFS[diffId] || DIFFS.prelim;
-    const pool = isModule ? [mod] : shuffle(MODULES);
-    const paper = makePaper(pool, diffId, { noExperiment: isModule });
+    const examRg = reformInfo();
+    const examMods = MODULES.concat(EXTRA_MODULES.filter(e => e.gen <= examRg.trainGen).map(e => e.id));
+    const pool = isModule ? [mod] : shuffle(examMods);
+    const paper = makePaper(pool, diffId, { noExperiment: isModule, preview: true });
     const maxScore = paperMax(paper);
     const takers = healthyStudents();
 
@@ -4430,15 +4434,18 @@
       byGrade.get(g).push(stu);
     });
 
-    const mockExpOn = experimentAvailable();
+    // v11.7：模拟考在考纲预告年（正式生效前1学年）即引入下一代实验/新模块/新风格
+    const mockExpOn = experimentUnlocked();
     const mockScale = mockExpOn ? FULL_MAX / EXAM_MAX : 1;
     const line = Math.round((MOCK_LINES[schoolTier()] || MOCK_LINES[0]) * mockScale);
     const excellentLine = line + Math.round(60 * mockScale);
+    const mockRg = reformInfo();
+    const mockPool = MODULES.concat(EXTRA_MODULES.filter(e => e.gen <= mockRg.trainGen).map(e => e.id));
     const groups = [];
     byGrade.forEach((list, grade) => {
       const counts = list.map(stu => stu.mockCount || 0).sort((a, b) => a - b);
       const diff = mockDiffByCount(counts[Math.floor(counts.length / 2)] || 0);
-      const paper = makePaper(shuffle(MODULES), diff, {});
+      const paper = makePaper(shuffle(mockPool), diff, { preview: true });
       const paperMaxNow = paperMax(paper);
       const entries = list.map(stu => {
         stu.mockCount = (stu.mockCount || 0) + 1;
@@ -4452,7 +4459,7 @@
           rankTotal: ind.total,
           parts: res.parts,
           qs: withTags(stu, res.questions),
-          expected: expectedScoreFor(stu, MODULES, diff, paperMaxNow)
+          expected: expectedScoreFor(stu, mockPool, diff, paperMaxNow)
         };
       });
 
