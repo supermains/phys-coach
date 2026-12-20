@@ -1,11 +1,7 @@
   const U = window.GameUI;
-  // 主题开关：默认现代清爽主题；?theme=8bit 强制像素主题（?theme=paper 兼容旧链接）
-  try {
-    const t = new URLSearchParams(location.search).get('theme');
-    if (t === 'paper') document.documentElement.removeAttribute('data-theme');
-    else if (t === '8bit') document.documentElement.setAttribute('data-theme', '8bit');
-  } catch (e) {}
-  // 配色：?palette=xxx 优先，其次本地记忆（modern 主题生效；8bit 固定配色）
+  // 主题：现代清爽主题（已移除旧 8bit/paper 主题切换；旧链接参数会被忽略）
+  try { document.documentElement.removeAttribute('data-theme'); } catch (e) {}
+  // 配色：?palette=xxx 优先，其次本地记忆
   try {
     const validPal = ['blue', 'teal', 'green', 'warm', 'violet', 'ink'];
     const p = new URLSearchParams(location.search).get('palette');

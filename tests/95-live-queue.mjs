@@ -20,6 +20,14 @@ check(new Set(st.weekExams.map(e=>e.examId)).size===2, '两场考试 examId 应�
 check(st.weekExams.map(e=>e.groupId).join(',')==='g1,g2', '考试队列应按执行顺序记录组别');
 check(st.lastExam && st.lastExam.examId===st.weekExams[1].examId, 'lastExam 应仍指向最后一场');
 check(st.weekExams.every(e=>Array.isArray(e.entries)&&e.entries.length>0&&Array.isArray(e.paper)), '考试记录缺少 entries/paper，无法回放');
+// 主页成绩卡：同周两场都要显示，且得分细则默认收起
+{
+  const html=sb.window.GameUI.renderExamCard();
+  check((html.match(/class="exam-block"/g)||[]).length===2, '主页成绩卡应显示两场考试，实际 '+(html.match(/class="exam-block"/g)||[]).length);
+  check(html.includes('1 组') && html.includes('2 组'), '主页成绩卡缺少组别区分');
+  check((html.match(/<details class="exam-detail">/g)||[]).length===2, '每场考试应有默认收起的得分细则', (html.match(/<details/g)||[]).length);
+  check((html.match(/data-live-replay=/g)||[]).length===2, '两场考试都应能回看直播');
+}
 // 模拟高三退队后的过滤原则（自动直播 filters entries to current students）
 st.students=st.students.filter(s=>s.groupId!=='g2');
 const alive=st.weekExams[1].entries.filter(en=>st.students.some(s=>s.id===en.sid));

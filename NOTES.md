@@ -4,6 +4,11 @@
 
 **读完这一份就能接着改。**
 
+**v11.8 8bit 残留清理 + 全员同屏直播 + 主页成绩卡多场紧凑显示（2026-12-20，已实现）**：
+- 8bit清理：删除全部 `[data-theme="8bit"]` CSS（约216条规则）、`?theme=8bit/paper` 启动逻辑、Cubic 11/Ark Pixel 字体加载、像素化 `image-rendering`、标题页像素插画与“8-BIT”徽章；新增 `assets/logo/logo-modern.svg` 用于顶栏/favicon/标题页；校园图标从 crispEdges 像素 SVG 改线性图标。学生档案弹窗、标题页、邀请/灵感、招募/关系、成绩/成就/路线/评估、课表/自动推进弹窗、顶栏/状态条/时间条等旧硬边框/硬投影/暖纸底统一用现代主题覆盖；旧像素资产文件仍在 assets 但 UI 不再引用。
+- 考试直播：`renderLiveOverlay` 改为全员同屏 `.lp-grid`（每生一张紧凑卡），显示实时名次/总分/当前题/思考时间、所有大题得分进度条（T1..Tn/实验），只展开当前大题小问；不再只显示焦点学生。日志仍为底部关键战报，可展开完整。
+- 主页成绩卡：`renderExamCard` 按 `lastExam.week` 从 `state.weekExams` 收集同周所有独立考试（加 mock/lastExam 去重），每场独立 `.exam-block`（标题+组别+人数+回看直播）；默认只显示姓名/总分（模拟考另显示名次与达标线），`paper`/qchips/每题明细收进原生 `<details class="exam-detail">`，每场单独回看直播。
+- 测试：tests/82 改为现代Logo/无8bit残留断言；tests/95 增加主页两场考试/2个details/2个回看按钮；冒烟渲染确认 4 人考试=4张allcard、两场考试=2 blocks/8 compact rows/2 details；全量 **93/93**。
 **v11.7 学生界面进阶模块 + 考纲预告期模拟/综合考（2026-12-20，已实现）**：
 - 学生名单（`renderRoster`）的 `.mods` 改为 `MODULES.concat(advMods)`，不止渲染五科；档案弹窗标题改“科目”。`advancedModules()` 改为按 `reformInfo().trainGen`（正式/预告）展示：gen2预告起显示实验操作，gen3/gen4预告起显示理论力学/统计力学/电动力学/量子力学；不再受“有没有外校教练”限制（训练门槛仍独立）。移除名单姓名下重复的 `stu-extra` 小字。
 - 模拟/综合考预览（`preview:true`）：`makePaper` 用 `trainGen` 代替 `gen`；预告期实验按 `experimentUnlocked()` 计入、新模块允许在模拟考各难度出现、新风格进入 style 池；`doExam`（综合考/模块考）全科池加入 `gen<=trainGen` 的模块并 preview；`runMockExam` 用 `mockPool=MODULES+已预告EXTRA`，`mockExpOn=experimentUnlocked()`，达标线按400分制缩放，expected用mockPool；正式比赛/邀请赛不传 preview，不提前。

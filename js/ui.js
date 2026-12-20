@@ -32,7 +32,7 @@
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
 
-  /* ===== 配色方案（现代主题用；像素主题固定配色） ===== */
+  /* ===== 配色方案 ===== */
   const PALETTES = [
     { id: 'blue',   name: '蓝白', desc: '清爽校园蓝（默认）',      sw: ['#f2f4f8', '#ffffff', '#2f6fed', '#0f172a', '#eef3fe'] },
     { id: 'teal',   name: '青碧', desc: '冷静青绿，久看不累',      sw: ['#edf4f4', '#ffffff', '#0e8a89', '#0f172a', '#e6f5f4'] },
@@ -68,7 +68,7 @@
       <div class="pal-backdrop" data-palette-close="1"></div>
       <div class="pal-panel" role="dialog" aria-modal="true" aria-label="配色方案">
         <div class="card-head"><span class="card-title">配色方案</span><button class="btn-ghost" type="button" data-palette-close="1">关闭</button></div>
-        <div class="pal-note">选择后立即生效并记住；像素主题（?theme=8bit）使用固定配色。</div>
+        <div class="pal-note">选择后立即生效并记住；所有界面统一使用现代主题。</div>
         <div class="pal-grid">${opts}</div>
         <div class="pal-foot"><button class="btn-ghost" type="button" data-palette-close="1">完成</button></div>
       </div>
@@ -3082,12 +3082,12 @@
     return CONTESTS.map(c => ({ c, w: contestWeek(c) })).filter(x => x.w >= state.week).sort((a, b) => a.w - b.w)[0] || null;
   }
 
-  /* 抽象像素符号（不用汉字）：训练=播放三角 / 教学=书页 / 行政=楼宇 / 赛场=旗帜 */
+  /* 现代线性图标：物竞教室 / 教学楼 / 行政楼 / 赛场 */
   const CAMPUS_ICONS = {
-    coach: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 2h2v8H3zM5 3h2v6H5zM7 4h2v4H7zM9 5h1v2H9z"/></svg>',
-    academic: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M1 2h4v8H1zM7 2h4v8H7zM5 4h2v5H5zM2 3h2v1H2zM2 5h2v1H2zM2 7h2v1H2zM8 3h2v1H8zM8 5h2v1H8zM8 7h2v1H8z"/></svg>',
-    admin: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 2h8v2H2zM2 4h2v6H2zM8 4h2v6H8zM5 5h2v5H5zM1 10h10v1H1z"/></svg>',
-    contest: '<svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M2 1h2v10H2zM4 2h6v1H4zM4 3h5v2H4zM4 5h3v1H4z"/></svg>'
+    coach: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="12" rx="2"/><path d="m8 8 3 2-3 2z"/><path d="M8 20h8M12 16v4"/></svg>',
+    academic: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>',
+    admin: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V5l8-3 8 3v15"/><path d="M2 20h20M8 8h2M14 8h2M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>',
+    contest: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5h12l-2.5 3.5L17 12H5"/><path d="M3 21h7"/></svg>'
   };
   function renderCampus() {
     const tab = uiState.tab;
@@ -3534,50 +3534,41 @@
       const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四', '五'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
       return '<div class="lp-q ' + cls + (isExp ? ' exp' : ' th') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
     };
-    const focusRow = rows.find(r => r.st.sid === liveSession.focusSid) || rows[0];
-    const statusOf = (st, fr) => {
-      if (fr.done) return '考试结束';
-      const cur = fr.cur ? (st.qs || []).find(q => q.no === fr.cur) : null;
-      if (cur) return 'T' + cur.no + ' ' + esc(cur.module || '');
-      return fr.checking ? '检查中' : '审题中';
-    };
-    const rankHtml = rows.map(({ st, rank, fr }) => {
-      const cur = fr.cur ? (st.qs || []).find(q => q.no === fr.cur) : null;
-      const ongoing = cur && cur.parentNo ? ('T' + cur.no) : '';
-      return '<button class="lp-rankrow' + (focusRow && st.sid === focusRow.st.sid ? ' on' : '') + '" type="button" data-live-focus="' + esc(st.sid) + '">'
-        + '<span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-mini">' + statusOf(st, fr) + '</span><span class="lp-rank-score">' + (fr.score || 0) + '</span></button>';
-    }).join('');
-    let focusHtml = '';
-    if (focusRow) {
-      const st = focusRow.st, fr = focusRow.fr, rank = focusRow.rank;
+    const cards = rows.map(({ st, rank, fr }) => {
       const allQs = st.qs || [];
       const cur = fr.cur ? allQs.find(q => q.no === fr.cur) : null;
       const totalPts = allQs.reduce((n, q) => n + (q.points || 0), 0);
       const now = fr.done ? '<span class="lp-done">考试结束</span>'
         : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查试卷中…</span>' : '<span class="lp-wait">审题中…</span>'));
+      const think = (!fr.done && cur) ? '<span class="lp-think">已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分</span>' : '';
       const groups = new Map();
       allQs.forEach(q => { if (!groups.has(q.parentNo)) groups.set(q.parentNo, []); groups.get(q.parentNo).push(q); });
-      const bigRows = [...groups.entries()].map(([parentNo, g], idx) => {
-        const isExp = g[0].section === 'experiment';
+      let expIdx = 0;
+      let curSub = '';
+      const pills = [];
+      groups.forEach((g) => {
+        const isExp = g[0].section === 'experiment' || g[0].module === expMod;
+        const ei = isExp ? expIdx++ : -1;
         const got = g.reduce((n, q) => n + (fr.qScores[q.no] || 0), 0);
         const pts = g.reduce((n, q) => n + (q.points || 0), 0);
-        const active = cur && cur.parentNo === parentNo;
-        const label = isExp ? '实验' + ['一', '二', '三', '四', '五'][idx - (groups.size - (isExp ? 1 : 0))] || '实验' : 'T' + parentNo;
-        const subs = active ? '<div class="lp-focus-sub">' + g.map((q, qi) => cell(q, fr, isExp ? qi : -1)).join('') + '</div>' : '';
-        return '<div class="lp-bigrow' + (active ? ' now' : '') + '"><span class="lp-biglabel">' + esc(isExp ? '实验' : 'T' + parentNo) + '</span><span class="lp-bigmod">' + esc(g[0].module || '') + '</span><span class="lp-bigscore">' + got + '<small>/' + pts + '</small></span></div>' + subs;
-      }).join('');
+        const active = cur && cur.parentNo === g[0].parentNo;
+        const done = got >= pts && !active;
+        const label = isExp ? ('实验' + ['一', '二', '三', '四', '五'][ei]) : ('T' + g[0].parentNo);
+        pills.push('<span class="lp-pill' + (active ? ' now' : '') + (done ? ' done' : '') + '" title="' + esc(g[0].module || '') + '">' + label + ' <b>' + got + '</b>/' + pts + '</span>');
+        if (active) curSub = '<div class="lp-now-sub">' + g.map((q, qi) => cell(q, fr, isExp ? qi : -1)).join('') + '</div>';
+      });
       const triggered = (st.talents || []).filter(id => { const tt = liveTalentTrig(st, id); return tt !== null && tt <= t; }).map(id => {
         const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
         return T ? '<span class="lp-tal on' + (T.good ? '' : ' neg') + '" title="' + esc(T.name) + '：' + esc(T.desc) + '">' + esc(T.short) + '</span>' : '';
       }).join('');
-      const think = (!fr.done && cur) ? '<span class="lp-think">已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分</span>' : '';
-      focusHtml = '<div class="lp-card lp-focus' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
+      return '<div class="lp-card lp-allcard' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
         + '<div class="lp-top"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
         + '<div class="lp-now">' + now + think + '</div>'
-        + '<div class="lp-biglist">' + bigRows + '</div>'
+        + '<div class="lp-pills">' + pills.join('') + '</div>'
+        + curSub
         + (triggered ? '<div class="lp-tals">' + triggered + '</div>' : '')
         + '</div>';
-    }
+    }).join('');
     const allLogs = rs.logs.filter(l => l.tick <= t);
     const keyTypes = new Set(['full', 'good', 'bad', 'talent', 'skip', 'adjust', 'sys']);
     let shownLogs = liveSession.showAllLog ? allLogs.slice(-80) : allLogs.filter(l => keyTypes.has(l.type)).slice(-8);
@@ -3589,7 +3580,7 @@
     }).join('');
     const canReveal = revealAvailable();
     return '<div class="live-overlay">'
-      + '<div class="live-panel live-simple" role="dialog" aria-modal="true" aria-label="' + esc(rs.title) + ' 直播">'
+      + '<div class="live-panel live-simple live-all-panel" role="dialog" aria-modal="true" aria-label="' + esc(rs.title) + ' 直播">'
       + '<div class="live-head"><span class="live-badge"><i></i>直播中</span><span class="live-phase' + (ses.kind === 'experiment' ? ' exp' : '') + '">' + esc(ses.name) + '</span>'
       + '<div class="live-titlebox"><div class="live-title">' + esc(rs.title) + ' · ' + kindLabel + '</div><div class="live-sub">' + subParts.join(' · ') + '</div></div>'
       + '<div class="live-head-right"><span class="live-clock">已考 ' + liveTimeStr(t, true) + '</span>'
@@ -3597,8 +3588,7 @@
       + '<button class="btn-ghost live-ctl" type="button" data-live-speed="' + (liveSession.speed === 1 ? 2 : liveSession.speed === 2 ? 4 : 1) + '" title="切换直播速度">' + liveSession.speed + '×</button>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button></div></div>'
       + '<div class="live-progress"><div class="live-bar' + (ses.kind === 'experiment' ? ' exp' : '') + '"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(ses.durationMin / 2) + ' 分</span><span>' + ses.durationMin + ' 分</span></div></div>'
-      + '<div class="live-body live-body-v2"><div class="live-left"><div class="live-sec">实时排名 <span>' + esc(ses.name) + ' · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮</span></div><div class="live-ranklist">' + rankHtml + '</div></div>'
-      + '<div class="live-right"><div class="live-sec">焦点学生 <span>点击左侧排名切换</span></div>' + (focusHtml || '<div class="lp-card">暂无考生</div>') + '</div></div>'
+      + '<div class="live-all-wrap"><div class="live-sec">全员考试过程 <span>' + rows.length + ' 人同屏 · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮</span></div><div class="lp-grid">' + (cards || '<div class="lp-card">暂无考生</div>') + '</div></div>'
       + '<div class="live-log-panel"><div class="live-sec">关键战报 <button class="link-btn" type="button" data-live-log-toggle="1">' + (liveSession.showAllLog ? '收起完整日志' : '展开完整日志') + '</button></div><div class="live-log live-log-v2" id="liveLog">' + logs + '</div></div>'
       + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩。</span>'
       + '<button class="btn-ghost" type="button" data-live-never="1">以后不再自动播放</button>'
@@ -3695,13 +3685,9 @@
     const curPal = paletteNow();
     return `<div class="start-overlay" role="dialog" aria-modal="true" aria-label="标题页">
       <div class="start-panel">
-        <div class="start-art-wrap">
-          <img class="start-art" src="assets/art/title-scene.png" alt="晚自习的物理竞赛教室：教练在黑板前讲课，学生在课桌前做题" draggable="false">
-          <div class="start-badge">8-BIT · 物理竞赛经营</div>
-        </div>
         <div class="start-body">
           <div class="start-brand">
-            <img class="start-logo" src="assets/logo/logo-256.png" width="72" height="72" alt="" draggable="false">
+            <img class="start-logo" src="assets/logo/logo-modern.svg" width="60" height="60" alt="" draggable="false">
             <div class="start-brand-text">
               <div class="start-kicker">PHYSICS OLYMPIAD COACH</div>
               <h1 class="start-title">物理竞赛教练模拟器</h1>
@@ -5157,88 +5143,99 @@
   }
 
   function renderExamCard() {
-    const e = state.lastExam;
-    if (!e) return '';
+    const latest = state.lastExam;
+    if (!latest) return '';
+    // v11.8：同周可能存在多场独立考试（多个组的综合/模块考，或模拟考+手动考试）
+    const week = latest.week;
+    const list = [];
+    const seen = new Set();
+    const addExam = x => {
+      if (!x) return;
+      const k = x.examId || (x.kind + ':' + x.week + ':' + (x.title || '') + ':' + ((x.entries || []).length));
+      if (seen.has(k)) return;
+      seen.add(k);
+      list.push(x);
+    };
+    (state.weekExams || []).forEach(x => { if (x && x.week === week) addExam(x); });
+    if (latest.kind === 'mock' || !list.length || !list.some(x => x.examId && x.examId === latest.examId)) addExam(latest);
 
-    const paper = Array.isArray(e.paper) ? e.paper : [];
-    const paperLine = paperSummaryLine(paper);
-    const chips = paper.length
-      ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
-      : '';
-
-    // 每题风格：答题卡的 scores 里不带 style，用同一张卷的 paper 按题号补（旧存档没有 paper 时自动省略）
     const qp = (en, paperArr) => {
       const styleByNo = {};
       (Array.isArray(paperArr) ? paperArr : []).forEach(q => { if (q && q.style) styleByNo[q.no] = q.style; });
-      const list = Array.isArray(en.qs) ? en.qs : [];
-      if (list.length) return list.map(q => qChipHtml(q, styleByNo[q.no])).join('');
+      const qs = Array.isArray(en.qs) ? en.qs : [];
+      if (qs.length) return qs.map(q => qChipHtml(q, styleByNo[q.no])).join('');
       return (en.parts || []).map(p => `<span class="qchip">${p.module} ${p.score}/${p.points}</span>`).join('');
     };
+    const chipsHtml = paper => paper.length
+      ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
+      : '';
+    const paperLineOf = paper => paperSummaryLine(paper);
 
-    let body;
+    const detailList = (entries, paper, withGain) => (entries || []).map(en => `
+      <div class="contest-item">
+        <div class="ci-name">${esc(en.name)}</div>
+        <div class="ci-qs">${qp(en, paper)}${withGain ? `<span class="ci-xp">折算 <b class="up">+${en.gain} XP</b>${en.profGain ? ` · 熟练 <b class="up">+${en.profGain}</b>` : ''}${en.styleGain ? ` · 风格 <b class="up">+${en.styleGain}</b>` : ''}</span>` : ''}</div>
+        <div class="ci-score"><b>${en.total}</b></div>
+      </div>`).join('');
 
-    if (e.kind === 'mock') {
-      const groups = Array.isArray(e.groups) ? e.groups : [];
-      body = groups.map(g => {
-        const paper = Array.isArray(g.paper) ? g.paper : [];
-        const paperLine = paperSummaryLine(paper);
-        const chips = paper.length
-          ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
-          : '';
-        const line = typeof g.line === 'number' ? g.line : Math.round((MOCK_LINES[schoolTier()] || MOCK_LINES[0]) * (paperMax(paper) / EXAM_MAX));
-        const excellentLine = typeof g.excellentLine === 'number' ? g.excellentLine : line + Math.round(60 * (paperMax(paper) / EXAM_MAX));
-        const rows = g.entries.map(en => `
-          <div class="contest-item">
-            <div class="ci-name">${esc(en.name)}${typeof en.rank === 'number' ? `<span class="ci-rank">全省第 ${en.rank}</span>` : ''}</div>
-            <div class="ci-qs">${qp(en, g.paper)}</div>
-            <div class="ci-score"><b>${en.total}</b></div>
-          </div>`).join('');
-
-        const rankDeltaTxt = (typeof g.rank === 'number')
-          ? (g.rankDelta === null || g.rankDelta === undefined
-              ? ' <span class="note">首次</span>'
+    const blockOf = e => {
+      if (e.kind === 'mock') {
+        const groups = Array.isArray(e.groups) ? e.groups : [];
+        const mockBody = groups.map(g => {
+          const paper = Array.isArray(g.paper) ? g.paper : [];
+          const line = typeof g.line === 'number' ? g.line : Math.round((MOCK_LINES[schoolTier()] || MOCK_LINES[0]) * (paperMax(paper) / EXAM_MAX));
+          const excellentLine = typeof g.excellentLine === 'number' ? g.excellentLine : line + Math.round(60 * (paperMax(paper) / EXAM_MAX));
+          const rankDeltaTxt = (typeof g.rank === 'number')
+            ? (g.rankDelta === null || g.rankDelta === undefined ? ' <span class="note">首次</span>'
               : g.rankDelta > 0 ? ` <b class="up">↑${g.rankDelta}</b>` : g.rankDelta < 0 ? ` <b class="down">↓${-g.rankDelta}</b>` : ' <span class="note">持平</span>')
-          : '';
-        return `
-          <div class="mock-group">
-            <div class="exam-banner ${g.pass ? 'ok' : 'flat'}">
-              <b>${g.grade} · ${DIFFS[g.diff].name}</b>${typeof g.rank === 'number' ? ` · 全省最好 <b>${esc(g.rankName || '—')}</b> 第 <b>${g.rank} / ${g.rankTotal}</b>` : ''}${rankDeltaTxt}
-              <br><span class="note">本年级平均 ${g.avg} / ${paperMax(paper)}（只用于达标奖励）· 达标线 ${line} · 优秀线 ${excellentLine}</span>
-              <br>${g.excellent
-                ? `优秀 <b class="up">+¥${MOCK_BONUS_EXCELLENT}</b>`
-                : g.pass
-                  ? `达标 <b class="up">+¥${MOCK_BONUS}</b>`
-                  : '未达标，不扣经费'}
+            : '';
+          const compact = (g.entries || []).map(en => `
+            <div class="exam-c-row">
+              <span class="exam-c-name">${esc(en.name)}</span>
+              ${typeof en.rank === 'number' ? `<span class="exam-c-rank">全省第 ${en.rank}</span>` : ''}
+              <span class="exam-c-score"><b>${en.total}</b><small>/${paperMax(paper)}</small></span>
+            </div>`).join('');
+          return `<div class="mock-group">
+            <div class="exam-block-subhead"><b>${g.grade} · ${DIFFS[g.diff].name}</b>
+              ${typeof g.rank === 'number' ? `<span class="exam-c-meta">最好 ${esc(g.rankName || '—')} · 全省第 ${g.rank} / ${g.rankTotal}${rankDeltaTxt}</span>` : ''}
             </div>
-            <div class="paper-line">${paperLine}</div>
-            ${chips}
-            <div class="contest-list">${rows}</div>
+            <div class="exam-c-note">平均 <b>${g.avg}</b>/${paperMax(paper)} · 达标线 ${line} · 优秀线 ${excellentLine} · ${g.excellent ? `优秀 <b class="up">+¥${MOCK_BONUS_EXCELLENT}</b>` : g.pass ? `达标 <b class="up">+¥${MOCK_BONUS}</b>` : '未达标，不扣经费'}</div>
+            <div class="exam-compact-list">${compact || '<span class="muted">无成绩</span>'}</div>
+            <details class="exam-detail"><summary>查看得分细则</summary>
+              <div class="paper-line">${paperLineOf(paper)}</div>${chipsHtml(paper)}
+              <div class="contest-list">${detailList(g.entries || [], paper, false)}</div>
+            </details>
           </div>`;
-      }).join('');
-
-    } else {
-      const rows = e.entries.map(en => `
-        <div class="contest-item">
-          <div class="ci-name">${esc(en.name)}</div>
-          <div class="ci-qs">${qp(en, e.paper)}<span class="ci-xp">折算 <b class="up">+${en.gain} XP</b>${en.profGain ? ` · 熟练 <b class="up">+${en.profGain}</b>` : ''}${en.styleGain ? ` · 风格 <b class="up">+${en.styleGain}</b>` : ''}</span></div>
-          <div class="ci-score"><b>${en.total}</b></div>
-        </div>
-      `).join('');
-
-      body = `
-        <div class="paper-line">${paperLine}</div>
-        ${chips}
-        <div class="contest-list">${rows}</div>
-      `;
-    }
+        }).join('');
+        return `<div class="exam-block"><div class="exam-block-head"><span class="exam-block-title">${esc(e.title || '模拟考')}</span><span class="exam-block-meta">${weekInfo(e.week).label} · ${groups.length} 个年级</span></div>${mockBody}</div>`;
+      }
+      const paper = Array.isArray(e.paper) ? e.paper : [];
+      const compact = (e.entries || []).map(en => `
+        <div class="exam-c-row">
+          <span class="exam-c-name">${esc(en.name)}</span>
+          <span class="exam-c-score"><b>${en.total}</b><small>/${paperMax(paper)}</small></span>
+        </div>`).join('');
+      const replay = (Array.isArray(e.entries) && e.entries.length && paper.length && Engine.api.buildLiveReplay)
+        ? ` <button class="link-btn" type="button" data-live-replay="${examLiveKey(e)}">回看直播过程</button>` : '';
+      const groupTag = e.groupName ? ` <span class="exam-block-group">${esc(e.groupName)}</span>` : '';
+      return `<div class="exam-block">
+        <div class="exam-block-head"><span class="exam-block-title">${esc(e.title || (e.kind === 'module' ? '模块考试' : '综合考试'))}${groupTag}</span>
+          <span class="exam-block-meta">${DIFFS[e.diff] ? DIFFS[e.diff].name + ' · ' : ''}${(e.entries || []).length} 人${replay}</span></div>
+        <div class="exam-compact-list">${compact || '<span class="muted">无成绩</span>'}</div>
+        <details class="exam-detail"><summary>查看得分细则</summary>
+          <div class="paper-line">${paperLineOf(paper)}</div>${chipsHtml(paper)}
+          <div class="contest-list">${detailList(e.entries || [], paper, true)}</div>
+        </details>
+      </div>`;
+    };
 
     return `
       <div class="card">
         <div class="card-head">
-          <span class="card-title">考试成绩 <span class="kind-badge ${e.kind === 'mock' ? 'mock' : 'manual'}">${e.kind === 'mock' ? '模拟考' : '手动考试'}</span></span>
-          <span class="card-note">${esc(e.title)} · ${weekInfo(e.week).label}${(e.kind !== 'mock' && Array.isArray(e.entries) && e.entries.length && Array.isArray(e.paper) && e.paper.length && Engine.api.buildLiveReplay) ? ` <button class="link-btn" data-live-replay="${examLiveKey(e)}" type="button">回看过程</button>` : ''}</span>
+          <span class="card-title">考试成绩 <span class="kind-badge ${list.length > 1 ? 'manual' : (latest.kind === 'mock' ? 'mock' : 'manual')}">${list.length > 1 ? `本周 ${list.length} 场` : (latest.kind === 'mock' ? '模拟考' : '手动考试')}</span></span>
+          <span class="card-note">默认只看总分；题目与得分细则点「查看得分细则」展开</span>
         </div>
-        <div class="exam-body">${body}</div>
+        <div class="exam-body">${list.map(blockOf).join('')}</div>
       </div>
     `;
   }
