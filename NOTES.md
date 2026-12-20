@@ -4,6 +4,12 @@
 
 **读完这一份就能接着改。**
 
+**v11.20 全面Bug排查与修复（2026-12-20，已实现）**：
+- 读档失败保护：`main.js` 启动流程若发现旧 main/bak 存在但 `load()` 失败，标记 `uiState.loadFailed`，**跳过启动时自动 save**，不再用新 state 覆盖原始存档；`loadFromKey` 对 `isValidSave` 失败也保存 `.corrupt`；标题页显示红字警告。全科复习等 UI 选择本就不入档，clear flag 在继续/新开局时处理。
+- 空名单 NaN：`avgStress()` 在 0 学生时返回 0，不再显示 NaN；空名单 UI 渲染冒烟通过。
+- 过期 footer 文案：`renderFoot` 仍写“每月模拟考/达标奖”，改为“月度成长评审；旧模拟考已停用；想检测水平手动综合考/模块考或邀请赛”。
+- 直播 pointer hold 增加 window blur 释放，避免切窗时 timer 卡住。
+- 新增 `tests/99-bug-audit.mjs`（空名单压力0、坏档保留不覆盖 + `.corrupt` + loadFailed 提示）；全量 **95/95**；额外无头全界面渲染覆盖 coach/academic/admin 全部子页、所有 help 章节、profile/schedule/palette/seed/clock 弹窗、全部动作类型、30 周推进、gen4 晚局、空名单与 startScreen：0 报错。
 **v11.19 手动考试收益上调设计（2026-12-20，已实现）**：
 - 问题：手动综合/模块考 2 体力+考试费，原基础 XP 仅 60/80/100，B 档复赛约 67 XP，低于两次知识课；且手续费/热度，几乎纯负收益。
 - 调整：`DIFFS.base` 60/80/100 → **90/120/150**（+50%），保留 55% 得分率 fit 峰值、难度匹配/学习能力、题目熟练/风格与观测证据、考试费和热度；不改开销/体力，不恢复自动模拟考。

@@ -24,6 +24,8 @@
     }
     freshSeed = params.get('fresh') === '1' && urlSeed !== null;
   } catch (e) {}
+  let hadSaveBefore = false;
+  try { hadSaveBefore = !!(localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_BAK_KEY)); } catch (e) {}
   let freshStarted = false;
   if (freshSeed) {
     const key = typeof SAVE_KEY !== 'undefined' ? SAVE_KEY : 'phys-coach-sim-v1';
@@ -35,6 +37,13 @@
     loaded = load();
   }
   state = loaded || newState();
+  if (!loaded && !freshStarted && hadSaveBefore) {
+    // 读档失败时保留原始存档：不要立刻用新 state 覆盖 main/备份
+    uiState.loadFailed = true;
+    try { if (typeof console !== 'undefined' && console.warn) console.warn('[存档] 读取失败，已保留原始存档，未自动覆盖。'); } catch (e) {}
+  } else {
+    uiState.loadFailed = false;
+  }
   if (window.GameEngine && GameEngine.api.ensureSchools) GameEngine.api.ensureSchools();
   // 挑战链接只强制开局一次：去掉 fresh 参数，之后刷新正常读档
   if (freshStarted) {
@@ -61,7 +70,8 @@
   }
   // 首次访问（没有存档、也不是挑战链接）：先显示标题页
   if (!loaded && !freshStarted && !deepHelp) uiState.startScreen = true;
-  save();
+  // 有旧档却读失败时跳过这次自动 save，避免一启动就把旧 main 覆盖成空档
+  if (loaded || !hadSaveBefore || freshStarted) save();
   if (typeof U.markLiveSeen === 'function') U.markLiveSeen();
   U.renderFoot();
   U.render();

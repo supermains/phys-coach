@@ -2011,7 +2011,8 @@
       act: 'self', mod: '力学', sid: 's1', groupId: 'g1', diff: 'prelim', campDiff: 'C',
       drillMode: 'combo', drillStyle: 'auto', drillSingleAuto: false, drillStyleAutoModule: false, campType: 'module', campStyle: 'est',
       scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false, seedModalOpen: false,
-      recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null, startScreen: false, reformOpen: false, paletteOpen: false
+      recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null, startScreen: false, reformOpen: false, paletteOpen: false,
+      loadFailed: false
     };
   }
 
@@ -2024,7 +2025,7 @@
     if (typeof u.textbookStudyOpen !== 'boolean') u.textbookStudyOpen = false;
     if (u.textbookStudyBook === undefined) u.textbookStudyBook = null;
     if (!ACTS[u.act]) u.act = 'self';
-    if (!MODULES.includes(u.mod)) u.mod = '力学';
+    if (!MODULES.includes(u.mod) && !(u.act === 'self' && u.mod === CAMP_ALL_MODULE)) u.mod = '力学';
     if (!DIFFS[u.diff]) u.diff = 'prelim';
     if (!TIERS.includes(u.campDiff)) u.campDiff = 'C';
     if (!DRILL_MODES[u.drillMode]) u.drillMode = 'combo';
@@ -6634,11 +6635,15 @@
       const raw = localStorage.getItem(key);
       if (!raw) return null;
       let obj = JSON.parse(raw);
-      if (!isValidSave(obj)) return null;
+      if (!isValidSave(obj)) {
+        // 无效存档也保留原文，避免启动时被新档覆盖后无法排查/恢复
+        try { localStorage.setItem(key + '.corrupt', raw); } catch (e2) {}
+        return null;
+      }
       obj = migrate(obj);
       obj.ui = obj.ui || {};
       if (!ACTS[obj.ui.act]) obj.ui.act = 'self';
-      if (!MODULES.includes(obj.ui.mod)) obj.ui.mod = '力学';
+      if (!MODULES.includes(obj.ui.mod) && !(obj.ui.act === 'self' && obj.ui.mod === CAMP_ALL_MODULE)) obj.ui.mod = '力学';
       if (!DIFFS[obj.ui.diff]) obj.ui.diff = 'prelim';
       if (!TIERS.includes(obj.ui.campDiff)) obj.ui.campDiff = 'C';
       if (!obj.heat || typeof obj.heat !== 'object') obj.heat = {};

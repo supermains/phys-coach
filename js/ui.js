@@ -312,6 +312,7 @@
   }
 
   function avgStress() {
+    if (!state.students.length) return 0;
     return Math.round(state.students.reduce((sum, s) => sum + s.stress, 0) / state.students.length);
   }
 
@@ -3707,6 +3708,7 @@
             </div>
           </div>
           <p class="start-tagline">从县中起步，用三年带出一支省队。<br>每周 3 点体力，训练、考试、比赛、招生，全由你决定。</p>
+          ${uiState.loadFailed ? '<div class="start-load-warn">读取旧存档失败：原始存档已保留，本次没有自动覆盖。请检查浏览器站点数据，或尝试备份/损坏存档文件。</div>' : ''}
           <div class="start-actions">
             <button class="start-btn primary" type="button" data-start-continue="1">${hasSave ? '继续游戏' : '进入游戏'}</button>
             <button class="start-btn" type="button" data-start-new="1">新开一局（20 年）</button>
@@ -4534,6 +4536,7 @@
     document.addEventListener('pointerup', releaseLivePointerHold, true);
     document.addEventListener('pointercancel', releaseLivePointerHold, true);
     document.addEventListener('blur', releaseLivePointerHold);
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('blur', releaseLivePointerHold);
   }
 
   document.addEventListener('click', function (e) {
@@ -4671,10 +4674,10 @@
         if (m) m.open = false;
         uiState.startScreen = true; uiState.helpOpen = false; render(); return;
       }
-      if (el.dataset.startContinue) { uiState.startScreen = false; uiState.helpOpen = false; render(); return; }
+      if (el.dataset.startContinue) { uiState.startScreen = false; uiState.helpOpen = false; uiState.loadFailed = false; render(); return; }
       if (el.dataset.startNew) {
         const yes = typeof confirm === 'function' ? confirm('新开一局会覆盖当前存档，继续？') : true;
-        if (yes) { resetGame(); resetLive(); uiState.startScreen = false; render(); }
+        if (yes) { resetGame(); resetLive(); uiState.startScreen = false; uiState.loadFailed = false; render(); }
         return;
       }
       if (el.dataset.startNew10) {
@@ -5162,7 +5165,7 @@
       `单人行动时其余人会顺带自习（收益低、不额外耗体力）。周结算时压力 <b>超过 ${STRESS_MAX}</b> 会病倒；压力 >=${STRESS_HIGH} 时学习收益打八折。` +
       `考试是<b>全队同考一张卷</b>（理论 5~8 道综合大题、满分 320；实验解锁后综合卷再加实验 80、总分 400），可选预赛 / 复赛 / 决赛；` +
       `收益看“难度与水平的匹配度”，考得太顺或考崩了都不长进，考崩还会额外加压。<b>同一档同一模块连续买卷会涨价</b>：预赛会逐渐稳定、复赛近线性、决赛越涨越快，停手后按档位缓慢回落。` +
-      `模拟考每个月一次，按年级分卷：每届第 1~4 次预赛、第 5~12 次复赛、之后决赛，本年级平均 >= 当前生源达标线（实验解锁后分数按 400 分制同步换算）奖 +${MOCK_BONUS}、>= 达标线+60（同比例换算）奖 +${MOCK_BONUS_EXCELLENT}，不达标不扣钱。` +
+      `每 2 回合（一个月）结算一次<b>月度成长评审</b>：按本月全队等级提升总数折算关系点；旧版自动模拟考已停用，想检测水平可手动安排综合考/模块考或参加邀请赛。` +
       `进度保存在浏览器 <code>localStorage</code>，刷新不丢。` + '</div></details>';
   }
 
