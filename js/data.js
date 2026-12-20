@@ -535,10 +535,12 @@ const EXAM_CALIBRATION = {
 // 4 个均匀随机数取平均，sd 是 1/√48；乘 4√3 才能得到 sd = 标称值
 const FIELD_BELL_SCALE = 4 * Math.sqrt(3);
 
+// v11.19：手动考试知识收益上调 50%（60/80/100 → 90/120/150），配合 55% 得分率峰值、
+// 题目熟练/风格与观测收益，让“考试”成为训练之外的可选战术，而不是纯亏体力。
 const DIFFS = {
-  prelim: { id: 'prelim', name: '预赛', tiers: ['D', 'C'],       base: 60,  stress: 14, desc: 'D–C 难度' },
-  semi:   { id: 'semi',   name: '复赛', tiers: ['C', 'B', 'A'],  base: 80,  stress: 18, desc: 'C–A 难度' },
-  final:  { id: 'final',  name: '决赛', tiers: ['B', 'A', 'S'],  base: 100, stress: 22, desc: 'B–S 难度' }
+  prelim: { id: 'prelim', name: '预赛', tiers: ['D', 'C'],       base: 90,  stress: 14, desc: 'D–C 难度' },
+  semi:   { id: 'semi',   name: '复赛', tiers: ['C', 'B', 'A'],  base: 120, stress: 18, desc: 'C–A 难度' },
+  final:  { id: 'final',  name: '决赛', tiers: ['B', 'A', 'S'],  base: 150, stress: 22, desc: 'B–S 难度' }
 };
 
 const DIFF_ORDER = ['prelim', 'semi', 'final'];
