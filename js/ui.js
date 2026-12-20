@@ -3556,6 +3556,11 @@
       const allQs = st.qs || [];
       const cur = fr.cur ? allQs.find(q => q.no === fr.cur) : null;
       const totalPts = allQs.reduce((n, q) => n + (q.points || 0), 0);
+      const curKey = cur ? (st.sid + '|' + cur.parentNo) : '';
+      const curOpen = !!curKey && expandKey === curKey;
+      const expandBtn = curKey
+        ? '<button type="button" class="lp-expandbtn' + (curOpen ? ' open' : '') + '" data-live-bigq="' + esc(curKey) + '" aria-expanded="' + (curOpen ? 'true' : 'false') + '" title="' + (curOpen ? '收起正在做的小题' : '展开正在做的小题') + '">' + (curOpen ? '收起小题' : '展开小题') + '</button>'
+        : '';
       const now = fr.done ? '<span class="lp-done">结束</span>'
         : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查中…</span>' : '<span class="lp-wait">审题中…</span>'));
       const think = (!fr.done && cur) ? '<span class="lp-think">已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分</span>' : '';
@@ -3581,7 +3586,7 @@
         return T ? '<span class="lp-tal on' + (T.good ? '' : ' neg') + '" title="' + esc(T.name) + '：' + esc(T.desc) + '">' + esc(T.short) + '</span>' : '';
       }).join('');
       return '<div class="lp-card lp-sturow' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
-        + '<div class="lp-sturow-head"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-now">' + now + think + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
+        + '<div class="lp-sturow-head"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-now">' + now + think + '</span>' + expandBtn + '<span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
         + '<div class="lp-pills">' + pills.join('') + '</div>'
         + (triggered ? '<div class="lp-tals">' + triggered + '</div>' : '')
         + subs.join('')
@@ -3606,7 +3611,7 @@
       + '<button class="btn-ghost live-ctl" type="button" data-live-speed="' + (liveSession.speed === 1 ? 2 : liveSession.speed === 2 ? 4 : 1) + '" title="切换直播速度">' + liveSession.speed + '×</button>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button></div></div>'
       + '<div class="live-progress"><div class="live-bar' + (ses.kind === 'experiment' ? ' exp' : '') + '"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(ses.durationMin / 2) + ' 分</span><span>' + ses.durationMin + ' 分</span></div></div>'
-      + '<div class="live-all-wrap"><div class="live-sec">全员考试过程 <span>' + rows.length + ' 人 · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮 · 点当前大题看正在做的小问</span></div><div class="lp-rowlist">' + (rowsHtml || '<div class="lp-card">暂无考生</div>') + '</div></div>'
+      + '<div class="live-all-wrap"><div class="live-sec">全员考试过程 <span>' + rows.length + ' 人 · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮 · 点当前大题或「展开小题」看小问</span></div><div class="lp-rowlist">' + (rowsHtml || '<div class="lp-card">暂无考生</div>') + '</div></div>'
       + '<div class="live-log-panel"><div class="live-sec">关键战报 <button class="link-btn" type="button" data-live-log-toggle="1">' + (liveSession.showAllLog ? '收起完整日志' : '展开完整日志') + '</button></div><div class="live-log live-log-v2" id="liveLog">' + logs + '</div></div>'
       + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩。</span>'
       + '<button class="btn-ghost" type="button" data-live-never="1">以后不再自动播放</button>'

@@ -2325,3 +2325,8 @@ body.auto-running .acts .act { pointer-events: none; }
 .lp-bigbtn:not([data-live-bigq]){cursor:default}
 .lp-bigbtn:not([data-live-bigq]):hover{border-color:#f0ddb5;background:#fff9ed}
 .lp-bigbtn.exp:not([data-live-bigq]):hover{border-color:#d9cff7;background:#f6f2ff}
+
+/* 直播学生行：显式的「展开小题」小按钮 */
+.lp-expandbtn{margin-left:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--accent-border,#bfd3ff);background:var(--accent-soft-2,#f8fbff);color:var(--accent-ink,#1d4ed8);font:inherit;font-size:10px;line-height:1.5;cursor:pointer;white-space:nowrap;flex:none;transition:background .12s,border-color .12s}
+.lp-expandbtn:hover{background:var(--accent-soft,#eef4ff);border-color:var(--accent,#2f6fed)}
+.lp-expandbtn.open{background:var(--accent-soft,#eef4ff);border-color:var(--accent,#2f6fed);font-weight:650}
