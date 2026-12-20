@@ -510,7 +510,7 @@
     const info = invitationInfo();
     if (!info) return '';
     const inv = info.inv;
-    const gateTxt = inv.gate === 'shot' ? '全省模拟考排名前 25 的健康学生' : '全校健康在校学生';
+    const gateTxt = inv.gate === 'shot' ? '全省模拟排名前 25 的健康学生' : '全校健康在校学生';
     const tierTxt = `前列 ¥${inv.money[0]} / 中段 ¥${inv.money[1]} / 参与 ¥${inv.money[2]}`;
     const groupTxt = info.groupCaps.length ? info.groupCaps.map(g => `${g.name}（${g.cap} 点）`).join('、') : '—';
     const why = info.done ? '本周已经参赛' : (!info.staminaOk ? (info.shortGroups && info.shortGroups.length ? `以下组未保留整周体力：${info.shortGroups.map(g => g.name).join('、')}` : `需要每个参赛组保留整周体力`) : (!info.list.length ? '没有符合资格的学生' : ''));
@@ -2752,24 +2752,13 @@
   function renderWeekCard() {
     const left = state.stamina;
     const critical = state.students.filter(s => !s.sick && s.stress > STRESS_MAX);
-    const nextMock = Math.ceil(state.week / MOCK_INTERVAL) * MOCK_INTERVAL;
-    const healthy = state.students.filter(s => !s.sick);
-    // 周卡上的“当前预估”同样只能基于观测，不能读真实水平
-    const estOf = (s) => MODULES.reduce((n, m) => {
-      const v = measureDisplay(s, m).shown;
-      return n + (v == null ? 0.5 : v);
-    }, 0) / MODULES.length;
-    const mockMaxNow = experimentAvailable() ? FULL_MAX : EXAM_MAX;
-    const estimate = healthy.length
-      ? Math.round(healthy.reduce((n, s) => n + estOf(s) * mockMaxNow, 0) / healthy.length)
-      : 0;
-    const nwInfo = weekInfo(nextMock);
-    const mockWhen = nextMock === state.week
-      ? `本月结算时进行第 ${nextMock / MOCK_INTERVAL} 次模拟考`
-      : `下次模拟考：${nwInfo.label} ${nwInfo.halfName}（还有 ${nextMock - state.week} 回合）`;
-    const mockK = mockMaxNow / EXAM_MAX;
-    const mLine = Math.round((MOCK_LINES[schoolTier()] || MOCK_LINES[0]) * mockK);
-    const mockHint = `${mockWhen} · 达标 ${mLine} · 优秀 ${mLine + Math.round(60 * mockK)} · 当前预估（仅理论） <b class="${estimate >= mLine ? 'est-ok' : 'est-bad'}">${estimate}</b>`;
+    // 自动模拟考已移除（v8.5）；周卡显示实际存在的月度成长评审
+    const nextReview = Math.ceil(state.week / MOCK_INTERVAL) * MOCK_INTERVAL;
+    const rwInfo = weekInfo(nextReview);
+    const reviewWhen = nextReview === state.week
+      ? '本回合结算后进行月度成长评审'
+      : `下次月度成长评审：${rwInfo.label} ${rwInfo.halfName}（还有 ${nextReview - state.week} 回合）`;
+    const mockHint = `${reviewWhen} · 按全队本月等级提升发关系点`;
     const subLeft = Math.max(0, (typeof SUBSIDY !== 'undefined' ? SUBSIDY.early.weeks : 72) - state.week + 1);
     const subLine = subLeft > 0 ? `<br>教育局补贴期：剩 ${subLeft} 回合 · 本周 +¥${newbieSubsidy(state)}` : '';
     return `
