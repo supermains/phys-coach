@@ -2320,3 +2320,8 @@ body.auto-running .acts .act { pointer-events: none; }
 .lp-bigsubs .lp-q.exp .lp-qv small{color:#8d7bc9}
 .lp-bigsubs .lp-q.th.done{background:#fff3d6;border-color:#d9b25c}
 .lp-bigsubs .lp-q.exp.done{background:#efeaff;border-color:#b9a8f0}
+
+/* 直播大题：只有当前正在做的大题可点开；其它方块保持展示但不可展开 */
+.lp-bigbtn:not([data-live-bigq]){cursor:default}
+.lp-bigbtn:not([data-live-bigq]):hover{border-color:#f0ddb5;background:#fff9ed}
+.lp-bigbtn.exp:not([data-live-bigq]):hover{border-color:#d9cff7;background:#f6f2ff}
