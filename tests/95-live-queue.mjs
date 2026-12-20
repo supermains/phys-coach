@@ -33,7 +33,7 @@ check(st.weekExams.every(e=>Array.isArray(e.entries)&&e.entries.length>0&&Array.
   check(html.includes('1 组') && html.includes('2 组'), '主页成绩卡缺少组别区分');
   check((html.match(/<details class="exam-detail">/g)||[]).length===2, '每场考试应有默认收起的得分细则', (html.match(/<details/g)||[]).length);
   check((html.match(/data-live-replay=/g)||[]).length===2, '两场考试都应能回看直播');
-  check((html.match(/<details class="exam-big">/g)||[]).length>0, '成绩卡应显示可点击的大题摘要');
+  check((html.match(/<details class="exam-big"/g)||[]).length>0, '成绩卡应显示可点击的大题摘要');
 }
 // 模拟高三退队后的过滤原则（自动直播 filters entries to current students）
 st.students=st.students.filter(s=>s.groupId!=='g2');

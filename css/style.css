@@ -2263,3 +2263,60 @@ body.auto-running .acts .act { pointer-events: none; }
 .exam-bigsubs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding:5px 6px;border-radius:8px;background:#fff;border:1px solid var(--line-soft,#edf1f7)}
 .exam-c-row{flex-wrap:wrap;row-gap:4px}
 .exam-c-name{flex:0 1 5.5em}
+
+/* ===== 大题方块：理论浅黄 / 实验浅紫（直播 + 成绩卡统一） ===== */
+.lp-bigbtn{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:54px;min-height:46px;padding:3px 4px 2px;border-radius:9px;border:1px solid #f0ddb5;background:#fff9ed;color:#8a5a00;position:relative;line-height:1.15;vertical-align:top}
+.lp-bigbtn .lp-biglabel{font-size:9px;font-weight:700;letter-spacing:.01em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.lp-bigbtn .lp-bigval{display:inline-flex;align-items:baseline;gap:1px;font-variant-numeric:tabular-nums}
+.lp-bigbtn .lp-bigval b{font-size:12.5px;font-weight:750;color:#8a5a00}
+.lp-bigbtn .lp-bigval small{font-size:8.5px;color:#b08a4a}
+.lp-bigbtn i{position:absolute;right:3px;bottom:1px;font-style:normal;font-size:7px;color:#c7a25c}
+.lp-bigbtn:hover{border-color:#e6c77f;background:#fff5dc}
+.lp-bigbtn.exp{border-color:#d9cff7;background:#f6f2ff;color:#5b3fd6}
+.lp-bigbtn.exp .lp-bigval b{color:#4a35b8}
+.lp-bigbtn.exp .lp-bigval small{color:#8d7bc9}
+.lp-bigbtn.exp i{color:#a48cf5}
+.lp-bigbtn.exp:hover{border-color:#b9a8f0;background:#efeaff}
+.lp-bigbtn.now{box-shadow:0 0 0 2px rgba(217,151,34,.16);border-color:#dfae4f;background:#fff5dc}
+.lp-bigbtn.exp.now{box-shadow:0 0 0 2px rgba(124,77,255,.14);border-color:#a48cf5;background:#efeaff}
+.lp-bigbtn.done{border-color:#d9b25c;background:#fff3d6}
+.lp-bigbtn.exp.done{border-color:#b9a8f0;background:#efeaff}
+.lp-bigbtn.open{box-shadow:0 0 0 2px rgba(217,151,34,.22);border-color:#d9a13b}
+.lp-bigbtn.exp.open{box-shadow:0 0 0 2px rgba(124,77,255,.2);border-color:#8b6ce8}
+.lp-bigbtn.open i{transform:rotate(180deg)}
+.lp-sturow .lp-pills{gap:5px;align-items:flex-start}
+
+.exam-big .exam-bigchip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:52px;min-height:44px;padding:3px 4px 2px;border-radius:9px;border:1px solid #f0ddb5;background:#fff9ed;color:#8a5a00;line-height:1.15;position:relative;vertical-align:top}
+.exam-big .exam-bigchip .exam-biglabel{font-size:9px;font-weight:700;white-space:nowrap}
+.exam-big .exam-bigchip .exam-bigval{display:inline-flex;align-items:baseline;gap:1px;font-variant-numeric:tabular-nums}
+.exam-big .exam-bigchip .exam-bigval b{font-size:12px;font-weight:750;color:#8a5a00}
+.exam-big .exam-bigchip .exam-bigval small{font-size:8.5px;color:#b08a4a}
+.exam-big .exam-bigchip i{position:absolute;right:3px;bottom:1px;font-style:normal;font-size:7px;color:#c7a25c}
+.exam-big .exam-bigchip:hover{border-color:#e6c77f;background:#fff5dc}
+.exam-big[data-kind="exp"] .exam-bigchip{border-color:#d9cff7;background:#f6f2ff;color:#5b3fd6}
+.exam-big[data-kind="exp"] .exam-bigchip .exam-bigval b{color:#4a35b8}
+.exam-big[data-kind="exp"] .exam-bigchip .exam-bigval small{color:#8d7bc9}
+.exam-big[data-kind="exp"] .exam-bigchip i{color:#a48cf5}
+.exam-big[data-kind="exp"] .exam-bigchip:hover{border-color:#b9a8f0;background:#efeaff}
+.exam-big[data-kind="th"] .exam-bigchip.done{border-color:#d9b25c;background:#fff3d6}
+.exam-big[data-kind="exp"] .exam-bigchip.done{border-color:#b9a8f0;background:#efeaff}
+.exam-big[open] .exam-bigchip{box-shadow:0 0 0 2px rgba(217,151,34,.22);border-color:#d9a13b}
+.exam-big[data-kind="exp"][open] .exam-bigchip{box-shadow:0 0 0 2px rgba(124,77,255,.2);border-color:#8b6ce8}
+.exam-big[open] .exam-bigchip i{transform:rotate(180deg)}
+.exam-big.th .exam-bigsubs{background:#fffbf2;border-color:#f2e3c4}
+.exam-big.exp .exam-bigsubs{background:#faf8ff;border-color:#e3ddf7}
+.exam-big.th .exam-bigsubs .qchip{background:#fff5dc;border-color:#f0ddb5;color:#8a5a00}
+.exam-big.exp .exam-bigsubs .qchip{background:#f0ebff;border-color:#d9cff7;color:#5b3fd6}
+.exam-bigs{align-items:flex-start;gap:5px}
+
+/* 展开后的小问也沿用理论浅黄 / 实验浅紫，不再出现蓝色系题格 */
+.lp-bigsubs .lp-q.th{background:#fff9ed;border-color:#f0ddb5;box-shadow:inset 3px 0 0 #e6c77f}
+.lp-bigsubs .lp-q.th .lp-qn{color:#8a5a00}
+.lp-bigsubs .lp-q.th .lp-qv{color:#7a4d08}
+.lp-bigsubs .lp-q.th .lp-qv small{color:#b08a4a}
+.lp-bigsubs .lp-q.exp{background:#f6f2ff;border-color:#d9cff7;box-shadow:inset 3px 0 0 #b9a8f0}
+.lp-bigsubs .lp-q.exp .lp-qn{color:#5b3fd6}
+.lp-bigsubs .lp-q.exp .lp-qv{color:#4a35b8}
+.lp-bigsubs .lp-q.exp .lp-qv small{color:#8d7bc9}
+.lp-bigsubs .lp-q.th.done{background:#fff3d6;border-color:#d9b25c}
+.lp-bigsubs .lp-q.exp.done{background:#efeaff;border-color:#b9a8f0}

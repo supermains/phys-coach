@@ -3565,7 +3565,7 @@
         const key = st.sid + '|' + g[0].parentNo;
         const open = expandKey === key;
         const label = isExp ? ('实验' + ['一', '二', '三', '四'][ei]) : ('T' + g[0].parentNo);
-        pills.push('<button type="button" class="lp-bigbtn' + (active ? ' now' : '') + (open ? ' open' : '') + (got >= pts && !active ? ' done' : '') + '" data-live-bigq="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="' + esc(g[0].module || '') + ' · 点击查看/收起小问"><span>' + label + '</span><b>' + got + '</b><small>/' + pts + '</small><i>▾</i></button>');
+        pills.push('<button type="button" class="lp-bigbtn ' + (isExp ? 'exp' : 'th') + (active ? ' now' : '') + (open ? ' open' : '') + (got >= pts && !active ? ' done' : '') + '" data-live-bigq="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="' + esc(g[0].module || '') + ' · 点击查看/收起小问"><span class="lp-biglabel">' + label + '</span><span class="lp-bigval"><b>' + got + '</b><small>/' + pts + '</small></span><i>▾</i></button>');
         if (open) subs.push('<div class="lp-bigsubs">' + g.map((q, qi) => cell(q, fr, isExp ? qi : -1)).join('') + '</div>');
       });
       const triggered = (st.talents || []).filter(id => { const tt = liveTalentTrig(st, id); return tt !== null && tt <= t; }).map(id => {
@@ -5193,7 +5193,7 @@
         const got = g.reduce((n, q) => n + (q.score || 0), 0);
         const pts = g.reduce((n, q) => n + (q.points || 0), 0);
         const full = got >= pts;
-        return '<details class="exam-big"><summary class="exam-bigchip' + (full ? ' done' : '') + '" title="' + esc(g[0].module || '') + ' · 点击查看小问"><span>' + (isExp ? '实验' : 'T' + pn) + '</span><b>' + got + '</b><small>/' + pts + '</small><i>▾</i></summary><div class="exam-bigsubs">' + g.map(q => qChipHtml(q)).join('') + '</div></details>';
+        return '<details class="exam-big" data-kind="' + (isExp ? 'exp' : 'th') + '"><summary class="exam-bigchip' + (full ? ' done' : '') + '" title="' + esc(g[0].module || '') + ' · 点击查看小问"><span class="exam-biglabel">' + (isExp ? '实验' : 'T' + pn) + '</span><span class="exam-bigval"><b>' + got + '</b><small>/' + pts + '</small></span><i>▾</i></summary><div class="exam-bigsubs">' + g.map(q => qChipHtml(q)).join('') + '</div></details>';
       }).join('') + '</div>';
     };
 
