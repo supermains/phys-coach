@@ -47,6 +47,7 @@ check(/name="theme-color"[^>]*#173b36/i.test(html), '主题色不是墨绿 #173b
   check(/\.start-brand\{[^}]*display:\s*flex/.test(css), '缺少 .start-brand 布局样式');
   check(/\.brand-mark\{[^}]*object-fit:\s*contain/.test(css), '.brand-mark 没有按图片方式适配');
   check(/\.pf-panel\{[^}]*var\(--card/.test(css), '学生档案弹窗未使用现代主题变量');
+  ['--accent-ink','--accent-border','--accent-border-strong','--accent-soft-2','--accent-selection'].forEach(v => check(new RegExp(v + ':').test(css), '现代主题缺少变量 ' + v));
 }
 {
   const js = ['js/main.js', 'js/ui.js'].map(p => read(p).toString()).join('\n');

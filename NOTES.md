@@ -4,6 +4,10 @@
 
 **读完这一份就能接着改。**
 
+**v11.16 修复学校对比中玩家实力条不可见（2026-12-20，已实现）**：
+- 根因：`.sch-row.me .sch-bar i{background:var(--accent-ink)}` 使用未定义 CSS 变量；现代 `:root` 只有 `--accent/--accent-soft`，`--accent-ink` 无 fallback → 声明 invalid → 玩家条填充透明，看起来不显示。其他学校条用 `var(--accent)` 正常。
+- 修复：现代 :root 补齐 `--accent-soft-2:#f8fbff`、`--accent-border:#bfd3ff`、`--accent-border-strong:#93b8ff`、`--accent-ink:#1d4ed8`、`--accent-selection:rgba(59,130,246,.18)`、`--accent-rgb:59,130,246`、`--red-dk:#c0392b`；全站缺失 accent 变量一次补齐（也修复档案标签/按钮 hover 等潜在无色问题）。`tests/82` 增加变量存在断言。
+- 全量 **94/94**；`--dot/--i` 为局部内联变量，保留。
 **v11.15 修复刷新丢档风险 + 恢复开屏像素插画/校徽（2026-12-20，已实现）**：
 - 丢档风险：`save()` 写入 localStorage 的异常被完全静默；长局主档+整份备份+考试历史会逼近/超过浏览器配额，刷新后读到旧档/无档，随后启动流程又 save 覆盖。
   - `save()` 增加配额安全策略：整份备份仅在主档/旧备份均 ≤1,000,000 字符时保留；大档自动删除旧备份、优先写主档；写主档失败再删备份重试一次；仍失败则 `setMsg` 明确提示并 console.warn，不再静默。

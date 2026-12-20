@@ -739,6 +739,13 @@
   --muted:#8b94a6;
   --accent:#3b82f6;
   --accent-soft:#eef4ff;
+  --accent-soft-2:#f8fbff;
+  --accent-border:#bfd3ff;
+  --accent-border-strong:#93b8ff;
+  --accent-ink:#1d4ed8;
+  --accent-selection:rgba(59,130,246,.18);
+  --accent-rgb:59,130,246;
+  --red-dk:#c0392b;
   --ok:#12a47a;
   --bad:#e4572e;
   --shadow:0 2px 10px rgba(31,41,55,.06);
