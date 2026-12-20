@@ -4263,8 +4263,12 @@
         tmp.innerHTML = renderLiveOverlay();
         const fresh = tmp.firstElementChild && tmp.firstElementChild.querySelector && tmp.firstElementChild.querySelector('.live-panel');
         if (fresh) {
+          const oldRows = existing.querySelector('.lp-rowlist');
+          const rowScroll = oldRows ? oldRows.scrollTop : 0;
           panel.innerHTML = fresh.innerHTML;
           if (existing.className !== tmp.firstElementChild.className) existing.className = tmp.firstElementChild.className;
+          const newRows = panel.querySelector('.lp-rowlist');
+          if (newRows) newRows.scrollTop = rowScroll;
           const logEl = document.getElementById('liveLog');
           if (logEl) logEl.scrollTop = logEl.scrollHeight;
           return;
@@ -4518,6 +4522,26 @@
     });
     document.addEventListener('scroll', hide, true);
   })();
+
+  // v11.14：直播每 tick 会更新面板；按住面板按钮时先停表，避免按钮节点在 mousedown→click 之间被替换导致“第一下没反应”
+  let livePointerHold = false;
+  function releaseLivePointerHold() {
+    if (!livePointerHold) return;
+    livePointerHold = false;
+    if (liveSession && liveSession.stage === 'live' && liveSession.playing && !liveSession.timer) startLiveTimer();
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('pointerdown', function (e) {
+      if (!liveSession || liveSession.stage !== 'live' || !liveSession.playing) return;
+      const t = e.target;
+      if (!t || !t.closest || !t.closest('.live-panel button')) return;
+      livePointerHold = true;
+      stopLiveTimer();
+    }, true);
+    document.addEventListener('pointerup', releaseLivePointerHold, true);
+    document.addEventListener('pointercancel', releaseLivePointerHold, true);
+    document.addEventListener('blur', releaseLivePointerHold);
+  }
 
   document.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('gsel')) return;

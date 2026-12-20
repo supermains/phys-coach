@@ -4,6 +4,11 @@
 
 **读完这一份就能接着改。**
 
+**v11.14 修复直播按钮偶发需点两次（2026-12-20，已实现）**：
+- 根因：直播每 tick 用 `panel.innerHTML=fresh.innerHTML` 全量更新；若 `pointerdown→click` 之间恰好来了一次 tick，按下的按钮节点被替换，浏览器不发 click，第一下丢失。
+- 修复：document 捕获阶段监听 `pointerdown`：在 `.live-panel button` 上按下且直播播放中时 `stopLiveTimer()` 暂停 tick；`pointerup/pointercancel/blur` 时若仍在播放则 `startLiveTimer()` 恢复。点击处理完成后才恢复计时；暂停键/速度/跳过等原逻辑不变。
+- 另：直播局部重绘时保存/恢复 `.lp-rowlist` 的 scrollTop，避免展开/切题时学生列表跳回顶部；日志仍滚到底。
+- 冒烟：开始 timer active=true；pointerdown 后 false；click 后小问展开且按钮变收起；pointerup 后恢复 active=true；全量93/93。
 **v11.13 直播展开小问跟随学生换题（2026-12-20，已实现）**：
 - 展开状态从“绑定某道大题”改为“按学生记录”：`liveSession.expandedSids = { sid:true }`；`data-live-bigq` 现在承载 sid，当前大题方块和“展开小题/收起小题”按钮都切同一学生的展开状态（支持多名学生各自展开）。
 - 渲染时只清理已无当前题的学生（`!fr.cur || fr.done`，即检查/结束/离场）；只要还在做题，学生换大题时展开的小问自动切换到新当前大题并高亮当前小问；只有完全没在做题时才自动收回。
