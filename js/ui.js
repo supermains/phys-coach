@@ -3419,7 +3419,7 @@
       state.clock.lastPause = state.clock.lastPause || { key: 'contest', text: '比赛结束：' + (rec.name || rec.title || '本场考试'), detail: '看完直播/放榜后再继续。' };
       try { if (Engine.api.save) Engine.api.save(); } catch (e) {}
     }
-    liveSession = { key: key || '', kind, rec, replay, stage: 'live', tick: 0, speed: 1, playing: true, timer: null, focusSid: null, showAllLog: false, expandKey: '' };
+    liveSession = { key: key || '', kind, rec, replay, stage: 'live', tick: 0, speed: 1, playing: true, timer: null, focusSid: null, showAllLog: false, expandedSids: {} };
     liveSeen[liveSession.key] = true;
     startLiveTimer();
     return true;
@@ -3544,22 +3544,20 @@
       const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
       return '<div class="lp-q ' + cls + (isExp ? ' exp' : ' th') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
     };
-    let expandKey = liveSession.expandKey || '';
-    // 只允许展开“正在做”的大题；学生换题/检查/结束考试后自动收回
-    if (expandKey) {
-      const [exSid, exParent] = expandKey.split('|');
-      const exRow = rows.find(r => r.st.sid === exSid);
-      const exCur = exRow && exRow.fr.cur ? (exRow.st.qs || []).find(q => q.no === exRow.fr.cur) : null;
-      if (!exCur || String(exCur.parentNo) !== exParent) { expandKey = ''; liveSession.expandKey = ''; }
-    }
+    // v11.13：展开状态按学生记录（不是绑定某道大题）；换题时小问跟着换
+    // 只在学生已经没有正在做的题（进入检查/考试结束/离场）时自动收回
+    const expandedSids = (liveSession.expandedSids && typeof liveSession.expandedSids === 'object') ? liveSession.expandedSids : (liveSession.expandedSids = {});
+    Object.keys(expandedSids).forEach(sid => {
+      const row = rows.find(r => r.st.sid === sid);
+      if (!row || !row.fr.cur || row.fr.done) delete expandedSids[sid];
+    });
     const rowsHtml = rows.map(({ st, rank, fr }) => {
       const allQs = st.qs || [];
       const cur = fr.cur ? allQs.find(q => q.no === fr.cur) : null;
       const totalPts = allQs.reduce((n, q) => n + (q.points || 0), 0);
-      const curKey = cur ? (st.sid + '|' + cur.parentNo) : '';
-      const curOpen = !!curKey && expandKey === curKey;
-      const expandBtn = curKey
-        ? '<button type="button" class="lp-expandbtn' + (curOpen ? ' open' : '') + '" data-live-bigq="' + esc(curKey) + '" aria-expanded="' + (curOpen ? 'true' : 'false') + '" title="' + (curOpen ? '收起正在做的小题' : '展开正在做的小题') + '">' + (curOpen ? '收起小题' : '展开小题') + '</button>'
+      const curOpen = !!(cur && expandedSids[st.sid]);
+      const expandBtn = cur
+        ? '<button type="button" class="lp-expandbtn' + (curOpen ? ' open' : '') + '" data-live-bigq="' + esc(st.sid) + '" aria-expanded="' + (curOpen ? 'true' : 'false') + '" title="' + (curOpen ? '收起正在做的小题' : '展开正在做的小题') + '">' + (curOpen ? '收起小题' : '展开小题') + '</button>'
         : '';
       const now = fr.done ? '<span class="lp-done">结束</span>'
         : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查中…</span>' : '<span class="lp-wait">审题中…</span>'));
@@ -3574,11 +3572,10 @@
         const got = g.reduce((n, q) => n + (fr.qScores[q.no] || 0), 0);
         const pts = g.reduce((n, q) => n + (q.points || 0), 0);
         const active = !!(cur && cur.parentNo === g[0].parentNo);
-        const key = st.sid + '|' + g[0].parentNo;
-        const open = active && expandKey === key;
+        const open = active && !!expandedSids[st.sid];
         const label = isExp ? ('实验' + ['一', '二', '三', '四'][ei]) : ('T' + g[0].parentNo);
         const tip = active ? (open ? '点击收起当前小问' : '点击查看正在做的小问') : (got >= pts ? '这道大题已完成' : '只能展开正在做的大题');
-        pills.push('<button type="button" class="lp-bigbtn ' + (isExp ? 'exp' : 'th') + (active ? ' now' : '') + (open ? ' open' : '') + (got >= pts && !active ? ' done' : '') + '"' + (active ? ' data-live-bigq="' + esc(key) + '"' : '') + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-disabled="' + (active ? 'false' : 'true') + '" title="' + esc(g[0].module || '') + ' · ' + tip + '"><span class="lp-biglabel">' + label + '</span><span class="lp-bigval"><b>' + got + '</b><small>/' + pts + '</small></span><i>▾</i></button>');
+        pills.push('<button type="button" class="lp-bigbtn ' + (isExp ? 'exp' : 'th') + (active ? ' now' : '') + (open ? ' open' : '') + (got >= pts && !active ? ' done' : '') + '"' + (active ? ' data-live-bigq="' + esc(st.sid) + '"' : '') + ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-disabled="' + (active ? 'false' : 'true') + '" title="' + esc(g[0].module || '') + ' · ' + tip + '"><span class="lp-biglabel">' + label + '</span><span class="lp-bigval"><b>' + got + '</b><small>/' + pts + '</small></span><i>▾</i></button>');
         if (open) subs.push('<div class="lp-bigsubs">' + g.map((q, qi) => cell(q, fr, isExp ? qi : -1)).join('') + '</div>');
       });
       const triggered = (st.talents || []).filter(id => { const tt = liveTalentTrig(st, id); return tt !== null && tt <= t; }).map(id => {
@@ -3611,7 +3608,7 @@
       + '<button class="btn-ghost live-ctl" type="button" data-live-speed="' + (liveSession.speed === 1 ? 2 : liveSession.speed === 2 ? 4 : 1) + '" title="切换直播速度">' + liveSession.speed + '×</button>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button></div></div>'
       + '<div class="live-progress"><div class="live-bar' + (ses.kind === 'experiment' ? ' exp' : '') + '"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(ses.durationMin / 2) + ' 分</span><span>' + ses.durationMin + ' 分</span></div></div>'
-      + '<div class="live-all-wrap"><div class="live-sec">全员考试过程 <span>' + rows.length + ' 人 · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮 · 点当前大题或「展开小题」看小问</span></div><div class="lp-rowlist">' + (rowsHtml || '<div class="lp-card">暂无考生</div>') + '</div></div>'
+      + '<div class="live-all-wrap"><div class="live-sec">全员考试过程 <span>' + rows.length + ' 人 · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮 · 点「展开小题」，换题时小问跟着换</span></div><div class="lp-rowlist">' + (rowsHtml || '<div class="lp-card">暂无考生</div>') + '</div></div>'
       + '<div class="live-log-panel"><div class="live-sec">关键战报 <button class="link-btn" type="button" data-live-log-toggle="1">' + (liveSession.showAllLog ? '收起完整日志' : '展开完整日志') + '</button></div><div class="live-log live-log-v2" id="liveLog">' + logs + '</div></div>'
       + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩。</span>'
       + '<button class="btn-ghost" type="button" data-live-never="1">以后不再自动播放</button>'
@@ -4627,7 +4624,7 @@
       if (el.dataset.liveSkipall) { skipToReveal(); return; }
       if (el.dataset.liveFocus) { if (liveSession) { liveSession.focusSid = el.dataset.liveFocus; render(); } return; }
       if (el.dataset.liveLogToggle) { if (liveSession) { liveSession.showAllLog = !liveSession.showAllLog; render(); } return; }
-      if (el.dataset.liveBigq) { if (liveSession) { liveSession.expandKey = liveSession.expandKey === el.dataset.liveBigq ? '' : el.dataset.liveBigq; render(); } return; }
+      if (el.dataset.liveBigq) { if (liveSession) { const sid = String(el.dataset.liveBigq).split('|')[0]; liveSession.expandedSids = liveSession.expandedSids || {}; if (liveSession.expandedSids[sid]) delete liveSession.expandedSids[sid]; else liveSession.expandedSids[sid] = true; render(); } return; }
       if (el.dataset.liveNever) { setLivePref(false); skipToReveal(); return; }
       if (el.dataset.liveClose) { closeLive(); render(); return; }
       if (el.dataset.liveAgain) { if (liveSession) { const cur = liveSession; openLive(cur.kind, cur.rec, cur.key); render(); } return; }
