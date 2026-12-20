@@ -3705,9 +3705,12 @@
     const curPal = paletteNow();
     return `<div class="start-overlay" role="dialog" aria-modal="true" aria-label="标题页">
       <div class="start-panel">
+        <div class="start-art-wrap">
+          <img class="start-art" src="assets/art/title-scene.png" alt="晚自习的物理竞赛教室：教练在黑板前讲课，学生在课桌前做题" draggable="false">
+        </div>
         <div class="start-body">
           <div class="start-brand">
-            <img class="start-logo" src="assets/logo/logo-modern.svg" width="60" height="60" alt="" draggable="false">
+            <img class="start-logo" src="assets/logo/logo-256.png" width="64" height="64" alt="" draggable="false">
             <div class="start-brand-text">
               <div class="start-kicker">PHYSICS OLYMPIAD COACH</div>
               <h1 class="start-title">物理竞赛教练模拟器</h1>

@@ -2800,7 +2800,8 @@
     state.lastExam = examRec;
     state.weekExams = state.weekExams || [];
     state.weekExams.push(examRec);
-    if (state.weekExams.length > 40) state.weekExams = state.weekExams.slice(-40);
+    // v11.15：只保留当周/上一周考试记录（最多12场），避免长局存档被历史试卷撑爆
+    state.weekExams = state.weekExams.filter(e => e && typeof e.week === 'number' && e.week >= state.week - 1).slice(-12);
 
     pushLog(`${title} ${entries.map(e => `${e.name} [[b:${e.total}]]（知识 +${e.gain} · 熟练 +${e.profGain} · 风格 +${e.styleGain}）`).join(' · ')}，全队平均 ${avg}/${maxScore}`);
     setMsg(`${title}结束：全队平均 ${avg} / ${maxScore}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} 知识 XP / ${entries.reduce((n, e) => n + e.profGain, 0)} 熟练 / ${entries.reduce((n, e) => n + e.styleGain, 0)} 风格。`, 'ok');
@@ -6483,21 +6484,44 @@
   }
 
   let suppressSave = false;
+  let lastSaveError = null;
+  const SAVE_BACKUP_MAX_CHARS = 1000000;   // 主档+整份备份过大时不再保留备份，优先保证主档写入
   function save() {
     if (suppressSave) return;
     if (!STORAGE_OK) return;
+    let raw = null;
     try {
       if (typeof window !== 'undefined' && window.GameRng) state.rngState = window.GameRng.getState();
-      const raw = JSON.stringify(state);
+      raw = JSON.stringify(state);
       const prev = localStorage.getItem(SAVE_KEY);
-      if (prev && prev !== raw) {
+      const bakSize = (localStorage.getItem(SAVE_BAK_KEY) || '').length;
+      // 备份只在“主档+备份”都不会逼近配额时保留；长局/大量考试记录时删掉旧备份，避免主档写不进去
+      const allowBackup = raw.length <= SAVE_BACKUP_MAX_CHARS && (!prev || prev.length <= SAVE_BACKUP_MAX_CHARS) && bakSize <= SAVE_BACKUP_MAX_CHARS;
+      if (!allowBackup) {
+        try { localStorage.removeItem(SAVE_BAK_KEY); } catch (e) {}
+      } else if (prev && prev !== raw) {
         try {
           if (isValidSave(JSON.parse(prev))) localStorage.setItem(SAVE_BAK_KEY, prev);
         } catch (e) { /* 旧档损坏就不覆盖备份 */ }
       }
-      localStorage.setItem(SAVE_KEY, raw);
+      try {
+        localStorage.setItem(SAVE_KEY, raw);
+      } catch (e1) {
+        // 最后手段：丢弃备份后再尝试写主档
+        try { localStorage.removeItem(SAVE_BAK_KEY); localStorage.setItem(SAVE_KEY, raw); }
+        catch (e2) {
+          lastSaveError = String((e2 && e2.message) || e2);
+          if (typeof console !== 'undefined' && console.warn) console.warn('[存档] 写入失败：' + lastSaveError);
+          if (typeof setMsg === 'function') setMsg('存档写入失败：浏览器本地存储空间不足。请清理本站点数据或换用无痕窗口外的正常浏览器。', 'bad');
+          return;
+        }
+      }
+      if (lastSaveError) { lastSaveError = null; if (typeof setMsg === 'function') setMsg('', ''); }
     } catch (e) {
-      /* 隐私模式/配额不足时静默失败，不影响本局游玩；主界面会在下次载入时回退备份 */
+      lastSaveError = String((e && e.message) || e);
+      if (typeof console !== 'undefined' && console.warn) console.warn('[存档] 写入失败：' + lastSaveError);
+      if (typeof setMsg === 'function') setMsg('存档写入失败：浏览器本地存储空间不足或不可用。', 'bad');
+      return;
     }
     checkAchievements();
   }
@@ -6531,6 +6555,7 @@
     }
     if (obj.v === 2) {
       if (!Array.isArray(obj.weekExams)) obj.weekExams = [];
+      else obj.weekExams = obj.weekExams.filter(e => e && typeof e.week === 'number' && e.week >= (obj.week || 1) - 1).slice(-12);
       if (typeof obj.nextExamId !== 'number') obj.nextExamId = obj.weekExams.length + 1;
       obj.lastExam = obj.lastExam || null;
       obj.mock = obj.mock || { taken: 0, passed: 0 };

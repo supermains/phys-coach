@@ -4,6 +4,12 @@
 
 **读完这一份就能接着改。**
 
+**v11.15 修复刷新丢档风险 + 恢复开屏像素插画/校徽（2026-12-20，已实现）**：
+- 丢档风险：`save()` 写入 localStorage 的异常被完全静默；长局主档+整份备份+考试历史会逼近/超过浏览器配额，刷新后读到旧档/无档，随后启动流程又 save 覆盖。
+  - `save()` 增加配额安全策略：整份备份仅在主档/旧备份均 ≤1,000,000 字符时保留；大档自动删除旧备份、优先写主档；写主档失败再删备份重试一次；仍失败则 `setMsg` 明确提示并 console.warn，不再静默。
+  - `state.weekExams` 从最多40场改为只保留当周/上一周、最多12场；旧档 load 时同样裁剪；降低长局存档体积。
+  - 新增 `tests/98-save-quota.mjs`（模拟1.8M字符配额：小档留备份、900k仍留、1.1M自动删备份并写最新主档，load读到最新进度）；全量 **94/94**。
+- 美术恢复：用户要回原版8bit美术素材——标题页恢复 `assets/art/title-scene.png` 开屏图、`assets/logo/logo-256.png` 像素校徽；顶栏恢复 `logo-34.png/logo-68.png` srcset；恢复 favicon.ico + favicon-32/16 + apple-touch-icon + theme-color #173b36。开屏图/校徽保留 `image-rendering:pixelated`，但外壳继续现代版式、无 `8-BIT` 徽章；旧 `data-theme="8bit"`/像素字体/主题切换仍保持移除。tests/82更新为“开屏美术/像素校徽恢复 + 8bit主题清理”。
 **v11.14 修复直播按钮偶发需点两次（2026-12-20，已实现）**：
 - 根因：直播每 tick 用 `panel.innerHTML=fresh.innerHTML` 全量更新；若 `pointerdown→click` 之间恰好来了一次 tick，按下的按钮节点被替换，浏览器不发 click，第一下丢失。
 - 修复：document 捕获阶段监听 `pointerdown`：在 `.live-panel button` 上按下且直播播放中时 `stopLiveTimer()` 暂停 tick；`pointerup/pointercancel/blur` 时若仍在播放则 `startLiveTimer()` 恢复。点击处理完成后才恢复计时；暂停键/速度/跳过等原逻辑不变。
