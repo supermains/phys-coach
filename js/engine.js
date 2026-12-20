@@ -1483,17 +1483,23 @@
   }
 
   /** 潜力上限：每个模块能练到的最高等级；保证至少有一个模块到 A 以上 */
+  /** 进阶模块的潜力/学习能力继承自最相关的基础科目（不额外消耗随机数） */
+  const EXTRA_POTENTIAL_SOURCE = { '理论力学': '力学', '统计力学': '热学', '电动力学': '电磁学', '量子力学': '近代物理' };
+
+  function pickCeilTier(list) {
+    let r = Math.random(), pick = 'B';
+    for (const [tier, w] of (list || CEIL_WEIGHTS)) {
+      if (r < w) { pick = tier; break; }
+      r -= w;
+    }
+    return pick;
+  }
+
   function makeCeil(weights) {
     const list = weights || CEIL_WEIGHTS;
     const ceil = {};
     MODULES.forEach(m => {
-      let r = Math.random();
-      let pick = 'B';
-      for (const [tier, w] of list) {
-        if (r < w) { pick = tier; break; }
-        r -= w;
-      }
-      ceil[m] = pick;
+      ceil[m] = pickCeilTier(list);
     });
     if (!MODULES.some(m => ceil[m] === 'A' || ceil[m] === 'S')) {
       ceil[MODULES[Math.floor(Math.random() * MODULES.length)]] = 'A';
@@ -1579,6 +1585,10 @@
     EXTRA_MODULES.forEach(e => {
       if (typeof xp[e.id] !== 'number') xp[e.id] = 0;
       prof[e.id] = 0; drillCount[e.id] = 0; peakXP[e.id] = 0; lowProfWeeks[e.id] = 0; weeksSinceDrill[e.id] = 0;
+      // v11.9：进阶模块也有自己的潜力上限/学习能力（继承相关基础科目；此前缺失导致 UI 误显示 S / 标准）
+      const src = EXTRA_POTENTIAL_SOURCE[e.id] || MODULES[0];
+      if (typeof apt[e.id] !== 'number') apt[e.id] = typeof apt[src] === 'number' ? apt[src] : (neutral ? 1 : 1);
+      if (!ceil[e.id]) ceil[e.id] = ceil[src] || (neutral ? 'S' : 'A');
     });
     if (typeof xp[EXPERIMENT.module] !== 'number') xp[EXPERIMENT.module] = 0;
     prof[EXPERIMENT.module] = 0; drillCount[EXPERIMENT.module] = 0; peakXP[EXPERIMENT.module] = 0;
@@ -6779,6 +6789,11 @@
         if (!s.ceil) s.ceil = makeCeil();
         if (!s.curve) s.curve = 'normal';
         if (!s.apt) { s.apt = {}; MODULES.forEach(m => { s.apt[m] = 1; }); }
+        EXTRA_MODULES.forEach(e => {
+          const src = EXTRA_POTENTIAL_SOURCE[e.id] || MODULES[0];
+          if (typeof s.apt[e.id] !== 'number') s.apt[e.id] = typeof s.apt[src] === 'number' ? s.apt[src] : 1;
+          if (!s.ceil[e.id]) s.ceil[e.id] = s.ceil[src] || 'A';
+        });
         if (typeof s.dil !== 'number') s.dil = 1;
         if (typeof s.joinSeason !== 'number') s.joinSeason = 1;
         if (typeof s.joinWeek !== 'number') s.joinWeek = 1;

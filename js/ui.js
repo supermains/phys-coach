@@ -1289,6 +1289,13 @@
     }).join('');
 
     const potRows = mods.map(m => {
+      if (m === EXPERIMENT.module) {
+        return `<div class="pf-pot-row">
+          <span>实验操作</span>
+          <b>按实验途径</b>
+          <em>外培 / 实验室</em>
+        </div>`;
+      }
       const set = ceilingSetOf(s, m);
       const words = aptWordOf(s, m);
       return `<div class="pf-pot-row">
@@ -1765,12 +1772,20 @@
   function renderRosterToolbar() {
     const members = groupMembers();
     const n = members.length || 1;
+    const mods = MODULES.concat(advancedModules());
     const avgStress = Math.round(members.reduce((k, s) => k + (s.stress || 0), 0) / n);
     const avgProf = Math.round(members.reduce((k, s) =>
-      k + MODULES.reduce((a, m) => a + Math.round(profOf(s, m)), 0) / MODULES.length, 0) / n);
+      k + mods.reduce((a, m) => a + Math.round(profOf(s, m)), 0) / mods.length, 0) / n);
     const order = ['D', 'C', 'B', 'A', 'S'];
-    const avgTier = order[Math.max(0, Math.min(4, Math.round(members.reduce((k, s) =>
-      k + MODULES.reduce((a, m) => a + Math.max(0, order.indexOf(measureDisplay(s, m).tier)), 0) / MODULES.length, 0) / n)))];
+    // 只统计已知档位；全是未知时显示 ?（不再把“未测”误当成 D 档）
+    const known = [];
+    members.forEach(s => mods.forEach(m => {
+      const t = measureDisplay(s, m).tier;
+      if (order.includes(t)) known.push(order.indexOf(t));
+    }));
+    const avgTier = known.length
+      ? order[Math.max(0, Math.min(order.length - 1, Math.round(known.reduce((a, b) => a + b, 0) / known.length)))]
+      : '?';
     return `<div class="roster-toolbar">全组设为
       ${ROUTES.map(r => `<button type="button" data-route-group="${r.id}" ${routeWindowOpen() ? '' : 'disabled'} title="设为${r.name}">${r.short}</button>`).join('')}
       <span class="roster-summary">${members.length} 人 · 平均压力 ${avgStress} · 平均等级 ${avgTier} · 平均熟练 ${avgProf}</span>
@@ -1786,26 +1801,21 @@
     const rows = members.map(s => {
       const sel = s.id === uiState.sid;
       const acts = s.weekActs || 0;
-      // 当前选中模块（习题课/复习等）的熟练与记忆：名单上给一小段，五科明细收进 title
+      // 当前选中模块（习题课/复习等）的熟练与记忆：名单上给一小段；全科复习不再误显示为力学
+      const allReview = uiState.mod === CAMP_ALL_MODULE;
       const curMod = trainableModules().includes(uiState.mod) ? uiState.mod : MODULES[0];
       const curProf = Math.round(profOf(s, curMod));
       const curLv = memLevelOf((s.drillCount && s.drillCount[curMod]) || 0);
-      const fiveTitle = MODULES.map(m => `${m} 熟练 ${Math.round(profOf(s, m))}/100 · 记忆 Lv${memLevelOf((s.drillCount && s.drillCount[m]) || 0)} · 上限 ${ceilingSetOf(s, m).join('/')} · 学习能力 ${aptWordOf(s, m).join('/')}`).join('；');
-      // 改革后解锁的进阶内容（实验操作 / 决赛模块）：不占名单网格，收进姓名下的细节行与 title
       const advMods = advancedModules();
-      const advMeta = advMods.map(m => {
-        const tier = TIERS[tierIndex(clampXP((s.xp && s.xp[m]) || 0))];
-        return `${m} ${tier} · 熟练 ${Math.round(profOf(s, m))}/100`;
-      }).join(' · ');
-      const allTitle = fiveTitle + (advMeta ? '；' + advMeta : '');
-      const advHtml = advMods.length
-        ? `<small class="stu-extra" title="进阶内容（只能外培或实验课训练）：${esc(advMeta)}">${esc(advMeta)}</small>`
-        : '';
+      const allMods = MODULES.concat(advMods);
+      // title 只展示观测口径的熟练/记忆/上限/能力，不再泄露未观测的真实等级
+      const allTitle = allMods.map(m => `${m} 熟练 ${Math.round(profOf(s, m))}/100 · 记忆 Lv${memLevelOf((s.drillCount && s.drillCount[m]) || 0)} · 上限 ${ceilingSetOf(s, m).join('/')} · 学习能力 ${aptWordOf(s, m).join('/')}`).join('；');
+      const curMeta = allReview ? '全科复习' : `熟练 ${curProf} · 记忆 Lv${curLv}`;
       return `
         <div class="row${sel ? ' sel' : ''}${s.sick ? ' sick' : ''}" data-sid="${s.id}" role="button" tabindex="0"
              aria-pressed="${sel}" aria-label="选择学生 ${esc(s.name)}${s.sick ? '（病假中）' : ''}">
           <div class="row-main">
-          <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">${studentPoints(s)} 分 · 本周 ${acts} 次 · 熟练 ${curProf} · 记忆 Lv${curLv}</small></span>
+          <span class="name" data-profile="${s.id}" title="打开档案">${esc(s.name)}${(s.scout || 0) < SCOUT.obsConfirm ? '<span class="scout-badge" title="潜力还没看准：花注意力评估">?</span>' : ''}<span class="grade">${gradeLabel(s)}</span><span class="route-chip r-${routeOf(s)}" data-route-open="${s.id}" title="学习路线（点此调整）">${(ROUTES.find(r => r.id === routeOf(s)) || ROUTES[1]).short}</span><span class="bond-tag ${(s.bond || 50) >= 80 ? "b2" : (s.bond || 50) >= 60 ? "b1" : (s.bond || 50) < 30 ? "b0" : ""}">${bondLabel(s.bond || 50)}</span><small class="stu-meta" title="熟练=得分率，记忆 Lv 越高遗忘越慢。各科：${esc(allTitle)}">五科 ${studentPoints(s)} 分 · 本周 ${acts} 次 · ${curMeta}</small></span>
           ${renderStress(s)}
           <span class="gcell">
             <select class="gsel" data-move="${s.id}" ${(s.weekActs || 0) > 0 ? 'disabled' : ''}
@@ -3005,7 +3015,7 @@
             <span class="archive-title">历年成绩 · ${esc(stu.name)}</span>
             <button class="archive-x" type="button" data-archive-close="1">×</button>
           </div>
-          <div class="archive-sub">${gradeLabel(stu)} · ${esc((state.groups.find(g => g.id === stu.groupId) || {}).name || '待定')} · 总分 ${totalPoints({ students: [stu] })} · 压力 ${Math.round(stu.stress)}</div>
+          <div class="archive-sub">${gradeLabel(stu)} · ${esc((state.groups.find(g => g.id === stu.groupId) || {}).name || '待定')} · 五科总分 ${totalPoints({ students: [stu] })} · 压力 ${Math.round(stu.stress)}</div>
           <div class="archive-nums">参赛 <b>${logs.length}</b> 场 · 省一 <b>${firsts}</b> · 奖牌 <b>${medals}</b></div>
           <div class="archive-list">${rows || '<div class="roster-empty">还没有参加过正式比赛。</div>'}</div>
         </div>
@@ -3409,7 +3419,7 @@
       state.clock.lastPause = state.clock.lastPause || { key: 'contest', text: '比赛结束：' + (rec.name || rec.title || '本场考试'), detail: '看完直播/放榜后再继续。' };
       try { if (Engine.api.save) Engine.api.save(); } catch (e) {}
     }
-    liveSession = { key: key || '', kind, rec, replay, stage: 'live', tick: 0, speed: 1, playing: true, timer: null, focusSid: null, showAllLog: false };
+    liveSession = { key: key || '', kind, rec, replay, stage: 'live', tick: 0, speed: 1, playing: true, timer: null, focusSid: null, showAllLog: false, expandKey: '' };
     liveSeen[liveSession.key] = true;
     startLiveTimer();
     return true;
@@ -3531,42 +3541,42 @@
       else if (fr.skipped && fr.skipped[q.no]) { cls = 'skip'; txt = '跳过'; }
       else if (fr.attempted && fr.attempted[q.no]) { cls = 'zero'; txt = '0<small>/' + pts + '</small>'; }
       const isExp = expIdx >= 0;
-      const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四', '五'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
+      const label = isExp ? (LIVE_FLASK + '实验' + ['一', '二', '三', '四'][expIdx]) : ('T' + q.no + ' ' + esc(q.module));
       return '<div class="lp-q ' + cls + (isExp ? ' exp' : ' th') + '"><div class="lp-qn">' + label + '</div><div class="lp-qv">' + txt + '</div></div>';
     };
-    const cards = rows.map(({ st, rank, fr }) => {
+    const expandKey = liveSession.expandKey || '';
+    const rowsHtml = rows.map(({ st, rank, fr }) => {
       const allQs = st.qs || [];
       const cur = fr.cur ? allQs.find(q => q.no === fr.cur) : null;
       const totalPts = allQs.reduce((n, q) => n + (q.points || 0), 0);
-      const now = fr.done ? '<span class="lp-done">考试结束</span>'
-        : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查试卷中…</span>' : '<span class="lp-wait">审题中…</span>'));
+      const now = fr.done ? '<span class="lp-done">结束</span>'
+        : (cur ? '正在做 <b>T' + cur.no + ' ' + esc(liveQName(cur)) + '</b>' : (fr.checking ? '<span class="lp-done">检查中…</span>' : '<span class="lp-wait">审题中…</span>'));
       const think = (!fr.done && cur) ? '<span class="lp-think">已思考 ' + Math.max(rs.tickMin, (t - (fr.curStart || 0) + 1) * rs.tickMin) + ' 分</span>' : '';
       const groups = new Map();
       allQs.forEach(q => { if (!groups.has(q.parentNo)) groups.set(q.parentNo, []); groups.get(q.parentNo).push(q); });
       let expIdx = 0;
-      let curSub = '';
-      const pills = [];
+      const pills = [], subs = [];
       groups.forEach((g) => {
         const isExp = g[0].section === 'experiment' || g[0].module === expMod;
         const ei = isExp ? expIdx++ : -1;
         const got = g.reduce((n, q) => n + (fr.qScores[q.no] || 0), 0);
         const pts = g.reduce((n, q) => n + (q.points || 0), 0);
         const active = cur && cur.parentNo === g[0].parentNo;
-        const done = got >= pts && !active;
-        const label = isExp ? ('实验' + ['一', '二', '三', '四', '五'][ei]) : ('T' + g[0].parentNo);
-        pills.push('<span class="lp-pill' + (active ? ' now' : '') + (done ? ' done' : '') + '" title="' + esc(g[0].module || '') + '">' + label + ' <b>' + got + '</b>/' + pts + '</span>');
-        if (active) curSub = '<div class="lp-now-sub">' + g.map((q, qi) => cell(q, fr, isExp ? qi : -1)).join('') + '</div>';
+        const key = st.sid + '|' + g[0].parentNo;
+        const open = expandKey === key;
+        const label = isExp ? ('实验' + ['一', '二', '三', '四'][ei]) : ('T' + g[0].parentNo);
+        pills.push('<button type="button" class="lp-bigbtn' + (active ? ' now' : '') + (open ? ' open' : '') + (got >= pts && !active ? ' done' : '') + '" data-live-bigq="' + esc(key) + '" aria-expanded="' + (open ? 'true' : 'false') + '" title="' + esc(g[0].module || '') + ' · 点击查看/收起小问"><span>' + label + '</span><b>' + got + '</b><small>/' + pts + '</small><i>▾</i></button>');
+        if (open) subs.push('<div class="lp-bigsubs">' + g.map((q, qi) => cell(q, fr, isExp ? qi : -1)).join('') + '</div>');
       });
       const triggered = (st.talents || []).filter(id => { const tt = liveTalentTrig(st, id); return tt !== null && tt <= t; }).map(id => {
         const T = (typeof TALENTS === 'object' && TALENTS[id]) || null;
         return T ? '<span class="lp-tal on' + (T.good ? '' : ' neg') + '" title="' + esc(T.name) + '：' + esc(T.desc) + '">' + esc(T.short) + '</span>' : '';
       }).join('');
-      return '<div class="lp-card lp-allcard' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
-        + '<div class="lp-top"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
-        + '<div class="lp-now">' + now + think + '</div>'
+      return '<div class="lp-card lp-sturow' + (rank === 1 ? ' lead' : '') + '" data-sid="' + esc(st.sid) + '">'
+        + '<div class="lp-sturow-head"><span class="lp-rank">' + rank + '</span><span class="lp-name">' + esc(st.name) + '</span><span class="lp-now">' + now + think + '</span><span class="lp-score"><b>' + (fr.score || 0) + '</b><span>/ ' + totalPts + '</span></span></div>'
         + '<div class="lp-pills">' + pills.join('') + '</div>'
-        + curSub
         + (triggered ? '<div class="lp-tals">' + triggered + '</div>' : '')
+        + subs.join('')
         + '</div>';
     }).join('');
     const allLogs = rs.logs.filter(l => l.tick <= t);
@@ -3588,7 +3598,7 @@
       + '<button class="btn-ghost live-ctl" type="button" data-live-speed="' + (liveSession.speed === 1 ? 2 : liveSession.speed === 2 ? 4 : 1) + '" title="切换直播速度">' + liveSession.speed + '×</button>'
       + '<button class="btn-ghost live-ctl" type="button" data-live-skip="1">跳到结束</button></div></div>'
       + '<div class="live-progress"><div class="live-bar' + (ses.kind === 'experiment' ? ' exp' : '') + '"><i style="width:' + progress + '%"></i></div><div class="live-marks"><span>0</span><span>' + Math.round(ses.durationMin / 2) + ' 分</span><span>' + ses.durationMin + ' 分</span></div></div>'
-      + '<div class="live-all-wrap"><div class="live-sec">全员考试过程 <span>' + rows.length + ' 人同屏 · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮</span></div><div class="lp-grid">' + (cards || '<div class="lp-card">暂无考生</div>') + '</div></div>'
+      + '<div class="live-all-wrap"><div class="live-sec">全员考试过程 <span>' + rows.length + ' 人 · 第 ' + (sessTick + 1) + ' / ' + ses.ticks + ' 轮 · 点击大题看小问</span></div><div class="lp-rowlist">' + (rowsHtml || '<div class="lp-card">暂无考生</div>') + '</div></div>'
       + '<div class="live-log-panel"><div class="live-sec">关键战报 <button class="link-btn" type="button" data-live-log-toggle="1">' + (liveSession.showAllLog ? '收起完整日志' : '展开完整日志') + '</button></div><div class="live-log live-log-v2" id="liveLog">' + logs + '</div></div>'
       + '<div class="live-foot"><span class="live-hint"><b>说明：</b>直播按已算好的分数回放，不改变最终成绩。</span>'
       + '<button class="btn-ghost" type="button" data-live-never="1">以后不再自动播放</button>'
@@ -4508,7 +4518,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-live-bigq],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library]')
       : null;
 
     if (el) {
@@ -4604,6 +4614,7 @@
       if (el.dataset.liveSkipall) { skipToReveal(); return; }
       if (el.dataset.liveFocus) { if (liveSession) { liveSession.focusSid = el.dataset.liveFocus; render(); } return; }
       if (el.dataset.liveLogToggle) { if (liveSession) { liveSession.showAllLog = !liveSession.showAllLog; render(); } return; }
+      if (el.dataset.liveBigq) { if (liveSession) { liveSession.expandKey = liveSession.expandKey === el.dataset.liveBigq ? '' : el.dataset.liveBigq; render(); } return; }
       if (el.dataset.liveNever) { setLivePref(false); skipToReveal(); return; }
       if (el.dataset.liveClose) { closeLive(); render(); return; }
       if (el.dataset.liveAgain) { if (liveSession) { const cur = liveSession; openLive(cur.kind, cur.rec, cur.key); render(); } return; }
@@ -5170,6 +5181,21 @@
       ? `<div class="qchips">${paper.map(q => `<span class="qchip${q.special === 'experiment' ? ' exp' : ''}">${q.no}. ${q.module}${qStyleTag(q)} ${q.tier || ''} ${q.points}</span>`).join('')}</div>`
       : '';
     const paperLineOf = paper => paperSummaryLine(paper);
+    // 一行一个学生的“大题摘要”：每个大题默认只显示该生大题得分，点击才展开小问
+    const bigChips = (en, paperArr) => {
+      const qs = Array.isArray(en.qs) ? en.qs : [];
+      if (!qs.length) return '';
+      const groups = new Map();
+      qs.forEach(q => { if (!groups.has(q.parentNo)) groups.set(q.parentNo, []); groups.get(q.parentNo).push(q); });
+      const expModule = (typeof EXPERIMENT !== 'undefined' && EXPERIMENT && EXPERIMENT.module) || '实验操作';
+      return '<div class="exam-bigs">' + [...groups.entries()].map(([pn, g]) => {
+        const isExp = g[0].module === expModule || g[0].special === 'experiment';
+        const got = g.reduce((n, q) => n + (q.score || 0), 0);
+        const pts = g.reduce((n, q) => n + (q.points || 0), 0);
+        const full = got >= pts;
+        return '<details class="exam-big"><summary class="exam-bigchip' + (full ? ' done' : '') + '" title="' + esc(g[0].module || '') + ' · 点击查看小问"><span>' + (isExp ? '实验' : 'T' + pn) + '</span><b>' + got + '</b><small>/' + pts + '</small><i>▾</i></summary><div class="exam-bigsubs">' + g.map(q => qChipHtml(q)).join('') + '</div></details>';
+      }).join('') + '</div>';
+    };
 
     const detailList = (entries, paper, withGain) => (entries || []).map(en => `
       <div class="contest-item">
@@ -5193,6 +5219,7 @@
             <div class="exam-c-row">
               <span class="exam-c-name">${esc(en.name)}</span>
               ${typeof en.rank === 'number' ? `<span class="exam-c-rank">全省第 ${en.rank}</span>` : ''}
+              ${bigChips(en, paper)}
               <span class="exam-c-score"><b>${en.total}</b><small>/${paperMax(paper)}</small></span>
             </div>`).join('');
           return `<div class="mock-group">
@@ -5201,9 +5228,8 @@
             </div>
             <div class="exam-c-note">平均 <b>${g.avg}</b>/${paperMax(paper)} · 达标线 ${line} · 优秀线 ${excellentLine} · ${g.excellent ? `优秀 <b class="up">+¥${MOCK_BONUS_EXCELLENT}</b>` : g.pass ? `达标 <b class="up">+¥${MOCK_BONUS}</b>` : '未达标，不扣经费'}</div>
             <div class="exam-compact-list">${compact || '<span class="muted">无成绩</span>'}</div>
-            <details class="exam-detail"><summary>查看得分细则</summary>
+            <details class="exam-detail"><summary>查看本场试卷题目</summary>
               <div class="paper-line">${paperLineOf(paper)}</div>${chipsHtml(paper)}
-              <div class="contest-list">${detailList(g.entries || [], paper, false)}</div>
             </details>
           </div>`;
         }).join('');
@@ -5213,6 +5239,7 @@
       const compact = (e.entries || []).map(en => `
         <div class="exam-c-row">
           <span class="exam-c-name">${esc(en.name)}</span>
+          ${bigChips(en, paper)}
           <span class="exam-c-score"><b>${en.total}</b><small>/${paperMax(paper)}</small></span>
         </div>`).join('');
       const replay = (Array.isArray(e.entries) && e.entries.length && paper.length && Engine.api.buildLiveReplay)
@@ -5222,9 +5249,8 @@
         <div class="exam-block-head"><span class="exam-block-title">${esc(e.title || (e.kind === 'module' ? '模块考试' : '综合考试'))}${groupTag}</span>
           <span class="exam-block-meta">${DIFFS[e.diff] ? DIFFS[e.diff].name + ' · ' : ''}${(e.entries || []).length} 人${replay}</span></div>
         <div class="exam-compact-list">${compact || '<span class="muted">无成绩</span>'}</div>
-        <details class="exam-detail"><summary>查看得分细则</summary>
+        <details class="exam-detail"><summary>查看本场试卷题目</summary>
           <div class="paper-line">${paperLineOf(paper)}</div>${chipsHtml(paper)}
-          <div class="contest-list">${detailList(e.entries || [], paper, true)}</div>
         </details>
       </div>`;
     };
@@ -5233,7 +5259,7 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title">考试成绩 <span class="kind-badge ${list.length > 1 ? 'manual' : (latest.kind === 'mock' ? 'mock' : 'manual')}">${list.length > 1 ? `本周 ${list.length} 场` : (latest.kind === 'mock' ? '模拟考' : '手动考试')}</span></span>
-          <span class="card-note">默认只看总分；题目与得分细则点「查看得分细则」展开</span>
+          <span class="card-note">一行一个学生；只显示大题得分，点击大题看小问</span>
         </div>
         <div class="exam-body">${list.map(blockOf).join('')}</div>
       </div>

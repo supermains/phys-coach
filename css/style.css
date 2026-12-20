@@ -2218,3 +2218,48 @@ body.auto-running .acts .act { pointer-events: none; }
 .route-opt.on{background:var(--accent-soft);border-color:var(--accent)}
 .route-chip{border-radius:999px;padding:1px 7px}
 .route-batch button{border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink-2);padding:2px 7px}
+
+/* ===== 直播：一行一个学生 + 点击大题展开小问 ===== */
+.lp-rowlist{display:flex;flex-direction:column;gap:6px;max-height:54vh;overflow:auto;padding-right:2px}
+.lp-sturow{padding:7px 10px;border-radius:11px}
+.lp-sturow .lp-sturow-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lp-sturow .lp-now{margin:0;font-size:11px;min-height:0;flex:1;min-width:120px}
+.lp-sturow .lp-now .lp-think{margin-left:6px}
+.lp-sturow .lp-pills{margin:5px 0 0;gap:4px}
+.lp-bigbtn{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;font-size:10.5px;line-height:1.5;font-family:inherit;color:var(--ink-2,#475569);background:var(--accent-soft-2,#f8fafc);border:1px solid var(--line-soft,#eef1f6);cursor:pointer;font-variant-numeric:tabular-nums;transition:border-color .12s,background .12s}
+.lp-bigbtn:hover{border-color:var(--accent-border,#bfd3ff);background:var(--accent-soft)}
+.lp-bigbtn span{font-weight:650}
+.lp-bigbtn b{font-weight:750;color:var(--ink)}
+.lp-bigbtn small{font-size:9.5px;color:var(--muted,#94a3b8)}
+.lp-bigbtn i{font-style:normal;font-size:8px;color:var(--muted);margin-left:1px;transition:transform .12s}
+.lp-bigbtn.open i{transform:rotate(180deg)}
+.lp-bigbtn.now{background:var(--accent-soft,#eef4ff);border-color:var(--accent-border,#bfd3ff);color:var(--accent-ink,#1d4ed8)}
+.lp-bigbtn.now b{color:var(--accent-ink,#1d4ed8)}
+.lp-bigbtn.done{background:#ecfdf5;border-color:#bbf7d0;color:#047857}
+.lp-bigbtn.done b{color:#047857}
+.lp-bigsubs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line-soft,#edf1f7)}
+.lp-bigsubs .lp-q{padding:4px 6px}
+.lp-bigsubs .lp-qn{font-size:9.5px}
+.lp-bigsubs .lp-qv{font-size:11px}
+@media (max-width:720px){
+  .lp-rowlist{max-height:58vh}
+  .lp-bigsubs{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* ===== 成绩卡：一行一个学生 + 大题可点击展开小问 ===== */
+.exam-bigs{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}
+.exam-big{display:inline-block}
+.exam-big > summary{list-style:none}
+.exam-big > summary::-webkit-details-marker{display:none}
+.exam-bigchip{display:inline-flex;align-items:center;gap:2px;padding:1px 7px;border-radius:999px;border:1px solid var(--line-soft,#eef1f6);background:var(--accent-soft-2,#f8fafc);color:var(--ink-2,#475569);font-size:10px;line-height:1.6;cursor:pointer;font-variant-numeric:tabular-nums;user-select:none;transition:border-color .12s,background .12s}
+.exam-bigchip:hover{border-color:var(--accent-border,#bfd3ff);background:var(--accent-soft)}
+.exam-bigchip b{font-weight:750;color:var(--ink)}
+.exam-bigchip small{font-size:9px;color:var(--muted,#94a3b8)}
+.exam-bigchip i{font-style:normal;font-size:8px;color:var(--muted);margin-left:1px}
+.exam-bigchip.done{background:#ecfdf5;border-color:#bbf7d0;color:#047857}
+.exam-bigchip.done b{color:#047857}
+.exam-big[open] .exam-bigchip{background:var(--accent-soft,#eef4ff);border-color:var(--accent-border,#bfd3ff);color:var(--accent-ink,#1d4ed8)}
+.exam-big[open]{flex-basis:100%}
+.exam-bigsubs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;padding:5px 6px;border-radius:8px;background:#fff;border:1px solid var(--line-soft,#edf1f7)}
+.exam-c-row{flex-wrap:wrap;row-gap:4px}
+.exam-c-name{flex:0 1 5.5em}

@@ -7,6 +7,12 @@ const G=sb.window.PhysCoach, API=sb.window.GameEngine.api, C=G.constants; const 
 G.reset({neutral:true,seed:44}); const st=G.getState(); st.eventsEnabled=false; st.money=20000;
 const g2={id:'g2',name:'2 组',stamina:C.MAX_STAMINA,capacity:st.capacity,schedule:C.SCHEDULE_DEFAULT.map(x=>({...x})),scheduleSig:''};
 st.groups.push(g2); st.students[2].groupId='g2'; st.students[3].groupId='g2';
+// 进阶模块也应拥有自己的学习能力/潜力上限（v11.9 修复：此前缺失会误显示 S/标准）
+{
+  const s0=st.students[0];
+  check(C.EXTRA_MODULES.every(e=>typeof s0.apt[e.id]==='number'), '进阶模块缺少学习能力 apt');
+  check(C.EXTRA_MODULES.every(e=>typeof s0.ceil[e.id]==='string' && ['B','A','S'].includes(s0.ceil[e.id])), '进阶模块缺少潜力上限 ceil');
+}
 // 两个组各考一场综合考试（同周）
 for (const gid of ['g1','g2']) {
   G.switchGroup(gid);
@@ -27,6 +33,7 @@ check(st.weekExams.every(e=>Array.isArray(e.entries)&&e.entries.length>0&&Array.
   check(html.includes('1 组') && html.includes('2 组'), '主页成绩卡缺少组别区分');
   check((html.match(/<details class="exam-detail">/g)||[]).length===2, '每场考试应有默认收起的得分细则', (html.match(/<details/g)||[]).length);
   check((html.match(/data-live-replay=/g)||[]).length===2, '两场考试都应能回看直播');
+  check((html.match(/<details class="exam-big">/g)||[]).length>0, '成绩卡应显示可点击的大题摘要');
 }
 // 模拟高三退队后的过滤原则（自动直播 filters entries to current students）
 st.students=st.students.filter(s=>s.groupId!=='g2');
