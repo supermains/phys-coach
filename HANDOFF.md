@@ -9,7 +9,7 @@
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（83 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
+# 规则测试（96 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -115,6 +115,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | 2024第41届参考标定 | 理论320省赛约120/83/180（省一/二/队）；400省赛约170/143/205；全国赛单峰500人157/64→金约190.6/银117.2/集训239（2024公开线183.5/119/242）；详见 design/docs/exam-reference-lines-2024.md |
 | 全国决赛单峰/决赛系数（v9.37.2） | 国赛不再双峰（理论亦单峰500人126/51）；NATION_FINAL_SCALE=0.90仅决赛卷面；省队→金牌约24% |
 | 公开对手成长（v9.37.3） | 删除隐藏 chase；公开公式（校风基础+ace加成+环境0.2+稳定波动）；实力榜只公布同辖区且实力差≤8学校；只在公开榜单学校有人进省队时具名；20年seed：省队11/金4；20seeds×5年：省队26/金5 |
+| v12.0 自命题系统 | 外校教练独立命题能力；主教练/学校倍率；免费出卷3回合/考试2体力0元；旧卷不变；行动面板+命题室+直播/成绩卡+帮助；tests/19；96/96 |
 | v11.20 Bug审计 | 读档失败不覆盖旧档+标题页警告；avgStress空名单0；footer去模拟考旧文案；pointer hold补window blur；tests/99；95/95；全界面冒烟0错 |
 | v11.19 手动考试收益 | DIFFS.base 60/80/100→90/120/150；保留fit/熟练/风格/观测/费用/热度；help时机说明；bot仍不考；94/94 |
 | v11.18 模拟考文案纠正 | 自动模拟考已移除→周卡/help改月度成长评审；移除模拟考奖金/预告/难度文案；明确手动综合/模块考ROI低；94/94 |

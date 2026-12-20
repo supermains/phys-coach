@@ -21,6 +21,10 @@
     invitationInfo, runInvitational, resolveIdea, assessStudent, ensureSchools, FUNDING, SCHOOL_LEVEL_LABEL, buildRecruitPool, assessCandidate, recruitSelected, candidateScore, ceilingSetOf, aptWordOf, ATTENTION, SCOUT, measureDisplay, contestEstimate,
     TEXTBOOK, TEXTBOOK_DIFF, textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookQualityBase, textbookBreakthroughCapable, startTextbookProject, textbookTitle, useIdeaForTextbook, textbookDailyBonus, assignTextbook, startTextbookStudy, textbookStudyInfo, textbookSlotCap, textbookDifficultyDef, textbookDifficultyName, textbookDifficultyMatches, textbookWeeklyStudy,
     useLibraryIdea, ideaLibraryMatch, ideaLibraryBonus,
+    SELF_EXAM, selfSettingLevel, ensureSelfCoachSetting, selfExamUnlocked, selfSettingTitle, selfSettingNextXp,
+    selfHeadCoachMul, selfSchoolMul, selfSupportMul, selfCoachGrowthMul, selfPromoMul, selfQualityMul, selfUseFactor, selfXpProgress,
+    selfQualityForRaw, selfCoachQualityRange, selfCoaches, selfPaperPool, selfPaperScopeText, selfPaperTitle,
+    selectedSelfPaper, selfPaperProjectInfo, selfPaperProjectActive, startSelfPaperProject,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
     groupSchedule, setGroupSchedule, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
@@ -1660,15 +1664,168 @@
     `;
   }
 
+  /* ============================== v12 自命题：命题室 ============================== */
+
+  function selfDraftAuthor() {
+    const coaches = selfCoaches();
+    if (!coaches.length) return null;
+    let c = coaches.find(x => x.id === uiState.selfAuthorId) || null;
+    if (!c) { c = coaches[0]; uiState.selfAuthorId = c.id; }
+    ensureSelfCoachSetting(c);
+    const need = SELF_EXAM.diffLevel[uiState.selfDifficulty] || 1;
+    if (c.setting.level < need) {
+      uiState.selfDifficulty = c.setting.level >= 3 ? 'final' : (c.setting.level >= 2 ? 'semi' : 'prelim');
+    }
+    return c;
+  }
+  function selfRoleLabel(level) { return selfSettingTitle(level); }
+  function selfSectionVisible() {
+    return selfExamUnlocked() || ((state.authoredPapers || []).length > 0) || !!state.examPaperProject;
+  }
+  function selfExamActionVisible() {
+    return selfExamUnlocked() || ((state.authoredPapers || []).length > 0);
+  }
+  function renderSelfExamSection() {
+    const usable = selfExamUnlocked();
+    const coaches = selfCoaches();
+    const author = selfDraftAuthor();
+    const projRaw = state.examPaperProject;
+    const proj = projRaw ? selfPaperProjectInfo(projRaw) : null;
+    const papers = (state.authoredPapers || []).slice().reverse();
+    const supportTxt = `主教练 ×${selfHeadCoachMul().toFixed(2)} · 学校 ×${selfSchoolMul().toFixed(2)}（合计 ×${selfSupportMul().toFixed(2)}）`;
+    const curDiff = DIFFS[uiState.selfDifficulty] || DIFFS.prelim;
+    const range = author ? selfCoachQualityRange(author, curDiff.id) : null;
+    const practiceNote = !usable
+      ? '<div class="note">当前未满足“出卷”条件：需要签约机构 + 至少1名外校教练。已有自命题卷仍可在行动面板使用，但不再获得新的命题经验。</div>'
+      : `<div class="note">主教练和学校只提供<b>倍率</b>加成：${esc(supportTxt)}。新手（命题经验 &lt; ${SELF_EXAM.noviceXp}）质量封顶 ${SELF_EXAM.noviceCap}，外购卷基准 ${SELF_EXAM.externalQuality}。</div>`;
+    const coachCards = coaches.length ? coaches.map(c => {
+      ensureSelfCoachSetting(c);
+      const st = c.setting;
+      const isAuthor = author && author.id === c.id;
+      const r = selfCoachQualityRange(c, curDiff.id);
+      const next = selfSettingNextXp(st.level);
+      const lo = SELF_EXAM.thresholds[st.level - 1] || 0;
+      const pct = next ? Math.max(0, Math.min(100, Math.round((st.xp - lo) / Math.max(1, next - lo) * 100))) : 100;
+      const novice = st.xp < SELF_EXAM.noviceXp;
+      return `<div class="self-coach${isAuthor ? ' sel' : ''}">
+        <div class="self-coach-head">
+          <b>${esc(c.name)}</b>
+          <span class="self-badge">教练 Lv.${c.level}</span>
+          <span class="self-badge">命题 Lv.${st.level} · ${esc(selfSettingTitle(st.level))}</span>
+          ${novice ? `<span class="self-badge novice">新手期 ≤${SELF_EXAM.noviceCap}</span>` : ''}
+          ${isAuthor ? '<span class="self-badge pickbadge">出卷作者</span>' : ''}
+        </div>
+        <div class="self-bar"><i style="width:${pct}%"></i></div>
+        <div class="note">命题经验 <b>${st.xp}</b>${next ? ` / ${next}（距下一级 ${next - st.xp}）` : '（已满级）'} · 已出卷 ${st.papers} · 被考 ${st.uses} 人次</div>
+        <div class="note">当前难度「${esc(curDiff.name)}」预计质量 <b>${r.lo}~${r.hi}</b> · 教练升级倍率 ×${selfPromoMul(c).toFixed(2)} · 成长倍率 ×${selfCoachGrowthMul(c).toFixed(2)}</div>
+        <div class="self-coach-foot">
+          <button class="pick${isAuthor ? ' on' : ''}" type="button" data-self-author="${esc(c.id)}" ${proj ? 'disabled' : ''}>${isAuthor ? '已选为作者' : '选择他出题'}</button>
+          ${st.level < 3 && !c.training ? '<span class="note">教练升级后，新卷才吃新倍率；旧卷不变</span>' : ''}
+        </div>
+      </div>`;
+    }).join('') : '<div class="note">当前没有外校教练；先去行政楼「合作」签约机构/「师资」招募外校教练。</div>';
+    let projectHtml = '';
+    if (proj) {
+      const pa = proj.coach;
+      const remained = Math.max(0, proj.leftWeeks || 0);
+      projectHtml = `<div class="card self-project">
+        <div class="card-head"><span class="card-title">命题项目进行中</span><span class="card-note">还需 ${remained} 回合</span></div>
+        <div>作者：<b>${esc(proj.authorName || (pa && pa.name) || '外校教练')}</b> · ${esc(selfPaperScopeText(proj.scope, proj.module))} · ${esc((DIFFS[proj.difficulty] || DIFFS.prelim).name)}卷</div>
+        ${proj.paused ? `<div class="msg bad">${esc(proj.pauseReason || '项目暂停：需恢复机构/外校教练条件')}</div>` : `<div class="note">项目免费进行中，每回合结算推进；完成前不能开新项目。</div>`}
+        <div class="self-bar"><i style="width:${Math.round((SELF_EXAM.weeks - remained) / SELF_EXAM.weeks * 100)}%"></i></div>
+      </div>`;
+    }
+    let newHtml = '';
+    if (!proj && usable && author) {
+      const maxLv = author.setting.level;
+      const diffChips = DIFF_ORDER.map(id => {
+        const need = SELF_EXAM.diffLevel[id] || 1;
+        const ok = maxLv >= need;
+        return `<button class="pick" type="button" data-self-diff="${id}" aria-pressed="${curDiff.id === id}"${ok ? '' : ' disabled'} title="${ok ? '' : `需要命题 Lv.${need}`}">${DIFFS[id].name}${need > 1 ? ` · 需Lv.${need}` : ''}</button>`;
+      }).join('');
+      const moduleChips = MODULES.map(m => `<button class="pick" type="button" data-self-module="${esc(m)}" aria-pressed="${uiState.selfModule === m}">${esc(m)}</button>`).join('');
+      const styleChips = `<button class="pick" type="button" data-self-style="balanced" aria-pressed="${uiState.selfStyleFocus === 'balanced'}">均衡</button>` +
+        unlockedStyles().map(st => `<button class="pick" type="button" data-self-style="${esc(st.id)}" aria-pressed="${uiState.selfStyleFocus === st.id}">${esc(st.name)}</button>`).join('');
+      newHtml = `<div class="card self-new">
+        <div class="card-head"><span class="card-title">新建自命题卷</span><span class="card-note">免费 · ${SELF_EXAM.weeks} 回合 · 同时只能做一个项目</span></div>
+        <div class="note" style="margin-bottom:6px">作者：<b>${esc(author.name)}</b>（在上方教练卡中选择；新手也会先出弱于外购卷的卷子）</div>
+        <div class="field">
+          <div class="field-label"><span>范围</span><span>${uiState.selfScope === 'full' ? '综合卷覆盖五科' : '单科卷集中一科'}</span></div>
+          <div class="picks">
+            <button class="pick" type="button" data-self-scope="full" aria-pressed="${uiState.selfScope === 'full'}">综合卷</button>
+            <button class="pick" type="button" data-self-scope="module" aria-pressed="${uiState.selfScope === 'module'}">单科卷</button>
+          </div>
+        </div>
+        ${uiState.selfScope === 'module' ? `<div class="field"><div class="field-label"><span>学科</span></div><div class="picks">${moduleChips}</div></div>` : ''}
+        <div class="field">
+          <div class="field-label"><span>命题难度</span><span>命题等级越高，可出更难/上限更高的卷</span></div>
+          <div class="picks">${diffChips}</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span>风格</span><span>指定风格时理论题集中练该风格</span></div>
+          <div class="picks">${styleChips}</div>
+        </div>
+        <div class="self-new-meta">
+          <div>预计质量：<b>${range ? `${range.lo}~${range.hi}` : '—'}</b> <span class="muted">（按当前能力估算，随机 ±${SELF_EXAM.rawRandom}；新手期封顶 ${SELF_EXAM.noviceCap}）</span></div>
+          <div>质量倍率：约 ×${selfQualityMul(Math.round((range ? range.lo + range.hi : 60) / 2)).toFixed(2)} · 外购基准 ${SELF_EXAM.externalQuality} = ×1.00</div>
+          <div>主教练/学校倍率：${esc(supportTxt)}</div>
+          <div class="note">出卷本身不给命题经验；只有学生实际考他出的卷子，作者才会成长。</div>
+        </div>
+        <button class="btn-primary" type="button" data-self-start="1">开始命题（${SELF_EXAM.weeks}回合 · ¥0）</button>
+      </div>`;
+    } else if (!proj && usable && !author) {
+      newHtml = '<div class="note">需要至少 1 名外校教练才能开始命题。</div>';
+    }
+    const paperRows = papers.length ? papers.map(p => {
+      const q = p.quality || 0;
+      const qcls = q >= 65 ? 'good' : (q >= 60 ? 'ok' : 'low');
+      const u = selfUseFactor(p.uses);
+      const mul = selfQualityMul(q) * u;
+      const useTxt = p.uses ? `已用 ${p.uses} 次 · 本次倍率 ×${mul.toFixed(2)}` : `未使用 · 首次倍率 ×${mul.toFixed(2)}`;
+      return `<div class="self-paper">
+        <div class="self-paper-main">
+          <div class="self-paper-title"><b>${esc(p.title || '自命题卷')}</b>
+            <span class="self-badge">${esc((DIFFS[p.difficulty] || DIFFS.prelim).name)}</span>
+            <span class="self-badge">${esc(selfPaperScopeText(p.scope, p.module))}</span>
+            ${p.styleFocus && p.styleFocus !== 'balanced' ? `<span class="self-badge">${esc((STYLE_DEFS.find(x => x.id === p.styleFocus) || {}).name || p.styleFocus)}</span>` : ''}
+          </div>
+          <div class="note">作者 ${esc(p.authorName || '—')} · 命题 Lv.${p.levelAtCreate || 1} · 教练 Lv.${p.coachLevelAtCreate || 1} · ${esc(p.createdWeekLabel || '')}</div>
+          <div class="note">质量 <b class="self-q ${qcls}">${q}</b>/100 <span class="muted">（${q < SELF_EXAM.externalQuality ? '低于外购基准60' : q === SELF_EXAM.externalQuality ? '等于外购基准60' : '高于外购基准60'}）</span> · ${useTxt}</div>
+        </div>
+        <div class="self-paper-actions">
+          <button class="btn-ghost" type="button" data-self-arrange="${esc(p.id)}">安排考试</button>
+        </div>
+      </div>`;
+    }).join('') : '<div class="note">还没有自命题卷。满足准入后，选择一名外校教练，出你的第一份自命题卷。</div>';
+    return `<div class="self-section">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">命题室</span>
+          <span class="card-note">${usable ? `已解锁 · 外校教练 ${coaches.length} 人` : '出卷未解锁 / 旧卷可用'}</span>
+        </div>
+        ${practiceNote}
+        <div class="self-subhead">外校教练的命题能力</div>
+        <div class="self-coach-grid">${coachCards}</div>
+      </div>
+      ${projectHtml}
+      ${newHtml}
+      <div class="card self-library">
+        <div class="card-head"><span class="card-title">试卷库</span><span class="card-note">${papers.length} 份 · 旧卷不会因教练升级自动变强</span></div>
+        ${paperRows}
+        <div class="note">命题经验只来自学生实际做卷：参赛学生越多、作者教练等级越高，成长越快；同一张卷反复使用，经验与考试收益都会逐次衰减（×1.00/0.75/0.55/0.45/0.35）。</div>
+      </div>
+    </div>`;
+  }
   function renderAdmin() {
-    const adminTab = ['source', 'staff', 'facility', 'partner', 'textbook'].includes(uiState.adminTab) ? uiState.adminTab : 'source';
+    const allowed = ['source', 'staff', 'facility', 'partner', 'textbook'].concat(selfSectionVisible() ? ['exam'] : []);
+    const adminTab = allowed.includes(uiState.adminTab) ? uiState.adminTab : 'source';
     const tabs = [
       ['source', '招生'],
       ['staff', '师资'],
       ['facility', '设施'],
       ['partner', '合作'],
       ['textbook', '校本教辅']
-    ].map(([id, label]) => `<button class="subtab ${adminTab === id ? 'on' : ''}" data-admin-tab="${id}" type="button">${label}</button>`).join('');
+    ].concat(selfSectionVisible() ? [['exam', '命题室']] : []).map(([id, label]) => `<button class="subtab ${adminTab === id ? 'on' : ''}" data-admin-tab="${id}" type="button">${label}</button>`).join('');
     const upgradeCard = renderUpgradeCard();
     let body = '';
     if (adminTab === 'source') {
@@ -1686,6 +1843,8 @@
       body = `<div class="cond-line">办学条件 <b>${cond.total}</b> / ${condGoalTxt} <span>设施 ${cond.facilities} · 教练 ${cond.coaches} · 建制 ${cond.schoolClass}</span></div>${renderSchoolClassCard()}${renderFacilityCards()}`;
     } else if (adminTab === 'partner') {
       body = `<div class="grid single"><div class="col">${renderContractCard()}</div></div>`;
+    } else if (adminTab === 'exam') {
+      body = `<div class="grid single"><div class="col">${renderSelfExamSection()}</div></div>`;
     } else {
       body = `<div class="grid single"><div class="col">${renderTextbookSection()}</div></div>`;
     }
@@ -1896,7 +2055,10 @@
     const tabDef = ACT_TABS.find(t => t.id === curTab) || ACT_TABS[0];
     const tabsHtml = ACT_TABS.map(t =>
       `<button class="act-tab${t.id === curTab ? ' on' : ''}" type="button" data-act-tab="${t.id}" aria-pressed="${t.id === curTab}">${t.name}</button>`).join('');
-    const groups = ACT_GROUPS.filter(g => tabDef.groups.includes(g.title) && (!g.onlyWhenRetire || (state.retire && state.retire.list.length)));
+    const groups = ACT_GROUPS
+      .filter(g => tabDef.groups.includes(g.title) && (!g.onlyWhenRetire || (state.retire && state.retire.list.length)))
+      .map(g => ({ ...g, ids: g.ids.filter(id => id !== 'selfExam' || selfExamActionVisible()) }))
+      .filter(g => g.ids.length);
     const assistBar = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px">
       <button class="btn-ghost" type="button" data-assistant-toggle="1">教练助手：${state.assistant ? '开' : '关'}</button>
       ${state.assistant ? '<button class="btn-ghost" type="button" data-assistant-recommend="1">推荐本组课表</button>' : ''}
@@ -1960,6 +2122,32 @@
     const i = ['D', 'C', 'B', 'A', 'S'].indexOf(t);
     return i < 0 ? 0 : i;
   }
+  function renderSelfExamPanel() {
+    const papers = (state.authoredPapers || []).slice().reverse();
+    if (!papers.length) {
+      return `<div class="field">
+        <div class="field-label"><span>自命题卷</span><span>还没有可用的卷子</span></div>
+        <div class="note">自命题考试需要一张本校教练出的卷子。先到行政楼「命题室」出卷（免费，3回合）；当前题目练习收益会按卷子质量和已用次数计算。</div>
+        <div class="picks"><button class="pick" type="button" data-self-goto-admin="1">去命题室</button></div>
+      </div>`;
+    }
+    let sel = selectedSelfPaper() || papers[0];
+    if (sel && uiState.selfPaperId !== sel.id) uiState.selfPaperId = sel.id;
+    const rows = papers.map(p => {
+      const q = p.quality || 0;
+      const u = selfUseFactor(p.uses);
+      const mul = selfQualityMul(q) * u;
+      return `<button class="pick self-paper-pick" type="button" data-self-pick-paper="${esc(p.id)}" aria-pressed="${sel && sel.id === p.id}">
+        <b>${esc(p.title || '自命题卷')}</b>
+        <small>质量 ${q} · ${esc((DIFFS[p.difficulty] || DIFFS.prelim).name)} · 已用 ${p.uses || 0} 次 · 本次 ×${mul.toFixed(2)}</small>
+      </button>`;
+    }).join('');
+    return `<div class="field">
+      <div class="field-label"><span>选择自命题卷</span><span>作者 · 质量 · 已用次数</span></div>
+      <div class="picks self-paper-picks">${rows}</div>
+    </div>`;
+  }
+
   function renderPreview() {
     const a = ACTS[uiState.act];
     if (uiState.mod === CAMP_ALL_MODULE && a.id !== 'camp' && a.id !== 'self') uiState.mod = '力学';
@@ -2007,10 +2195,16 @@
     }
 
     if (a.kind === 'exam') {
-      const isModule = a.exam === 'module';
-      const diff = DIFFS[uiState.diff] || DIFFS.prelim;
-      const pool = isModule ? [mod] : MODULES;
+      const selfPaper = a.exam === 'self' ? selectedSelfPaper() : null;
+      if (a.exam === 'self' && !selfPaper) {
+        return '<div class="preview">还没有自命题卷。先到行政楼「命题室」出卷，或切换到综合/模块考试。</div>';
+      }
+      const isSelf = a.exam === 'self';
+      const isModule = isSelf ? selfPaper.scope === 'module' : a.exam === 'module';
+      const diff = DIFFS[isSelf ? selfPaper.difficulty : uiState.diff] || DIFFS.prelim;
+      const pool = isModule ? [isSelf ? selfPaper.module : mod] : MODULES;
       const takers = healthyStudents();
+      const gainMul = isSelf ? selfQualityMul(selfPaper.quality) * selfUseFactor(selfPaper.uses) : 1;
       // 只用「教练的观测估计」预测，精度不超过界面已展示的信息：
       // 粗估/已过期时只按档位中枢估算（不暴露内部连续估计），大概/精确才用估计值
       const bandOf = (t) => {
@@ -2028,7 +2222,7 @@
         const mid = TIER_MEAN[tl] || 0.5;
         return (d.state === 'approx' || d.state === 'exact') && d.shown != null ? d.shown : mid;
       };
-      const examMaxNow = isModule ? EXAM_MAX : (experimentAvailable() ? FULL_MAX : EXAM_MAX);
+      const examMaxNow = isSelf ? paperMax(selfPaper.paper) : (isModule ? EXAM_MAX : (experimentAvailable() ? FULL_MAX : EXAM_MAX));
       const ests = takers.map(t => {
         const rate = pool.reduce((n, m) => n + rateOf(t, m), 0) / pool.length;
         const score = Math.round(rate * examMaxNow);
@@ -2037,19 +2231,29 @@
           name: t.name,
           lo: Math.max(0, score - band),
           hi: Math.min(examMaxNow, score + band),
-          xp: Math.round(diff.base * fitCurve(score / examMaxNow) * examMul(t, isModule ? mod : null))
+          xp: Math.round(diff.base * fitCurve(score / examMaxNow) * examMul(t, isModule ? (isSelf ? selfPaper.module : mod) : null) * gainMul)
         };
       });
 
-      lines.push(`目标：<b>全体 ${takers.length} 人</b>${isModule ? ` · ${esc(mod)}` : '（全科）'} · ${diff.name}卷（${diff.desc}）${!isModule && experimentAvailable() ? ' · 理论320+实验80（总分400）' : ' · 理论320'}`);
+      if (isSelf) {
+        lines.push(`目标：<b>全体 ${takers.length} 人</b> · 自命题 · ${esc(selfPaperScopeText(selfPaper.scope, selfPaper.module))} · ${diff.name}卷 · 作者 ${esc(selfPaper.authorName || '外校教练')}`);
+        lines.push(`卷面质量：<b>${selfPaper.quality}</b>/100（收益 ×${selfQualityMul(selfPaper.quality).toFixed(2)}） · 已用 ${selfPaper.uses || 0} 次（本次复用 ×${selfUseFactor(selfPaper.uses).toFixed(2)}） · 合计练习倍率 <b>×${gainMul.toFixed(2)}</b>`);
+        if ((selfPaper.quality || 0) < SELF_EXAM.externalQuality) lines.push('<span class="warn">这张卷质量低于外购基准60，练习收益会低于买卷。</span>');
+      } else {
+        lines.push(`目标：<b>全体 ${takers.length} 人</b>${isModule ? ` · ${esc(mod)}` : '（全科）'} · ${diff.name}卷（${diff.desc}）${!isModule && experimentAvailable() ? ' · 理论320+实验80（总分400）' : ' · 理论320'}`);
+      }
       lines.push('预计得分：' + ests.map(e => `${esc(e.name)} <b>${e.lo}~${e.hi}</b>`).join(' · ') + ' <span class="muted">（按观测估计，实际会有波动）</span>');
       const xs = ests.map(e => e.xp);
       lines.push(`预计提升：每人约 +${Math.min(...xs)} ~ +${Math.max(...xs)} XP（合计约 +${xs.reduce((n, v) => n + v, 0)}）`);
       lines.push(`压力：约 +${diff.stress} ~ ${diff.stress - Math.round(EXAM_STRESS_PER_SCORE * examMaxNow)}（考得越高压力越小）`);
-      const heat = state.heat[examHeatKey(a)] || 0;
-      if (heat > 0) {
-        const factor = heatRule(uiState.diff).curve(heat);
-        lines.push(`<span class="warn">同档连考：价格 +${Math.round((factor - 1) * 100)}%（${heatRule(uiState.diff).hint}）</span>`);
+      if (!isSelf) {
+        const heat = state.heat[examHeatKey(a)] || 0;
+        if (heat > 0) {
+          const factor = heatRule(uiState.diff).curve(heat);
+          lines.push(`<span class="warn">同档连考：价格 +${Math.round((factor - 1) * 100)}%（${heatRule(uiState.diff).hint}）</span>`);
+        }
+      } else {
+        lines.push(`费用：<b>¥0</b>（学校自命题）；考后 ${esc(selfPaper.authorName || '作者教练')} 获得命题经验（按参加人数与教练等级）`);
       }
       if (skipped.length) lines.push(`病假缺考：${skipped.map(t => esc(t.name)).join('、')}`);
       if (takers.some(t => t.stress >= STRESS_HIGH)) {
@@ -2684,6 +2888,7 @@
   }
 
   function renderActionCard() {
+    if (uiState.act === 'selfExam' && !selfExamActionVisible()) uiState.act = 'fullExam';
     const a = ACTS[uiState.act];
     const campKind = a.id === 'camp' ? campTypeNow() : null;
     const drillModeNow = a.kind === 'drill' ? (DRILL_MODES[uiState.drillMode] ? uiState.drillMode : 'combo') : null;
@@ -2694,6 +2899,7 @@
       (a.id !== 'camp' || state.campUnlocked) &&
       (a.id !== 'camp' || campKind !== 'exp' || experimentUnlocked()) &&
       (a.kind !== 'experiment' || (experimentUnlocked() && labLevel() >= 1)) &&
+      (a.id !== 'selfExam' || !!selectedSelfPaper()) &&
       (a.target === 'all' ? healthyStudents().length > 0 : !!sel && !sel.sick);
 
     return `
@@ -2705,7 +2911,7 @@
         <div class="acts">${renderActs()}</div>
         ${a.kind === 'drill' ? renderDrillModePanel() : ''}
         ${a.id === 'camp' ? renderCampPanel() : ''}
-        ${a.kind === 'experiment' ? `
+        ${a.id === 'selfExam' ? renderSelfExamPanel() : a.kind === 'experiment' ? `
         <div class="field">
           <div class="field-label"><span>实验操作</span><span>无风格 · 只能外培或实验室训练</span></div>
         </div>` : showModulePick ? `
@@ -2736,7 +2942,7 @@
             ${TIERS.map(t => `<button class="pick" type="button" data-campdiff="${t}" aria-pressed="${uiState.campDiff === t}">${t}</button>`).join('')}
           </div>
         </div>` : ''}
-        ${a.kind === 'exam' ? `
+        ${a.kind === 'exam' && a.exam !== 'self' ? `
         <div class="field">
           <div class="field-label"><span>试卷难度</span><span>${(DIFFS[uiState.diff] || DIFFS.prelim).desc}</span></div>
           <div class="picks">
@@ -3448,7 +3654,7 @@
     const addExamCandidate = x => {
       if (!x || seenExam.has(examLiveKey(x))) return;
       if (!(x.week === state.week || x.week === state.week - 1)) return;
-      if (!(x.kind === 'module' || x.kind === 'full')) return;
+      if (!(x.kind === 'module' || x.kind === 'full' || x.kind === 'self')) return;
       if (!Array.isArray(x.entries) || !x.entries.length || !Array.isArray(x.paper) || !x.paper.length) return;
       // 同周先考后赛/退队：自动直播只保留仍在队的学生（高三复赛落选者不再出现在模拟考直播里）
       const alive = x.entries.filter(en => state.students.some(stu => stu.id === en.sid));
@@ -4548,7 +4754,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-live-bigq],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-live-bigq],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library],[data-self-author],[data-self-scope],[data-self-module],[data-self-diff],[data-self-style],[data-self-start],[data-self-arrange],[data-self-pick-paper],[data-self-goto-admin]')
       : null;
 
     if (el) {
@@ -4733,6 +4939,45 @@
       if (el.dataset.coachSkill) { allocateCoachSkill(el.dataset.coachSkill); return; }
       if (el.dataset.coachRespec) { if (!respecCoach()) { setMsg('现在不能重置：检查等级、关系点/经费或冷却。', 'bad'); render(); } return; }
       if (el.dataset.adminTab) { if (el.dataset.tab) uiState.tab = el.dataset.tab; uiState.adminTab = el.dataset.adminTab; save(); render(); return; }
+      if (el.dataset.selfAuthor) {
+        const c = selfCoaches().find(x => x.id === el.dataset.selfAuthor);
+        if (c) {
+          uiState.selfAuthorId = c.id;
+          const need = SELF_EXAM.diffLevel[uiState.selfDifficulty] || 1;
+          if (c.setting.level < need) uiState.selfDifficulty = c.setting.level >= 3 ? 'final' : (c.setting.level >= 2 ? 'semi' : 'prelim');
+        }
+        save(); render(); return;
+      }
+      if (el.dataset.selfScope) { uiState.selfScope = el.dataset.selfScope === 'module' ? 'module' : 'full'; save(); render(); return; }
+      if (el.dataset.selfModule) { if (MODULES.includes(el.dataset.selfModule)) uiState.selfModule = el.dataset.selfModule; save(); render(); return; }
+      if (el.dataset.selfDiff) {
+        const d = el.dataset.selfDiff;
+        const author = selfCoaches().find(x => x.id === uiState.selfAuthorId) || selfCoaches()[0];
+        const need = SELF_EXAM.diffLevel[d] || 1;
+        if (!author || author.setting.level < need) setMsg(`命题等级不足：${DIFFS[d] ? DIFFS[d].name : d}卷需要命题 Lv.${need}。`, 'bad');
+        else uiState.selfDifficulty = DIFFS[d] ? d : 'prelim';
+        render(); return;
+      }
+      if (el.dataset.selfStyle) {
+        const st = el.dataset.selfStyle;
+        uiState.selfStyleFocus = st === 'balanced' || unlockedStyles().some(x => x.id === st) ? st : 'balanced';
+        save(); render(); return;
+      }
+      if (el.dataset.selfStart) {
+        const r = startSelfPaperProject({
+          authorCoachId: uiState.selfAuthorId, scope: uiState.selfScope, module: uiState.selfModule,
+          styleFocus: uiState.selfStyleFocus, difficulty: uiState.selfDifficulty
+        });
+        if (!r.ok) setMsg(r.msg || '开始命题失败。', 'bad');
+        render(); return;
+      }
+      if (el.dataset.selfArrange) {
+        const p = (state.authoredPapers || []).find(x => x.id === el.dataset.selfArrange);
+        if (p) { uiState.selfPaperId = p.id; uiState.act = 'selfExam'; uiState.tab = 'coach'; save(); }
+        render(); return;
+      }
+      if (el.dataset.selfPickPaper) { uiState.selfPaperId = el.dataset.selfPickPaper; render(); return; }
+      if (el.dataset.selfGotoAdmin) { uiState.tab = 'admin'; uiState.adminTab = 'exam'; save(); render(); return; }
       if (el.dataset.tbOpenNew) { if (!state.textbookProject) textbookDraftOpen('new'); return; }
       if (el.dataset.tbRevise) { if (!state.textbookProject) textbookDraftOpen('revise', el.dataset.tbRevise); return; }
       if (el.dataset.tbClose) { uiState.textbookCreateOpen = false; uiState.textbookDraft = null; render(); return; }
@@ -5275,9 +5520,12 @@
       const replay = (Array.isArray(e.entries) && e.entries.length && paper.length && Engine.api.buildLiveReplay)
         ? ` <button class="link-btn" type="button" data-live-replay="${examLiveKey(e)}">回看直播过程</button>` : '';
       const groupTag = e.groupName ? ` <span class="exam-block-group">${esc(e.groupName)}</span>` : '';
+      const sm = e.selfMeta;
+      const selfLine = sm ? `<div class="exam-c-note self-exam-note">自命题 · 作者 <b>${esc(sm.authorName)}</b> · 质量 <b>${sm.quality}</b>/100 · 第 ${sm.useNo} 次使用（复用 ×${sm.useFactor}）${sm.gainXp > 0 ? ` · 作者命题经验 <b class="up">+${sm.gainXp}</b>${sm.levelUp ? `（升至 Lv.${sm.afterLevel}）` : ''}` : ' · 作者已不在岗，本场无命题经验'}</div>` : '';
       return `<div class="exam-block">
         <div class="exam-block-head"><span class="exam-block-title">${esc(e.title || (e.kind === 'module' ? '模块考试' : '综合考试'))}${groupTag}</span>
           <span class="exam-block-meta">${DIFFS[e.diff] ? DIFFS[e.diff].name + ' · ' : ''}${(e.entries || []).length} 人${replay}</span></div>
+        ${selfLine}
         <div class="exam-compact-list">${compact || '<span class="muted">无成绩</span>'}</div>
         <details class="exam-detail"><summary>查看本场试卷题目</summary>
           <div class="paper-line">${paperLineOf(paper)}</div>${chipsHtml(paper)}
@@ -5288,7 +5536,7 @@
     return `
       <div class="card">
         <div class="card-head">
-          <span class="card-title"><img class="card-px" src="assets/icons/medal.png" width="16" height="16" alt="" draggable="false">考试成绩 <span class="kind-badge ${list.length > 1 ? 'manual' : (latest.kind === 'mock' ? 'mock' : 'manual')}">${list.length > 1 ? `本周 ${list.length} 场` : (latest.kind === 'mock' ? '模拟考' : '手动考试')}</span></span>
+          <span class="card-title"><img class="card-px" src="assets/icons/medal.png" width="16" height="16" alt="" draggable="false">考试成绩 <span class="kind-badge ${list.length > 1 ? 'manual' : (latest.kind === 'mock' ? 'mock' : 'manual')}">${list.length > 1 ? `本周 ${list.length} 场` : (latest.kind === 'mock' ? '模拟考' : (latest.kind === 'self' ? '自命题' : '手动考试'))}</span></span>
           <span class="card-note">一行一个学生；只显示大题得分，点击大题看小问</span>
         </div>
         <div class="exam-body">${list.map(blockOf).join('')}</div>

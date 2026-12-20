@@ -687,6 +687,12 @@ const ACTS = {
     exam: 'full',
     desc: '全队同考一张综合卷，五科按得分涨'
   },
+  selfExam: {
+    id: 'selfExam', kind: 'exam', name: '自命题考试', stamina: 2, target: 'all',
+    moneyByDiff: { prelim: 0, semi: 0, final: 0 },
+    exam: 'self',
+    desc: '全队同考一张本校教练自命题卷：不花经费，2点体力；考后作者教练获得命题经验'
+  },
   walk: {
     id: 'walk', kind: 'relax', name: '散步', stamina: 1, money: 0, target: 'one',
     stress: -126, stressSpread: 12,
@@ -720,9 +726,43 @@ const ACTS = {
   }
 };
 
+/* ============================== v12 自命题系统 ============================== */
+// 每名外校教练独立命题能力；主教练/学校只做倍率加成；自命题不花钱；旧卷不因升级变强。
+const SELF_EXAM = {
+  weeks: 3,
+  revisionWeeks: 2,
+  stamina: 2,
+  thresholds: [0, 90, 230, 470, 820],
+  rawCaps: [50, 60, 68, 76, 84],
+  promoMul: [1.0, 1.28, 1.64],       // 外校教练 Lv1/2/3：每次升级约 ×1.28（累计 ×1.64）
+  coachGrowthMul: [1.0, 1.45, 1.85], // 外校教练 Lv1/2/3：命题经验成长倍率
+  useFactor: [1.0, 0.75, 0.55, 0.45, 0.35],
+  noviceXp: 60,
+  noviceCap: 55,
+  externalQuality: 60,               // 外购卷基准质量；质量倍率 ×1.00
+  qualityDivisor: 220,
+  qualityMulMin: 0.85,
+  qualityMulMax: 1.2,
+  headTeachMul: 0.015,
+  headLevelMul: 0.01,
+  schoolRatingMul: 0.02,
+  contractorMul: 0.03,
+  rawBase: 34,
+  rawLevelMul: 6,
+  rawProgressMul: 8,
+  rawCoachLevelMul: 3,
+  rawRandom: 4,
+  difficultyBonus: { prelim: 0, semi: 2, final: 4 },
+  xpBase: 3,
+  xpQualityMul: 0.06,
+  lvTitles: ['校本题库', '年级命题组', '校际联考', '省队模拟卷', '名校联考'],
+  diffLevel: { prelim: 1, semi: 2, final: 3 },
+  maxQuality: 96
+};
+
 const ACT_GROUPS = [
   { title: '学习安排', ids: ['self', 'class', 'drill', 'camp', 'experiment'] },
-  { title: '考核安排', ids: ['moduleExam', 'fullExam'] },
+  { title: '考核安排', ids: ['moduleExam', 'fullExam', 'selfExam'] },
   { title: '安抚学生', ids: ['talk', 'visit'], onlyWhenRetire: true },
   { title: '学生管理', ids: ['expel', 'heartTalk'] },
   { title: '放松安排', ids: ['walk', 'sport', 'meal'] }

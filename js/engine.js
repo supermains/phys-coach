@@ -86,11 +86,13 @@
   }
   function makeGiftCoach(ct) {
     const free = state.groups.find(g => !(state.coachList || []).some(c => c.groupId === g.id));
-    return {
+    const gc = {
       id: 'gift-' + ct.id, name: ct.giftCoach.name, level: ct.giftCoach.level,
       groupId: free ? free.id : null, training: null, degraded: false,
       gifted: true, contractorId: ct.id
     };
+    ensureSelfCoachSetting(gc);
+    return gc;
   }
   /** 让赠教练与当前机构一致：换机构换人，解约离队 */
   function syncGiftCoach() {
@@ -2012,6 +2014,7 @@
       drillMode: 'combo', drillStyle: 'auto', drillSingleAuto: false, drillStyleAutoModule: false, campType: 'module', campStyle: 'est',
       scheduleOpen: false, scheduleDraft: null, autoSummaryOpen: false, clockSettingsOpen: false, seedModalOpen: false,
       recruitSel: {}, recruitPicks: {}, resultDismissed: null, helpSearch: '', lastReportSeason: null, profileSid: null, trainPick: null, startScreen: false, reformOpen: false, paletteOpen: false,
+      selfPaperId: null, selfAuthorId: null, selfScope: 'full', selfModule: '力学', selfStyleFocus: 'balanced', selfDifficulty: 'prelim',
       loadFailed: false
     };
   }
@@ -2019,7 +2022,7 @@
   function normalizeUI(src) {
     const u = Object.assign(defaultUIState(), src && typeof src === 'object' ? src : {});
     if (!['coach', 'academic', 'admin'].includes(u.tab)) u.tab = 'coach';
-    if (!['source', 'staff', 'facility', 'partner', 'textbook'].includes(u.adminTab)) u.adminTab = 'source';
+    if (!['source', 'staff', 'facility', 'partner', 'textbook', 'exam'].includes(u.adminTab)) u.adminTab = 'source';
     if (u.textbookDraft === undefined) u.textbookDraft = null;
     if (typeof u.textbookCreateOpen !== 'boolean') u.textbookCreateOpen = false;
     if (typeof u.textbookStudyOpen !== 'boolean') u.textbookStudyOpen = false;
@@ -2042,6 +2045,12 @@
     if (typeof u.startScreen !== 'boolean') u.startScreen = false;
     if (typeof u.reformOpen !== 'boolean') u.reformOpen = false;
     if (typeof u.paletteOpen !== 'boolean') u.paletteOpen = false;
+    if (typeof u.selfPaperId !== 'string' && u.selfPaperId !== null) u.selfPaperId = null;
+    if (typeof u.selfAuthorId !== 'string' && u.selfAuthorId !== null) u.selfAuthorId = null;
+    if (!['full', 'module'].includes(u.selfScope)) u.selfScope = 'full';
+    if (!MODULES.includes(u.selfModule)) u.selfModule = '力学';
+    if (u.selfStyleFocus !== 'balanced' && !STYLE_DEFS.some(x => x.id === u.selfStyleFocus)) u.selfStyleFocus = 'balanced';
+    if (!DIFFS[u.selfDifficulty]) u.selfDifficulty = 'prelim';
     if (!u.recruitSel || typeof u.recruitSel !== 'object') u.recruitSel = {};
     return u;
   }
@@ -2212,6 +2221,11 @@
       textbookStudies: [],
       nextTextbookId: 1,
       lastTextbookResult: null,
+      // 自命题 v12
+      authoredPapers: [],
+      examPaperProject: null,
+      nextSelfPaperId: 1,
+      lastSelfPaperResult: null,
       heat: {}
     };
     uiState = normalizeUI(null);
@@ -2569,6 +2583,9 @@
       return use[use.length - 1];
     };
     const pickStyle = (module) => {
+      // v12 自命题：指定风格重点时，理论题集中练这个风格（只在该风格已解锁/可用时生效）
+      const focusStyle = (o.styleFocus && o.styleFocus !== 'balanced') ? styles.find(st => st.id === o.styleFocus) : null;
+      if (focusStyle) return focusStyle.id;
       const pool = styles.filter(st => stage === 'prelim' || affinityOf(st.id, module) >= AFFINITY_EXAM_MIN);
       const use = pool.length ? pool : styles;
       let total = 0;
@@ -2712,16 +2729,268 @@
     return TIERS[Math.max(0, Math.min(TIERS.length - 1, Math.round(idx)))];
   }
 
+  /* ============================== v12 自命题系统 ============================== */
+
+  function selfSettingLevel(xp) {
+    const xs = SELF_EXAM.thresholds;
+    let lv = 1;
+    for (let i = 0; i < xs.length; i++) if ((Number(xp) || 0) >= xs[i]) lv = i + 1;
+    return lv;
+  }
+  function ensureSelfCoachSetting(c) {
+    if (!c) return null;
+    if (!c.setting || typeof c.setting !== 'object') c.setting = {};
+    c.setting.xp = Math.max(0, Number(c.setting.xp) || 0);
+    c.setting.level = selfSettingLevel(c.setting.xp);
+    c.setting.papers = Math.max(0, Math.round(Number(c.setting.papers) || 0));
+    c.setting.uses = Math.max(0, Math.round(Number(c.setting.uses) || 0));
+    return c.setting;
+  }
+  function externalCoaches() {
+    return (state.coachList || []).filter(Boolean);
+  }
+  function selfExamUnlocked() {
+    return !!(currentContractor() && externalCoaches().length > 0);
+  }
+  function selfSettingTitle(level) {
+    const l = Math.max(1, Math.min(SELF_EXAM.lvTitles.length, Number(level) || 1));
+    return SELF_EXAM.lvTitles[l - 1];
+  }
+  function selfSettingNextXp(level) {
+    const n = SELF_EXAM.thresholds[level];
+    return typeof n === 'number' ? n : null;
+  }
+  function selfHeadCoachMul() {
+    const lv = state.coach ? (state.coach.level || 1) : 1;
+    return 1 + coachSkill('teaching') * SELF_EXAM.headTeachMul + Math.max(0, lv - 1) * SELF_EXAM.headLevelMul;
+  }
+  function selfSchoolMul() {
+    const ct = currentContractor();
+    const rating = eduRating() ? eduRating().id : 2;
+    const cLv = ct ? ct.level : 2;
+    return 1 + Math.max(0, rating - 2) * SELF_EXAM.schoolRatingMul + Math.max(0, cLv - 2) * SELF_EXAM.contractorMul;
+  }
+  function selfSupportMul() { return selfHeadCoachMul() * selfSchoolMul(); }
+  function selfCoachGrowthMul(coach) {
+    const i = Math.max(0, Math.min(SELF_EXAM.coachGrowthMul.length - 1, ((coach && coach.level) || 1) - 1));
+    return SELF_EXAM.coachGrowthMul[i];
+  }
+  function selfPromoMul(coach) {
+    const i = Math.max(0, Math.min(SELF_EXAM.promoMul.length - 1, ((coach && coach.level) || 1) - 1));
+    return SELF_EXAM.promoMul[i];
+  }
+  function selfQualityMul(q) {
+    const qq = Number.isFinite(Number(q)) ? Number(q) : SELF_EXAM.externalQuality;
+    return Math.max(SELF_EXAM.qualityMulMin, Math.min(SELF_EXAM.qualityMulMax, 1 + (qq - SELF_EXAM.externalQuality) / SELF_EXAM.qualityDivisor));
+  }
+  function selfUseFactor(uses) {
+    const i = Math.max(0, Math.min(SELF_EXAM.useFactor.length - 1, Math.floor(Number(uses) || 0)));
+    return SELF_EXAM.useFactor[i];
+  }
+  function selfXpProgress(xp) {
+    const level = selfSettingLevel(xp);
+    if (level >= SELF_EXAM.thresholds.length) return 0;
+    const lo = SELF_EXAM.thresholds[level - 1];
+    const hi = SELF_EXAM.thresholds[level];
+    return Math.max(0, Math.min(1, ((Number(xp) || 0) - lo) / (hi - lo)));
+  }
+  /** 按当前状态计算某位外校教练在指定难度下的自命题质量（rndOffset = -4..4） */
+  function selfQualityForRaw(coach, difficulty, rndOffset) {
+    const c = ensureSelfCoachSetting(coach);
+    if (!c) return 0;
+    const diffId = DIFFS[difficulty] ? difficulty : 'prelim';
+    const st = c.level;
+    const raw = SELF_EXAM.rawBase
+      + (st - 1) * SELF_EXAM.rawLevelMul
+      + selfXpProgress(c.xp) * SELF_EXAM.rawProgressMul
+      + Math.max(0, ((coach.level || 1) - 1)) * SELF_EXAM.rawCoachLevelMul
+      + (SELF_EXAM.difficultyBonus[diffId] || 0)
+      + (Number(rndOffset) || 0);
+    const base = Math.max(20, Math.min(SELF_EXAM.rawCaps[st - 1], Math.round(raw)));
+    let q = Math.round(base * selfPromoMul(coach) * selfHeadCoachMul() * selfSchoolMul());
+    q = Math.max(20, Math.min(SELF_EXAM.maxQuality, q));
+    if (c.xp < SELF_EXAM.noviceXp) q = Math.min(q, SELF_EXAM.noviceCap);
+    return q;
+  }
+  function selfCoachQualityRange(coach, difficulty) {
+    ensureSelfCoachSetting(coach);
+    return {
+      lo: selfQualityForRaw(coach, difficulty, -SELF_EXAM.rawRandom),
+      hi: selfQualityForRaw(coach, difficulty, SELF_EXAM.rawRandom)
+    };
+  }
+  /** 自命题可用教练：做题当前设置并返回列表 */
+  function selfCoaches() {
+    return externalCoaches().map(c => { ensureSelfCoachSetting(c); return c; });
+  }
+  function selfPaperPool(scope, module) {
+    if (scope === 'module') return MODULES.includes(module) ? [module] : [MODULES[0]];
+    const rg = reformInfo();
+    return MODULES.concat(EXTRA_MODULES.filter(e => e.gen <= rg.trainGen).map(e => e.id));
+  }
+  function selfPaperScopeText(scope, module) {
+    return scope === 'module' ? `${module}单科` : '综合（五科）';
+  }
+  function selfPaperTitle(coach, scope, module, difficulty, edition) {
+    const dn = (DIFFS[difficulty] || DIFFS.prelim).name;
+    const scopeTxt = scope === 'module' ? module : '综合';
+    const no = edition ? ` · 第${edition}套` : '';
+    return `${coach ? coach.name : '外校教练'}·${scopeTxt}自命题（${dn}）${no}`;
+  }
+  function selectedSelfPaper() {
+    const list = state.authoredPapers || [];
+    if (uiState.selfPaperId) {
+      const found = list.find(p => p && p.id === uiState.selfPaperId);
+      if (found) return found;
+    }
+    return list.length ? list[list.length - 1] : null;
+  }
+  function selfPaperProjectInfo(p) {
+    if (!p) return null;
+    const coach = externalCoaches().find(c => c.id === p.authorCoachId) || null;
+    const st = coach ? ensureSelfCoachSetting(coach) : null;
+    const range = coach ? selfCoachQualityRange(coach, p.difficulty) : null;
+    return { ...p, coach, setting: st, range, paused: !!p.paused, pauseReason: p.pauseReason || '' };
+  }
+  function selfPaperProjectActive() {
+    return !!state.examPaperProject;
+  }
+  function startSelfPaperProject(opts) {
+    if (!selfExamUnlocked()) {
+      const msg = '命题室尚未解锁：需要签约机构和至少1名外校教练。';
+      setMsg(msg, 'bad');
+      return { ok: false, msg };
+    }
+    if (state.examPaperProject) {
+      const msg = '已有一个自命题项目在进行中，先等它完成。';
+      setMsg(msg, 'bad');
+      return { ok: false, msg };
+    }
+    const o = opts || {};
+    const coach = externalCoaches().find(c => c.id === o.authorCoachId);
+    if (!coach) {
+      const msg = '请选择一名在岗外校教练作为作者。';
+      setMsg(msg, 'bad');
+      return { ok: false, msg };
+    }
+    ensureSelfCoachSetting(coach);
+    const scope = o.scope === 'module' ? 'module' : 'full';
+    const module = scope === 'module' ? (MODULES.includes(o.module) ? o.module : null) : null;
+    if (scope === 'module' && !module) {
+      const msg = '请选择单科卷的学科。';
+      setMsg(msg, 'bad');
+      return { ok: false, msg };
+    }
+    const difficulty = DIFFS[o.difficulty] ? o.difficulty : 'prelim';
+    const needLevel = SELF_EXAM.diffLevel[difficulty] || 1;
+    if (coach.setting.level < needLevel) {
+      const msg = `${coach.name} 的命题等级不足：${DIFFS[difficulty].name}卷需要命题 Lv.${needLevel}（当前 Lv.${coach.setting.level} ${selfSettingTitle(coach.setting.level)}）。`;
+      setMsg(msg, 'bad');
+      return { ok: false, msg };
+    }
+    let styleFocus = o.styleFocus && o.styleFocus !== 'balanced' ? o.styleFocus : 'balanced';
+    if (styleFocus !== 'balanced' && !unlockedStyles().some(x => x.id === styleFocus)) styleFocus = 'balanced';
+    const proj = {
+      id: 'spp' + (state.nextSelfPaperId || 1),
+      authorCoachId: coach.id,
+      authorName: coach.name,
+      scope, module, styleFocus, difficulty,
+      startedWeek: state.week,
+      leftWeeks: SELF_EXAM.weeks,
+      paused: false, pauseReason: ''
+    };
+    state.examPaperProject = proj;
+    pushLog(`[[b:命题室]]：${coach.name} 开始编写「${selfPaperScopeText(scope, module)} · ${DIFFS[difficulty].name}」自命题卷（3回合，免费）。`);
+    setMsg(`已开始命题：${coach.name} · ${selfPaperScopeText(scope, module)} · ${DIFFS[difficulty].name}卷（3回合）。`, 'ok');
+    save();
+    uiRender();
+    return { ok: true, project: proj };
+  }
+  function finishSelfPaperProject(proj, coach) {
+    ensureSelfCoachSetting(coach);
+    const edition = (coach.setting.papers || 0) + 1;
+    const rndOffset = rnd(-SELF_EXAM.rawRandom, SELF_EXAM.rawRandom);
+    const quality = selfQualityForRaw(coach, proj.difficulty, rndOffset);
+    const paper = makePaper(selfPaperPool(proj.scope, proj.module), proj.difficulty, {
+      noExperiment: true, preview: true, styleFocus: proj.styleFocus
+    });
+    const item = {
+      id: 'sp' + (state.nextSelfPaperId || 1),
+      title: selfPaperTitle(coach, proj.scope, proj.module, proj.difficulty, edition),
+      authorCoachId: coach.id,
+      authorName: coach.name,
+      scope: proj.scope,
+      module: proj.scope === 'module' ? proj.module : null,
+      styleFocus: proj.styleFocus,
+      difficulty: proj.difficulty,
+      paper,
+      quality,
+      uses: 0,
+      levelAtCreate: coach.setting.level,
+      coachLevelAtCreate: coach.level || 1,
+      createdWeek: state.week,
+      createdWeekLabel: weekInfo(state.week).label
+    };
+    state.nextSelfPaperId = (state.nextSelfPaperId || 1) + 1;
+    state.authoredPapers = state.authoredPapers || [];
+    state.authoredPapers.push(item);
+    coach.setting.papers = (coach.setting.papers || 0) + 1;
+    state.examPaperProject = null;
+    state.lastSelfPaperResult = { id: item.id, title: item.title, quality: item.quality, authorName: item.authorName, week: state.week };
+    if (!uiState.selfPaperId) uiState.selfPaperId = item.id;
+    pushLog(`[[b:命题室]]：${coach.name} 的自命题卷《${item.title}》完成，命题质量 [[b:${quality}]]／100${quality < SELF_EXAM.externalQuality ? '（仍低于外购卷基准60）' : ''}。`);
+    setMsg(`自命题卷完成：《${item.title}》质量 ${quality}／100，可在行动面板「自命题考试」使用。`, 'ok');
+    return item;
+  }
+  function tickSelfPaperProject() {
+    const proj = state.examPaperProject;
+    if (!proj) return;
+    const coach = externalCoaches().find(c => c.id === proj.authorCoachId);
+    if (!coach) {
+      // 作者已离队：项目无法继续，直接取消，避免永久卡住唯一项目槽
+      const name = proj.authorName || '作者教练';
+      state.examPaperProject = null;
+      pushLog(`[[b:命题室]]：${name} 已离队，未完成的命题项目取消。`);
+      setMsg(`${name} 已离队，未完成的命题项目取消。`, 'bad');
+      return;
+    }
+    if (!selfExamUnlocked()) {
+      proj.paused = true;
+      proj.pauseReason = '机构/外校教练条件不满足，项目暂停';
+      return;
+    }
+    proj.paused = false;
+    proj.pauseReason = '';
+    proj.leftWeeks = Math.max(0, (Number(proj.leftWeeks) || SELF_EXAM.weeks) - 1);
+    if (proj.leftWeeks > 0) return;
+    ensureSelfCoachSetting(coach);
+    finishSelfPaperProject(proj, coach);
+  }
+
   /** 考试类行动：全队同考一张卷；收益取决于“难度与水平的匹配度” */
   function doExam(a, mod) {
-    const isModule = a.exam === 'module';
-    const diffId = uiState.diff;
+    const isSelf = a.exam === 'self';
+    const selfPaper = isSelf ? selectedSelfPaper() : null;
+    if (isSelf && !selfPaper) {
+      setMsg('没有可用的自命题卷：请先到行政楼「命题室」出卷。', 'bad');
+      return;
+    }
+    const isModule = isSelf ? selfPaper.scope === 'module' : a.exam === 'module';
+    const diffId = isSelf ? selfPaper.difficulty : uiState.diff;
     const diff = DIFFS[diffId] || DIFFS.prelim;
-    const examRg = reformInfo();
-    const examMods = MODULES.concat(EXTRA_MODULES.filter(e => e.gen <= examRg.trainGen).map(e => e.id));
-    const pool = isModule ? [mod] : shuffle(examMods);
-    const paper = makePaper(pool, diffId, { noExperiment: isModule, preview: true });
-    const maxScore = paperMax(paper);
+    let paper, maxScore, gainMul = 1;
+    const scopeMod = isSelf ? (isModule ? selfPaper.module : null) : (isModule ? mod : null);
+    if (isSelf) {
+      paper = selfPaper.paper;
+      maxScore = paperMax(paper);
+      gainMul = selfQualityMul(selfPaper.quality) * selfUseFactor(selfPaper.uses);
+    } else {
+      const examRg = reformInfo();
+      const examMods = MODULES.concat(EXTRA_MODULES.filter(e => e.gen <= examRg.trainGen).map(e => e.id));
+      const pool = isModule ? [mod] : shuffle(examMods);
+      paper = makePaper(pool, diffId, { noExperiment: isModule, preview: true });
+      maxScore = paperMax(paper);
+    }
     const takers = healthyStudents();
 
     const entries = takers.map(stu => {
@@ -2731,7 +3000,7 @@
 
       // 得分率越靠近 55%，学到的越多；考得太顺或崩了都不长进
       const fit = fitCurve(total / maxScore);
-      const xpTotal = Math.round(diff.base * fit * examMul(stu, isModule ? mod : null));
+      const xpTotal = Math.round(diff.base * fit * examMul(stu, scopeMod) * gainMul);
       const sumScore = parts.reduce((n, p) => n + p.score, 0) || 1;
       const gains = parts.map(p => {
         const share = Math.round(xpTotal * (p.score / sumScore) * ceilFactor(stu, p.module));
@@ -2748,7 +3017,7 @@
         const rate = q.points ? Math.max(0, Math.min(1, q.score / q.points)) : 0;
         const w = Math.max(0.5, q.points / 40);   // 分值越大的题，练习权重越高
         const t = tierIndex(stu.xp[q.module] || 0);
-        const pg = Math.round(EXAM_PROF_PER_Q[t] * (0.4 + 0.6 * rate) * w);
+        const pg = Math.round(EXAM_PROF_PER_Q[t] * (0.4 + 0.6 * rate) * w * gainMul);
         if (pg > 0) {
           const before = stu.prof[q.module] || 0;
           stu.prof[q.module] = Math.max(0, Math.min(100, before + pg));
@@ -2756,7 +3025,7 @@
           profByMod[q.module] = (profByMod[q.module] || 0) + (stu.prof[q.module] - before);
         }
         if (q.style) {
-          const sg = Math.round(EXAM_STYLE_PER_Q[t] * (0.4 + 0.6 * rate) * w);
+          const sg = Math.round(EXAM_STYLE_PER_Q[t] * (0.4 + 0.6 * rate) * w * gainMul);
           if (sg > 0) {
             const before = stu.styleProf[q.style] || 0;
             stu.styleProf[q.style] = Math.max(0, Math.min(100, before + sg));
@@ -2790,13 +3059,56 @@
       };
     });
 
-    const heatKey = examHeatKey(a);
-    state.heat[heatKey] = (state.heat[heatKey] || 0) + 1;
+    // 自命题不参与外购卷热度；热度只在购买现成卷时累积
+    if (!isSelf) {
+      const heatKey = examHeatKey(a);
+      state.heat[heatKey] = (state.heat[heatKey] || 0) + 1;
+    }
 
-    const title = isModule ? `模块考试「${mod}」· ${diff.name}` : `综合考试 · ${diff.name}`;
-    const avg = Math.round(entries.reduce((n, e) => n + e.total, 0) / entries.length);
+    let selfMeta = null;
+    if (isSelf && selfPaper) {
+      const useNo = (selfPaper.uses || 0) + 1;
+      const coach = externalCoaches().find(c => c.id === selfPaper.authorCoachId) || null;
+      let gainXp = 0, beforeXp = 0, afterXp = 0, beforeLevel = 0, afterLevel = 0;
+      if (coach) {
+        const setting = ensureSelfCoachSetting(coach);
+        beforeXp = setting.xp;
+        beforeLevel = setting.level;
+        // 新教练期只看被学生考的次数：本场按参加人数结算给作者
+        gainXp = Math.round((SELF_EXAM.xpBase + (selfPaper.quality || 0) * SELF_EXAM.xpQualityMul) * entries.length * selfCoachGrowthMul(coach) * selfUseFactor(selfPaper.uses));
+        setting.xp = Math.max(0, beforeXp + gainXp);
+        setting.uses = (setting.uses || 0) + entries.length;
+        setting.level = selfSettingLevel(setting.xp);
+        afterXp = setting.xp;
+        afterLevel = setting.level;
+        if (gainXp > 0) {
+          pushLog(`[[b:命题室]]：${coach.name} 命题经验 [[good:+${gainXp}]]（${beforeXp}→${afterXp}）${afterLevel > beforeLevel ? `，命题等级提升至 Lv.${afterLevel}「${selfSettingTitle(afterLevel)}」` : ''}。`);
+        }
+      }
+      selfPaper.uses = useNo;
+      selfMeta = {
+        paperId: selfPaper.id,
+        quality: selfPaper.quality,
+        authorCoachId: selfPaper.authorCoachId,
+        authorName: (coach && coach.name) || selfPaper.authorName || '外校教练',
+        useNo,
+        useFactor: selfUseFactor(selfPaper.uses - 1),
+        qualityMul: selfQualityMul(selfPaper.quality),
+        gainXp, beforeXp, afterXp, beforeLevel, afterLevel,
+        levelUp: afterLevel > beforeLevel
+      };
+    }
+
+    const title = isSelf
+      ? `自命题考试《${selfPaper.title}》`
+      : isModule ? `模块考试「${mod}」· ${diff.name}` : `综合考试 · ${diff.name}`;
+    const avg = Math.round(entries.reduce((n, e) => n + e.total, 0) / (entries.length || 1));
     const cg = currentGroup();
-    const examRec = { examId: 'ex' + (state.nextExamId || 1), kind: a.exam, week: state.week, title, paper, diff: diffId, entries, max: maxScore, groupId: cg ? cg.id : '', groupName: cg ? cg.name : '' };
+    const examRec = {
+      examId: 'ex' + (state.nextExamId || 1),
+      kind: isSelf ? 'self' : a.exam, week: state.week, title, paper, diff: diffId, entries, max: maxScore,
+      groupId: cg ? cg.id : '', groupName: cg ? cg.name : '', selfMeta
+    };
     state.nextExamId = (state.nextExamId || 1) + 1;
     state.lastExam = examRec;
     state.weekExams = state.weekExams || [];
@@ -2805,7 +3117,8 @@
     state.weekExams = state.weekExams.filter(e => e && typeof e.week === 'number' && e.week >= state.week - 1).slice(-12);
 
     pushLog(`${title} ${entries.map(e => `${e.name} [[b:${e.total}]]（知识 +${e.gain} · 熟练 +${e.profGain} · 风格 +${e.styleGain}）`).join(' · ')}，全队平均 ${avg}/${maxScore}`);
-    setMsg(`${title}结束：全队平均 ${avg} / ${maxScore}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} 知识 XP / ${entries.reduce((n, e) => n + e.profGain, 0)} 熟练 / ${entries.reduce((n, e) => n + e.styleGain, 0)} 风格。`, 'ok');
+    const selfNote = selfMeta && selfMeta.gainXp > 0 ? `；${selfMeta.authorName} 命题经验 +${selfMeta.gainXp}${selfMeta.levelUp ? `，命题等级升至 Lv.${selfMeta.afterLevel}` : ''}` : '';
+    setMsg(`${title}结束：全队平均 ${avg} / ${maxScore}，合计提升 ${entries.reduce((n, e) => n + e.gain, 0)} 知识 XP / ${entries.reduce((n, e) => n + e.profGain, 0)} 熟练 / ${entries.reduce((n, e) => n + e.styleGain, 0)} 风格${selfNote}。`, 'ok');
   }
 
   /** 模拟考难度：4 次预赛 → 8 次复赛 → 之后决赛 */
@@ -4613,6 +4926,13 @@
     if (state.ended) return false;
     const a = ACTS[actId];
     if (!a) return false;
+    const isSelfExam = a.id === 'selfExam';
+    if (isSelfExam && !selectedSelfPaper()) {
+      // 旧卷可继续使用；只有“出卷”需要当前机构+外校教练
+      setMsg('还没有自命题卷：请先到行政楼「命题室」出卷。', 'bad');
+      uiRender();
+      return false;
+    }
     if (a.id === 'camp' && !state.campUnlocked) {
       setMsg(`外培需要先在行政楼解锁外培资质（${CAMP_UNLOCK_REP} 关系点）。`, 'bad');
       uiRender();
@@ -4623,12 +4943,12 @@
     const expCamp = a.id === 'camp' && campType === 'exp';
     if (mod === CAMP_ALL_MODULE && !allModule) mod = MODULES[0];
     if (expCamp) mod = EXPERIMENT.module;
-    if (!allModule && !moduleTrainable(mod)) {
+    if (!isSelfExam && !allModule && !moduleTrainable(mod)) {
       setMsg(`「${mod}」还没有解锁训练：需要考纲改革预告后，并满足对应外校教练条件。`, 'bad');
       uiRender();
       return false;
     }
-    if (mod === EXPERIMENT.module && !expCamp) {
+    if (!isSelfExam && mod === EXPERIMENT.module && !expCamp) {
       setMsg('实验操作只能通过外培或实验室训练。', 'bad');
       uiRender();
       return false;
@@ -5766,6 +6086,8 @@
     // 校本教辅：每周推进编研与研习
     tickTextbookProject();
     tickTextbookStudies();
+    // 自命题：每周推进命题项目（免费，3回合）
+    tickSelfPaperProject();
     // 考纲改革：提前 1 学年预告（预告期即可训练），生效后考试启用新内容
     {
       const ri = reformInfo();
@@ -5847,7 +6169,8 @@
         c.level = c.training.to;
         c.training = null;
         c.degraded = false;
-        pushLog(`[[b:${c.name}]] 完成培训，升到 Lv.${c.level}。`);
+        ensureSelfCoachSetting(c);
+        pushLog(`[[b:${c.name}]] 完成培训，升到 Lv.${c.level}。${selfExamUnlocked() ? `之后新建的自命题卷命题倍率 ×${selfPromoMul(c).toFixed(2)}（旧卷不变）。` : ''}`);
       }
     });
 
@@ -6298,6 +6621,7 @@
     if (!name) name = '教练' + (coaches.length + 1);
     const free = state.groups.find(g => !coaches.some(c => c.groupId === g.id));
     const c = { id: 'co' + (Date.now() % 100000), name, level: 1, groupId: free ? free.id : null, training: null, degraded: false };
+    ensureSelfCoachSetting(c);
     coaches.push(c);
     state.coachList = coaches;
     pushLog(`[[b:招募]]：外校教练 [[b:${name}]] 加入（Lv.1）${free ? `，带${free.name}` : '，暂时待命'}。`);
@@ -6799,7 +7123,8 @@
         training: c.training && c.training.to ? { to: c.training.to, left: Math.max(0.1, Number(c.training.left) || 1) } : null,
         degraded: !!c.degraded,
         gifted: !!c.gifted,
-        contractorId: c.contractorId || null
+        contractorId: c.contractorId || null,
+        setting: c.setting && typeof c.setting === 'object' ? c.setting : null
       }));
       ['bank', 'room', 'dorm'].forEach(k => { if (typeof obj.facilities[k] !== 'number') obj.facilities[k] = 0; });
       if (obj.retire && obj.retire.week && Array.isArray(obj.retire.list)) {
@@ -6930,6 +7255,12 @@
       if (!Array.isArray(obj.textbookStudies)) obj.textbookStudies = [];
       if (typeof obj.nextTextbookId !== 'number') obj.nextTextbookId = obj.textbooks.length + 1;
       if (obj.lastTextbookResult === undefined) obj.lastTextbookResult = null;
+      // 自命题 v12：旧档补默认值；每名外校教练补个人命题能力
+      if (!Array.isArray(obj.authoredPapers)) obj.authoredPapers = [];
+      if (obj.examPaperProject === undefined) obj.examPaperProject = null;
+      if (typeof obj.nextSelfPaperId !== 'number' || !Number.isFinite(obj.nextSelfPaperId)) obj.nextSelfPaperId = (obj.authoredPapers || []).length + 1;
+      if (obj.lastSelfPaperResult === undefined) obj.lastSelfPaperResult = null;
+      (obj.coachList || []).forEach(c => { if (c) ensureSelfCoachSetting(c); });
       (obj.textbooks || []).forEach(b => {
         if (!TEXTBOOK_DIFF[b.difficulty]) b.difficulty = 'first';
         if (typeof b.feedbackBonus !== 'number') b.feedbackBonus = 0;
@@ -7294,6 +7625,10 @@
     runContest, runMockExam, buildLiveReplay, liveDurationOf, pushLog, setMsg, examHeatKey, examPrice, payBonus, payBonusInstallments, bonusPlan, bonusPending, bonusMonthly, bonusDueThisWeek, coverShortfallWithBonus, BONUS_PAYOUT,
     textbookUnlocked, textbookLeadOptions, textbookLeadName, textbookAuthorEligible, textbookStyleEligible, textbookNormalEligible, textbookBreakthroughEligible, textbookCeilingConfirmedS, textbookQualityBase, textbookBreakthroughCapable, textbookMasterySlots, textbookMasteryEligible, startTextbookProject, textbookTitle, useIdeaForTextbook, tickTextbookProject, textbookDailyBonus, noteTextbookDailyUse, isAdvancedTextbookUser, applyTextbookFeedback, textbookDifficultyDef, textbookDifficultyName, textbookDifficultyMatches, textbookTargetXpFor, textbookCanGainInsight, textbookInsightThreshold, textbookInsightGain, textbookTriggerLeap, applyTextbookInsight, applyTextbookAuthorBoost, textbookStageName, textbookWeeklyStudy, assignTextbook, startTextbookStudy, finishTextbookStudy, tickTextbookStudies, resetTextbookYearSlots, textbookStudyInfo, textbookSlotCap,
     ideaLibraryMatch, ideaLibraryBonus, addIdeaLibraryEntry, useLibraryIdea,
+    SELF_EXAM, selfSettingLevel, ensureSelfCoachSetting, selfExamUnlocked, selfSettingTitle, selfSettingNextXp,
+    selfHeadCoachMul, selfSchoolMul, selfSupportMul, selfCoachGrowthMul, selfPromoMul, selfQualityMul, selfUseFactor, selfXpProgress,
+    selfQualityForRaw, selfCoachQualityRange, selfCoaches, selfPaperPool, selfPaperScopeText, selfPaperTitle,
+    selectedSelfPaper, selfPaperProjectInfo, selfPaperProjectActive, startSelfPaperProject, tickSelfPaperProject,
     actionMoney, studyBase, costText, startTraining, applyAction, academicCram,
     monthPos, monthNumber, isAcademicWeek, runAcademicExam, savePreset, clearPreset,
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,

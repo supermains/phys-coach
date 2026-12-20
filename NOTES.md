@@ -4,6 +4,13 @@
 
 **读完这一份就能接着改。**
 
+**v12.0 自命题系统（2026-12-20，已实现；design/docs/self-authored-exam-design.md v0.5）**：
+- 每名外校教练独立 `setting {xp, level, papers, uses}`；主教练/学校**只做倍率**：`headMul=1+教学×0.015+(主教练Lv-1)×0.01`，`schoolMul=1+max(0,评级id-2)×0.02+(机构Lv-2)×0.03`；外校教练 Lv1/2/3 的成长倍率 `[1,1.45,1.85]`、升级倍率 `[1,1.28,1.64]`。
+- 解锁：签约机构 + 至少1名外校教练；行政楼新增「命题室」；新建自命题 **免费 + 3回合**（同时只能一个项目）；作者必须是在岗外校教练；范围综合/单科；难度预赛（Lv1）/复赛（Lv2）/决赛（Lv3）；风格可均衡或指定解锁风格（指定时理论题集中该风格）；题面用 `makePaper({noExperiment:true, preview:true})`，5~8道大题/320分，无实验题。
+- 质量：`raw=34+(设置等级-1)*6+xpProgress*8+(教练Lv-1)*3+难度差(0/2/4)+rnd(-4,4)`；`rawCap=[50,60,68,76,84]`；`quality=clamp(round(base*promo*headMul*schoolMul),20,96)`；`xp<60` 新手封顶55（外购基准60）；旧卷不因升级自动变强。
+- 经验：只来自学生实际自命题考试；`gain=round((3+quality*0.06)*参加人数*成长倍率*useFactor)`；同卷 `useFactor=[1,.75,.55,.45,.35]`；出卷/完成不给经验；测试与模拟已验证中配 Lv3 13场/96、Lv2 24场/84、Lv1 52场/62。
+- 考试：新增 `selfExam`（2体力、¥0、不计外购热度、无奖项）；收益 `XP=diff.base*fit*examMul*qualityMul*useFactor`，`qualityMul=clamp(1+(quality-60)/220,.85,1.2)` 同样作用熟练/风格；作者获得命题经验；`lastExam.kind='self'`+`selfMeta`，支持成绩卡/直播回放/同周队列；旧卷在失去机构/教练后仍可用（作者不在岗无经验）。
+- 界面：行政楼「命题室」教练卡/新建/项目/试卷库；行动面板「自命题考试」选卷与收益预览；成绩卡作者/质量/复用/经验提示；帮助新增「自命题」章节（HELP_SECTIONS 11）。`tests/19-self-exam.mjs` 覆盖解锁、免费项目、暂停/取消、质量与倍率、新手/旧卷、用卷经验、复用衰减、UI/直播/旧档迁移；全量 **96/96**；模拟复核与设计 v0.5 一致。Phase 2 未做：课表槽位、修订、实验卷、机构/教练擅长方向、联合命题联动。
 **v11.20 全面Bug排查与修复（2026-12-20，已实现）**：
 - 读档失败保护：`main.js` 启动流程若发现旧 main/bak 存在但 `load()` 失败，标记 `uiState.loadFailed`，**跳过启动时自动 save**，不再用新 state 覆盖原始存档；`loadFromKey` 对 `isValidSave` 失败也保存 `.corrupt`；标题页显示红字警告。全科复习等 UI 选择本就不入档，clear flag 在继续/新开局时处理。
 - 空名单 NaN：`avgStress()` 在 0 学生时返回 0，不再显示 NaN；空名单 UI 渲染冒烟通过。
