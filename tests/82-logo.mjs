@@ -7,7 +7,7 @@ const exists = p => { try { return read(p).length > 0; } catch (e) { return fals
 const fail = []; const check = (ok, msg) => { if (!ok) fail.push(msg); };
 
 /* 1. 原始美术资产与 HTML 接入 */
-['assets/logo/logo-256.png','assets/logo/logo-34.png','assets/logo/logo-68.png','assets/logo/favicon-32.png','assets/logo/favicon-16.png','assets/logo/apple-touch-icon.png','favicon.ico','assets/art/title-scene.png'].forEach(p => check(exists(p), '缺少美术资产：' + p));
+['assets/logo/logo-256.png','assets/logo/logo-34.png','assets/logo/logo-68.png','assets/logo/favicon-32.png','assets/logo/favicon-16.png','assets/logo/apple-touch-icon.png','favicon.ico','assets/art/title-scene.png','assets/icons/coach.png','assets/icons/academic.png','assets/icons/admin.png','assets/icons/contest.png','assets/icons/book.png','assets/icons/flask.png','assets/icons/idea.png','assets/icons/medal.png'].forEach(p => check(exists(p), '缺少美术资产：' + p));
 const html = read('index.html').toString();
 check(/<img class="brand-mark"[^>]*src="assets\/logo\/logo-34\.png"[^>]*logo-68\.png 2x/.test(html.replace(/\n/g, ' ')) || (html.includes('assets/logo/logo-34.png') && html.includes('assets/logo/logo-68.png')), '顶栏未恢复像素校徽 logo-34/logo-68');
 check(/rel="icon"[^>]*href="favicon\.ico"/.test(html), '未恢复 favicon.ico');

@@ -4,6 +4,11 @@
 
 **读完这一份就能接着改。**
 
+**v11.17 8bit 图标素材包 + 现行 Bot 策略文档（2026-12-20，已实现）**：
+- 新增 `assets/icons/` 8 张像素 PNG：`coach/academic/admin/contest`（24×24 深绿徽章）与 `book/flask/idea/medal`（16×16 透明）；统一深绿/奶油/金/珊瑚/紫配色，与恢复的像素校徽/开屏图一致。
+- 接入：顶部四校舍 tab 由线性 SVG 换成像素徽章（`.campus-tile .tile-icon img.px-icon`，24px 像素化）；直播理论/实验标签用 `book/flask` 小图标；创意讨论标题用 `idea.png`、考试成绩用 `medal.png`、赛事回顾用 `contest.png`。CSS 只做尺寸/像素化，不改旧主题。
+- `tests/82` 增加图标资产存在断言；全量 **94/94**。
+- 新增 `design/docs/bot-strategy.md`：记录现行 bot 的每周顺序、训练/升级/教辅/灵感策略及局限（不走手动作答/综合考/外培；种子波动大）。
 **v11.16 修复学校对比中玩家实力条不可见（2026-12-20，已实现）**：
 - 根因：`.sch-row.me .sch-bar i{background:var(--accent-ink)}` 使用未定义 CSS 变量；现代 `:root` 只有 `--accent/--accent-soft`，`--accent-ink` 无 fallback → 声明 invalid → 玩家条填充透明，看起来不显示。其他学校条用 `var(--accent)` 正常。
 - 修复：现代 :root 补齐 `--accent-soft-2:#f8fbff`、`--accent-border:#bfd3ff`、`--accent-border-strong:#93b8ff`、`--accent-ink:#1d4ed8`、`--accent-selection:rgba(59,130,246,.18)`、`--accent-rgb:59,130,246`、`--red-dk:#c0392b`；全站缺失 accent 变量一次补齐（也修复档案标签/按钮 hover 等潜在无色问题）。`tests/82` 增加变量存在断言。

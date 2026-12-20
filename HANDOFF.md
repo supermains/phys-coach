@@ -115,6 +115,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | 2024第41届参考标定 | 理论320省赛约120/83/180（省一/二/队）；400省赛约170/143/205；全国赛单峰500人157/64→金约190.6/银117.2/集训239（2024公开线183.5/119/242）；详见 design/docs/exam-reference-lines-2024.md |
 | 全国决赛单峰/决赛系数（v9.37.2） | 国赛不再双峰（理论亦单峰500人126/51）；NATION_FINAL_SCALE=0.90仅决赛卷面；省队→金牌约24% |
 | 公开对手成长（v9.37.3） | 删除隐藏 chase；公开公式（校风基础+ace加成+环境0.2+稳定波动）；实力榜只公布同辖区且实力差≤8学校；只在公开榜单学校有人进省队时具名；20年seed：省队11/金4；20seeds×5年：省队26/金5 |
+| v11.17 像素图标+bot策略文档 | 8张8bit图标素材接入校舍tab/直播/创意/成绩/赛事；design/docs/bot-strategy.md；tests/82资产断言；94/94 |
 | v11.16 玩家实力条 | 补 :root 缺失 --accent-ink 等accent变量，修复学校对比玩家实力条透明；tests/82断言；94/94 |
 | v11.15 存档配额+美术恢复 | save大档删备份保主档+失败提示；weekExams只留当周/上周≤12；开屏title-scene与像素校徽/favicon恢复（保留现代外壳/无8bit主题）；tests/98；94/94 |
 | v11.14 点击丢失修复 | 直播按钮pointerdown停表、pointerup恢复；重绘保留行列表scrollTop；冒烟验证；93/93 |

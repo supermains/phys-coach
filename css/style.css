@@ -2340,3 +2340,11 @@ body.auto-running .acts .act { pointer-events: none; }
 .lp-expandbtn{margin-left:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--accent-border,#bfd3ff);background:var(--accent-soft-2,#f8fbff);color:var(--accent-ink,#1d4ed8);font:inherit;font-size:10px;line-height:1.5;cursor:pointer;white-space:nowrap;flex:none;transition:background .12s,border-color .12s}
 .lp-expandbtn:hover{background:var(--accent-soft,#eef4ff);border-color:var(--accent,#2f6fed)}
 .lp-expandbtn.open{background:var(--accent-soft,#eef4ff);border-color:var(--accent,#2f6fed);font-weight:650}
+
+/* ===== 8bit 像素图标素材（校舍/赛事/灵感/成绩/理论/实验） ===== */
+.campus-tile .tile-icon{width:24px;height:24px;background:none;border:0;border-radius:0;padding:0;font-size:0;overflow:visible}
+.campus-tile .tile-icon img.px-icon{display:block;width:24px;height:24px;image-rendering:pixelated;image-rendering:crisp-edges;border-radius:5px}
+.campus-tile:hover .tile-icon img.px-icon{filter:brightness(1.05)}
+.campus-tile.on .tile-icon{background:none;border:0}
+.card-title .card-px{width:16px;height:16px;vertical-align:-3px;margin-right:5px;image-rendering:pixelated;image-rendering:crisp-edges}
+.lp-inline-icon{width:12px;height:12px;vertical-align:-2px;margin-right:2px;image-rendering:pixelated;image-rendering:crisp-edges}

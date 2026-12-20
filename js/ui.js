@@ -487,7 +487,7 @@
     const tone = pct >= 60 ? 'ok' : pct >= 40 ? 'mid' : 'bad';
     return `<div class="card idea">
       <div class="card-head">
-        <span class="card-title">创意讨论</span>
+        <span class="card-title"><img class="card-px" src="assets/icons/idea.png" width="16" height="16" alt="" draggable="false">创意讨论</span>
         <span class="card-note">提出者 ${esc(p.name)} · 第 ${p.week} 周</span>
       </div>
       <div class="idea-body">
@@ -2943,7 +2943,7 @@
     return `
       <div class="card">
         <div class="card-head">
-          <span class="card-title">赛事回顾</span>
+          <span class="card-title"><img class="card-px" src="assets/icons/contest.png" width="16" height="16" alt="" draggable="false">赛事回顾</span>
           <span class="card-note">最近 ${hist.length} 场</span>
         </div>
         <div class="hist-list">${rows}</div>
@@ -3092,12 +3092,13 @@
     return CONTESTS.map(c => ({ c, w: contestWeek(c) })).filter(x => x.w >= state.week).sort((a, b) => a.w - b.w)[0] || null;
   }
 
-  /* 现代线性图标：物竞教室 / 教学楼 / 行政楼 / 赛场 */
+  /* 8bit 像素图标：物竞教室 / 教学楼 / 行政楼 / 赛场（assets/icons/*.png） */
+  const PX_CAMPUS = name => '<img class="px-icon" src="assets/icons/' + name + '.png" width="24" height="24" alt="" draggable="false">';
   const CAMPUS_ICONS = {
-    coach: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="12" rx="2"/><path d="m8 8 3 2-3 2z"/><path d="M8 20h8M12 16v4"/></svg>',
-    academic: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>',
-    admin: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V5l8-3 8 3v15"/><path d="M2 20h20M8 8h2M14 8h2M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>',
-    contest: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 5h12l-2.5 3.5L17 12H5"/><path d="M3 21h7"/></svg>'
+    coach: PX_CAMPUS('coach'),
+    academic: PX_CAMPUS('academic'),
+    admin: PX_CAMPUS('admin'),
+    contest: PX_CAMPUS('contest')
   };
   function renderCampus() {
     const tab = uiState.tab;
@@ -3480,8 +3481,8 @@
   }
 
   /* ---------- 直播渲染 ---------- */
-  const LIVE_FLASK = '<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true" style="vertical-align:-1px;margin-right:2px"><path fill="currentColor" d="M5 1h2v1H6v3l3 5v1H3v-1l3-5V2H5z"/></svg>';
-  const LIVE_BOOK = '<svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true" style="vertical-align:-1px;margin-right:2px"><path fill="currentColor" d="M1 2h4v8H1zM7 2h4v8H7zM5 4h2v5H5zM2 3h2v1H2zM2 5h2v1H2zM8 3h2v1H8zM8 5h2v1H8z"/></svg>';
+  const LIVE_FLASK = '<img class="lp-inline-icon" src="assets/icons/flask.png" width="12" height="12" alt="" draggable="false">';
+  const LIVE_BOOK = '<img class="lp-inline-icon" src="assets/icons/book.png" width="12" height="12" alt="" draggable="false">';
   function liveTimeStr(tick, plain) {
     if (!liveSession) return '00:00';
     const rs = liveSession.replay;
@@ -5295,7 +5296,7 @@
     return `
       <div class="card">
         <div class="card-head">
-          <span class="card-title">考试成绩 <span class="kind-badge ${list.length > 1 ? 'manual' : (latest.kind === 'mock' ? 'mock' : 'manual')}">${list.length > 1 ? `本周 ${list.length} 场` : (latest.kind === 'mock' ? '模拟考' : '手动考试')}</span></span>
+          <span class="card-title"><img class="card-px" src="assets/icons/medal.png" width="16" height="16" alt="" draggable="false">考试成绩 <span class="kind-badge ${list.length > 1 ? 'manual' : (latest.kind === 'mock' ? 'mock' : 'manual')}">${list.length > 1 ? `本周 ${list.length} 场` : (latest.kind === 'mock' ? '模拟考' : '手动考试')}</span></span>
           <span class="card-note">一行一个学生；只显示大题得分，点击大题看小问</span>
         </div>
         <div class="exam-body">${list.map(blockOf).join('')}</div>
