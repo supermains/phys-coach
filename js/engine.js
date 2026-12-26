@@ -5285,7 +5285,8 @@
           total += s.xp[m] - before;
           if (a.id === 'self' || a.campDiff) {
             s.prof = s.prof || {}; s.weekPractice = s.weekPractice || {};
-            s.prof[m] = Math.max(0, Math.min(100, (s.prof[m] || 0) + (a.id === 'self' ? 1 : 2)));
+            // v12.1：复习的熟练奖励 +1→+2（全科复习即五科各+2）；风格外培仍 +2
+            s.prof[m] = Math.max(0, Math.min(100, (s.prof[m] || 0) + 2));
             s.weekPractice[m] = true;
           }
         });
@@ -5302,7 +5303,7 @@
 
         const critTag = critAny ? '[[crit:状态爆发]]' : '';
         const scope = isAllMod ? '全模块，' : '';
-        const profTag = a.id === 'self' ? ` · 熟练 +1${isAllMod ? '/科' : ''}`
+        const profTag = a.id === 'self' ? ` · 熟练 +2${isAllMod ? '/科' : ''}`
           : (a.campDiff ? ` · 熟练 +2${isAllMod ? '/科' : ''}` : '');
         return `${s.name} [[good:+${total}]]${critTag}（${scope}压力 +${sd}${profTag}）`;
       }

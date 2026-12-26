@@ -648,9 +648,9 @@ const AUTO_RETIRE = 0.90; // 高于此值直接认定退役
 const ACTS = {
   self: {
     id: 'self', kind: 'study', name: '复习', stamina: 1, money: 0, target: 'all',
-    levelGain: { D: 9, C: 15, B: 22, A: 30, S: 39 },
-    spread: 0.2, stress: 9, stressSpread: 3,
-    desc: '全队复习同模块：知识收益较低，但熟练 +1/科、记本周练习防遗忘'
+    levelGain: { D: 18, C: 26, B: 28, A: 32, S: 39 },
+    spread: 0.2, stress: 7, stressSpread: 3,
+    desc: '全队复习同模块：低压力巩固知识，熟练 +2/科、记本周练习防遗忘'
   },
   class: {
     id: 'class', kind: 'study', name: '知识课', stamina: 1, money: 0, target: 'all',
@@ -888,15 +888,16 @@ const DRILL_MODES = {
   style:  { name: '单风格练习', eff: 0.8, stress: 12, affinity: false },
   mixed:  { name: '综合卷',   eff: 0.35, stress: 10, affinity: false }
 };
-const BASE_PROF_GAIN = [2, 3, 5, 7, 9];      // v8.1 下调：习题课已附带知识 XP，考试也会涨熟练
-const DRILL_XP_GAIN = [5, 8, 11, 15, 19];   // 习题课附带的知识 XP（按模块等级 D~S，再乘模式效率）
+// v12.1 低等级补强：D/C 习题课不再只给 +2/+3 熟练；B 轻微上调，A/S 基本不变。
+const BASE_PROF_GAIN = [6, 6, 6, 7, 9];      // 习题课模块熟练基础（D~S）
+const DRILL_XP_GAIN = [10, 12, 13, 15, 19]; // 习题课附带的知识 XP（按模块等级 D~S，再乘模式效率）
 
 // 手动模拟考试：每道题同时给「知识 XP / 模块熟练 / 风格熟练」
 // 每道题的模块熟练增量（按该题得分率缩放；D~S）
 const EXAM_PROF_PER_Q = [1, 2, 2, 3, 3];
 // 每道题的风格熟练增量（有风格标签的题才有）
 const EXAM_STYLE_PER_Q = [1, 1, 2, 2, 3];   // 组合练习：模块熟练收益（D~S）
-const BASE_STYLE_GAIN = [2, 3, 3, 4, 5];     // v8.1 下调：考试按题目风格涨风格熟练   // 组合练习：风格熟练收益（D~S）
+const BASE_STYLE_GAIN = [4, 4, 4, 4, 5];     // v12.1：D/C/B 风格基础由 2/3/3 提到 4，A/S 不变
 
 
 /* ============================== v8 切片 B：课表 / 自动推进 / 注意力 ============================== */
