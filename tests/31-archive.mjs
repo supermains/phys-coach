@@ -14,11 +14,10 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
 
 G.reset({ neutral: true });
 G.getState().students.forEach(s => { s.xp = { 力学: 700, 电磁学: 700, 热学: 700, 光学: 700, 近代物理: 700 }; });
-G.getState().week = 4;
-calm(); G.advance();   // → 5
-calm(); G.advance();   // 市预赛结算
-calm(); G.advance();   // → 6
-calm(); G.advance();   // 省复赛结算
+for (let i = 0; i < 8; i++) { calm(); G.advance(); }   // → 第9回合
+calm(); G.advance();   // 市预赛结算 → 第10回合
+calm(); G.advance();   // → 第11回合
+calm(); G.advance();   // 省复赛结算 → 第12回合
 const st = G.getState();
 const withLog = st.students.filter(s => (s.contestLog || []).length >= 2);
 check(withLog.length > 0, '没有任何学生记录到两场以上比赛');

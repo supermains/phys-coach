@@ -43,7 +43,7 @@ check(st.students[0].academicReady < st.students[1].academicReady,'高关系课�
 /* 毕业捐赠 */
 G.reset({neutral:true});
 st=G.getState();
-st.week=60; st.money=0; st.reputation=0;
+st.week=79; st.money=0; st.reputation=0;
 const grad=st.students[0];
 grad.joinWeek=1; grad.bond=80; grad.academicLog=[{week:58,score:580}]; grad.contestLog=[];
 G.retire(grad.id,'测试毕业');

@@ -13,7 +13,7 @@ const MODS=C.MODULES;
 // 1) 自动招生：买不起市/省就回退到县，不整批失败
 {
   G.reset({neutral:true, seed:3}); const st=G.getState();
-  st.eventsEnabled=false; st.week=25; st.recruitPending=true; st.money=0; st.reputation=0; st.scout=[6,4,0,0];
+  st.eventsEnabled=false; st.week=33; st.recruitPending=true; st.money=0; st.reputation=0; st.scout=[6,4,0,0];
   API.buildRecruitPool();
   const before=st.students.length;
   const r=API.autoRecruitStudents();
@@ -27,7 +27,7 @@ const MODS=C.MODULES;
   st.students.forEach(s=>{s.xp=Object.fromEntries(MODS.map(m=>[m,720]));s.prof=Object.fromEntries(MODS.map(m=>[m,100]));s.styleProf=Object.fromEntries(C.STYLE_DEFS.map(x=>[x.id,100]));s.stress=0;s.sick=false;});
   const orig=C.CONTEST_FIELDS.prov;
   C.CONTEST_FIELDS.prov={n:0,mean:0,sd:0,cuts:[['一等',1]],advance:1};
-  st.week=6; st.money=50000;
+  st.week=11; st.money=50000;
   st.contests['1:city']={done:true,passedIds:st.students.map(s=>s.id)};
   API.runContest('prov');
   const rec=st.lastContest;
@@ -36,14 +36,14 @@ const MODS=C.MODULES;
 }
 // 3) 20 年 / 10 年结算只触发一次，且不强制结束
 {
-  G.reset({neutral:true, seed:11}); let st=G.getState(); st.eventsEnabled=false; st.week=480;
+  G.reset({neutral:true, seed:11}); let st=G.getState(); st.eventsEnabled=false; st.week=640;
   G.advance();
   check(st.careerSummary && st.careerSummary.year===20 && st.careerSummary.dismissed===false, '20年末没有触发生涯结算');
   check(!st.ended, '20年结算不应强制结束游戏');
   st.careerSummary.dismissed=true;
-  st.week=504; G.advance();
+  st.week=672; G.advance();
   check(st.careerSummary.dismissed===true && st.careerSummary.year===20, '20年结算重复触发');
-  G.reset({neutral:true, runLength:10, seed:12}); st=G.getState(); st.eventsEnabled=false; st.week=240; G.advance();
+  G.reset({neutral:true, runLength:10, seed:12}); st=G.getState(); st.eventsEnabled=false; st.week=320; G.advance();
   check(st.careerSummary && st.careerSummary.year===10, '10年模式没有在第10年末触发');
 }
 // 4) 教练助手：开启后可推荐课表并真实写入
@@ -60,7 +60,7 @@ const MODS=C.MODULES;
 {
   G.reset({neutral:true, seed:14}); const st=G.getState(); st.eventsEnabled=false;
   st.students.forEach(s=>{s.xp=Object.fromEntries(MODS.map(m=>[m,1500]));s.prof=Object.fromEntries(MODS.map(m=>[m,80]));s.styleProf=Object.fromEntries(C.STYLE_DEFS.map(x=>[x.id,70]));s.stress=0;s.sick=false;});
-  st.week=6; st.money=50000; st.contests['1:city']={done:true,passedIds:st.students.map(s=>s.id)};
+  st.week=11; st.money=50000; st.contests['1:city']={done:true,passedIds:st.students.map(s=>s.id)};
   API.runContest('prov'); const rec=st.lastContest; const sid=st.students[0].id;
   const diag=API.examDiagnosis(rec,sid);
   check(diag && diag.name && diag.total===rec.results.find(r=>r.sid===sid).total, '赛后诊断基础字段不正确');

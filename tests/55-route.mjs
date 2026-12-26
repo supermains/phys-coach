@@ -31,12 +31,12 @@ check(G.getState().students[0].stress >= 8, '改路线没有加压力');
 
 s.disposition = 0.2;
 s.route = null;
-st.week = 13; // 1 月，窗口开放
+st.week = 19; // 1 月，窗口开放
 const r2 = G.setRoute(s.id, 'gao');
 check(r2.ok, '1 月设置高考失败：' + r2.msg);
 check(G.effectiveRoute(s.id) > 0 && G.effectiveRoute(s.id) < 0.5, '低退役倾向读高考应被拉向均衡：' + G.effectiveRoute(s.id));
 
-st.week = 3; // 8 月，窗口关闭
+st.week = 6; // 8 月，窗口关闭
 const r3 = G.setRoute(s.id, 'comp');
 check(!r3.ok, '非窗口期不该允许改路线');
 
@@ -45,10 +45,10 @@ const before = G.getState().students.length;
 const r4 = G.setGroupRoute(G.getState().groups[0].id, 'bal');
 check(r4.ok && r4.count === before, '批量设置失败：' + JSON.stringify(r4));
 
-// 高三决赛后锁定
-st.week = 13;
+// 高三决赛后锁定（全国决赛11月第1回合之后）
+st.week = 80;
 const h3 = G.getState().students[0];
-h3.joinWeek = 13 - 52;
+h3.joinWeek = 1;
 const r5 = G.setRoute(h3.id, 'comp');
 check(!r5.ok, '高三决赛后还能改路线');
 

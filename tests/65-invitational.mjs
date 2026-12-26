@@ -19,15 +19,15 @@ const setGroupFull = st => st.groups.forEach(g => { g.stamina = C.groupStaminaMa
 
 /* 时间点 */
 G.reset({ neutral: true });
-check(G.invitationAt(4)?.id === 'gold' && G.invitationAt(14)?.id === 'qihui' && G.invitationAt(20)?.id === 'panzhu', '邀请赛时间点不对');
+check(G.invitationAt(8)?.id === 'gold' && G.invitationAt(20)?.id === 'qihui' && G.invitationAt(28)?.id === 'panzhu', '邀请赛时间点不对');
 check(G.invitationAt(5) === null && G.invitationAt(6) === null, '非邀请赛周不应出现邀请赛');
 
 /* 金牌联盟=全省前25：满配学生可进；资格名单受前25限制 */
 G.reset({ neutral: true });
 {
-  const st = G.getState(); st.week = 4; maxAll(st);
+  const st = G.getState(); st.week = 8; maxAll(st);
   const info = G.invitationInfo();
-  check(info && info.inv.id === 'gold', '第4周应是金牌联盟');
+  check(info && info.inv.id === 'gold', '第8周应是金牌联盟');
   check(info.list.length >= 1 && info.list.length <= C.INVITE_GOLD_TOP, `前25资格名单异常：${info.list.length}`);
   check(info.list.length <= st.students.length && info.list.every(s => st.students.includes(s)), '资格名单含非法学生');
   check(info.groupCaps.length >= 1 && info.cap === info.groupCaps.reduce((n, g) => n + g.cap, 0), '参赛组体力统计不对');
@@ -35,7 +35,7 @@ G.reset({ neutral: true });
 /* B：所有符合资格学生参赛；参赛学生所在组各扣整周体力，未参与组不动；未入选同组有顺带自习 */
 G.reset({ neutral: true });
 {
-  const st = G.getState(); st.week = 4; maxAll(st);
+  const st = G.getState(); st.week = 8; maxAll(st);
   st.groups.push({ id: 'g2', name: '2 组', stamina: 3, schedule: [] });
   st.students[1].groupId = 'g2'; st.students[2].groupId = 'g2';
   setGroupFull(st);
@@ -50,13 +50,13 @@ G.reset({ neutral: true });
   check(st.money > beforeMoney && st.reputation >= beforeRep && st.fame >= beforeFame, '邀请赛奖励没有到账');
   check(MODS.some(m => st.students[0].prof[m] > 50), '应随机抬升一个模块熟练');
   check(st.lastInvite && st.lastInvite.id === 'gold' && st.lastInvite.paidGroups.length === 2 && st.lastInvite.participants === info.list.length, 'lastInvite 未记录参赛组/人数');
-  check(st.inviteDone === 4, '应记录本周已参赛');
+  check(st.inviteDone === 8, '应记录本周已参赛');
   check(G.runInvitational('gold') === false, '同一周不能参赛两次');
 }
 /* 未参与组不动（只让g2有资格学生：把g1学生移走） */
 G.reset({ neutral: true });
 {
-  const st = G.getState(); st.week = 14; maxAll(st);
+  const st = G.getState(); st.week = 20; maxAll(st);
   st.groups.push({ id: 'g2', name: '2 组', stamina: 3, schedule: [] });
   st.students.forEach(s => { s.groupId = 'g2'; });
   setGroupFull(st);
@@ -69,7 +69,7 @@ G.reset({ neutral: true });
 /* 体力不满不能参赛 */
 G.reset({ neutral: true });
 {
-  const st = G.getState(); st.week = 14;
+  const st = G.getState(); st.week = 20;
   st.students.forEach(s => { s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0; });
   st.stamina = 1;
   check(G.runInvitational('qihui') === false, '体力不满时不能参赛');

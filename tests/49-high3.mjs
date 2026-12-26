@@ -21,7 +21,7 @@ check(G.getState().students[0].academicReady>r0,'课内辅导没有提升准备�
 /* 高三集训队 → top2 + 奖励 */
 G.reset({neutral:true});
 st=G.getState();
-st.week=60; st.schoolClass=3; st.coach.xp=0;
+st.week=79; st.schoolClass=3; st.coach.xp=0;
 st.contract={id:'sibokairui',dueWeek:100,lastSwitchWeek:1,graceLeft:0};
 const stu=st.students[0];
 stu.joinWeek=1; stu.disposition=0.4; stu.academicReady=90;
@@ -40,7 +40,7 @@ check(after.coach.xp>=35,'top2 没有给教练经验');
 
 /* 非集训队按折算档位 */
 G.reset({neutral:true});
-st=G.getState(); st.week=60; st.schoolClass=1;
+st=G.getState(); st.week=79; st.schoolClass=1;
 const stu2=st.students[0]; stu2.joinWeek=1; stu2.disposition=1; stu2.academicReady=20;
 stu2.academicLog=[{week:58,score:580}];
 stu2.contestLog=[];

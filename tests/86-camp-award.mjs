@@ -33,7 +33,7 @@ check(api.studentBestAward(s) === '集训队', '集训队没有按 team 识别�
   G.reset({ neutral: true });
   st = G.getState();
   st.money = 50000;
-  st.week = 9;
+  st.week = 15;
   const ids = st.students.map(x => x.id);
   st.students.forEach(x => {
     x.xp = Object.fromEntries(C.MODULES.map(m => [m, 0]));
@@ -57,7 +57,7 @@ check(api.studentBestAward(s) === '集训队', '集训队没有按 team 识别�
 
   /* 毕业出口：集训队 → 最高奖项“集训队”、加分 45、保送 top2（即使课内分很低） */
   const stu = st.students[0];
-  st.week = 60;
+  st.week = 79;
   stu.academicReady = 0;
   stu.academicLog = [{ week: 58, score: 500 }, { week: 60, score: 500 }];
   G.retire(stu.id, '测试毕业');
@@ -71,7 +71,7 @@ check(api.studentBestAward(s) === '集训队', '集训队没有按 team 识别�
 {
   G.reset({ neutral: true });
   st = G.getState();
-  st.week = 60;
+  st.week = 79;
   const stu = st.students[0];
   stu.academicReady = 0;
   stu.academicLog = [{ week: 58, score: 500 }, { week: 60, score: 500 }];

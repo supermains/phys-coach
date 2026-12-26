@@ -45,7 +45,7 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
 {
   G.reset({ neutral: true });
   const st = G.getState();
-  st.week = 14;
+  st.week = 20;
   st.students.forEach(s => {
     s.joinWeek = -40; s.sick = false; s.leave = false; s.stress = 0;
     s.xp = Object.fromEntries(C.MODULES.map(m => [m, 2000]));

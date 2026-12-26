@@ -68,7 +68,7 @@ check(!/data-tip="[^"]*<span/.test(out), 'data-tip 吞掉了后面的标签（�
   const defaultApp = els.get('app').innerHTML;
   check(/自动推进已就绪/.test(defaultApp), '自动推进默认暂停横幅缺失');
   const tb = els.get('timeBar') ? els.get('timeBar').innerHTML : '';
-  check(/上半月|下半月/.test(tb) && /学年/.test(tb), '底部月份时间条缺失');
+  check(/第\d+\/\d+回合/.test(tb) && /学年/.test(tb), '底部月份时间条缺失');
 
   const st = G.getState();
   st.clock.auto = true;

@@ -289,7 +289,7 @@ function run(seed) {
     seen.add(key);
     if (lc.empty) return;
     acc.contests++;
-    const y = Math.ceil(lc.week / 24);
+    const y = Math.ceil(lc.week / 32);
     const d = ensureYear(y);
     if (detail) timeline.push({ week: lc.week, id: lc.id, n: (lc.results || []).length, q: (lc.qualifiedIds || []).length, t: (lc.teamIds || []).length, aw: Object.fromEntries(Object.entries(lc.awards || {}).map(([k, v]) => [k, (v || []).length])) });
     if (lc.id === 'prov') {
@@ -322,9 +322,14 @@ function run(seed) {
     }
   }
 
-  const weeks = years * 24;
+  const weeks = years * 32 + years;
   let lastEvalSeen = 0;
-  for (let w = 0; w < weeks; w++) {
+  for (let w = 0; w < weeks && st().week <= years * 32; w++) {
+    // 决赛冲刺（仅入围者额外2回合）：旧模拟器不安排冲刺，直接标记完成进入11月
+    if (st().finalSprint && st().finalSprint.phase === 'active') {
+      st().finalSprint.phase = 'done'; st().finalSprint.cardsLeft = 0; st().finalSprint.energy = 0;
+      G.advance(); collect(); continue;
+    }
     if (!bare) manage();
     rebalanceElite();
     const inv = G.invitationInfo ? G.invitationInfo() : null;
@@ -352,8 +357,8 @@ function run(seed) {
     }
     collect();
     const s2 = st();
-    if ((s2.week - 1) % 24 === 0) {
-      const y = Math.ceil((s2.week - 1) / 24);
+    if ((s2.week - 1) % 32 === 0) {
+      const y = Math.ceil((s2.week - 1) / 32);
       const d = ensureYear(y);
       d.students = s2.students.length;
       d.money = s2.money;
@@ -373,7 +378,7 @@ function run(seed) {
       timeline.forEach(e => {
         const name = e.id === 'city' ? '市预赛' : e.id === 'prov' ? '省复赛' : '全国决赛';
         const aw = Object.entries(e.aw).map(([k, v]) => `${k}${v}`).join(' ');
-        console.log(`  第${e.week}回合(${Math.floor((e.week - 1) / 24) + 1}年) ${name}：参赛${e.n} 晋级${e.q} ${aw}${e.t ? ` 集训队${e.t}` : ''}`);
+        console.log(`  第${e.week}回合(${Math.floor((e.week - 1) / 32) + 1}年) ${name}：参赛${e.n} 晋级${e.q} ${aw}${e.t ? ` 集训队${e.t}` : ''}`);
       });
     }
     rows.forEach(d => {
@@ -393,8 +398,8 @@ function run(seed) {
     seed,
     top2, C9: c9, 首次top2: top2First, 前期top2: top2Early, 后期top2: top2Late,
     省一: acc.省一, 省二: acc.省二, 省队: acc.省队,
-    首次省一: acc.firstProvWeek ? Math.ceil(acc.firstProvWeek / 24) : null,
-    首次省队: acc.firstTeamWeek ? Math.ceil(acc.firstTeamWeek / 24) : null,
+    首次省一: acc.firstProvWeek ? Math.ceil(acc.firstProvWeek / 32) : null,
+    首次省队: acc.firstTeamWeek ? Math.ceil(acc.firstTeamWeek / 32) : null,
     金牌: acc.金牌, 银牌: acc.银牌, 铜牌: acc.铜牌, 集训队: acc.集训队,
     经费: s.money, 学生: s.students.length, 组: s.groups.length, 全S: allS, 名声: s.fame, 退役: s.retired || 0,
     信任: s.eduTrust, 教育评级: G.rating().name, 结局: s.ended ? s.ended.season : null,

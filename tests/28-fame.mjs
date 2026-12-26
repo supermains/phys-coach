@@ -30,11 +30,8 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   });
   G.getState().money = 200000;
   const kill = (k) => { G.getState().contests[k] = { done: true, results: [] }; };
-  // 只跑第 1 学年三场
-  for (let i = 0; i < 4; i++) { calm(); G.advance(); }   // 到第 5 回合：市预赛
-  calm(); G.advance();                                    // 第 6：省复赛
-  calm(); G.advance();                                    // 第 7
-  calm(); G.advance(); calm(); G.advance();               // 第 9：全国决赛
+  // 只跑第 1 学年三场（市预赛9月第1 / 省复赛9月第3 / 全国决赛11月第1）
+  while (G.getState().week < 16) { calm(); G.advance(); }
   const st = G.getState();
   const dim = (n, fame) => Math.max(1, Math.round(n * C.FAME_DIMINISH / (C.FAME_DIMINISH + fame)));
   let expect = 0;

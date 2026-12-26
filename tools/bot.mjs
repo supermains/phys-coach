@@ -21,6 +21,7 @@ const USAGE = `用法：node tools/bot.mjs [选项]
   --camp           额外尝试解锁外培并签约最合适的竞赛机构（默认关闭，避免前期占关系点）
   --textbook       经营校本教辅（默认开启；v9.41）
   --no-textbook    关闭校本教辅策略（用于对照旧基线）
+  --no-sprint      决赛冲刺只自动放弃（用于对照“校历+冲刺”与“仅校历”的差异）
   --help, -h        显示本帮助并退出
 
 输出重点：
@@ -48,6 +49,7 @@ const detail = intOpt('detail', 0, 0, 2);
 const quiet = argv.includes('--quiet');
 const useCamp = argv.includes('--camp');
 const useTextbook = !argv.includes('--no-textbook');
+const useSprint = !argv.includes('--no-sprint');
 const jsonPath = opt('json', null);
 const jsDirArg = opt('js', null);
 const jsDir = path.resolve(jsDirArg || new URL('../js/', import.meta.url).pathname);
@@ -86,6 +88,7 @@ export function runBot(seed, options = {}) {
   const groupCap = Math.min(6, options.maxGroups || 6);
   const campEnabled = !!options.camp;
   const textbookEnabled = options.textbook !== false;
+  const sprintEnabled = options.sprint !== false;
   const { G, E, C, win } = boot(seed);
   const s = () => G.getState();
   const MODS = C.MODULES;
@@ -105,7 +108,7 @@ export function runBot(seed, options = {}) {
   let currentAwards = null;
 
   function record(kind, detailText, extra = {}) {
-    events.push({ week: s().week, season: Math.ceil(s().week / 24), kind, detail: detailText, ...extra });
+    events.push({ week: s().week, season: Math.ceil(s().week / 32), kind, detail: detailText, ...extra });
   }
   function act(name, ...args) {
     const ok = G.act(name, ...args);
@@ -492,7 +495,7 @@ export function runBot(seed, options = {}) {
   }
 
   // 市级及以上生源才有 S 上限；县中最高 A，不可能靠县中生源进省队。
-  // 因此第一次招生（W25）前尽量把市级名额买到 4 档，招到足够的高潜力新血。
+  // 因此第一次招生（新校历 W33）前尽量把市级名额买到 4 档，招到足够的高潜力新血。
   function tryScoutUpgrade() {
     const st = s();
     const wantCity = 4; // 尽早把市级名额买到 4 档（S 潜力来源）
@@ -529,8 +532,8 @@ export function runBot(seed, options = {}) {
       const lv = st.facilities[id] || 0;
       if (lv === 0) { if (tryFacility(id)) return; }
     }
-    // 实验室：第 1 次考纲改革预告（第 73 周）前建成；只用 Lv1 足够前 5 年实验课
-    if (E.reformInfo().trainGen >= 2 && (st.facilities.lab || 0) === 0 && st.week >= 56) {
+    // 实验室：第 1 次考纲改革预告（第 5 学年，W97）前建成；只用 Lv1 足够前 5 年实验课
+    if (E.reformInfo().trainGen >= 2 && (st.facilities.lab || 0) === 0 && st.week >= 64) {
       const q = E.labUpgradeQuote();
       if (q && st.money >= q.money + reserveMoney() && st.reputation >= q.rep) {
         const r = E.upgradeLab();
@@ -727,11 +730,51 @@ export function runBot(seed, options = {}) {
     if (st.coach.level > recordCoachProgress.mainLevel) { record('主教练升级', `Lv.${recordCoachProgress.mainLevel}→Lv.${st.coach.level}`); recordCoachProgress.mainLevel = st.coach.level; }
   }
 
-  const totalWeeks = simYears * 24;
+  // v13 决赛冲刺：只作用于全国决赛入围者；每回合用冲刺体力全科复习（压力过高则体育放松），用完即进入11月
+  function handleFinalSprint() {
+    if (!sprintEnabled) {
+      E.finishFinalSprintAndAdvance(true);
+      collectContests();
+      return true;
+    }
+    let guard = 0;
+    while (guard++ < 30) {
+      const info = E.finalSprintInfo ? E.finalSprintInfo() : null;
+      if (!info || info.phase !== 'active') break;
+      record('决赛冲刺', `第${info.turn}/2 回合开始 · 入围 ${info.healthy.length} 人 · 共享体力 ${info.maxEnergy}`);
+      let actions = 0;
+      while (s().finalSprint && s().finalSprint.phase === 'active' && (s().finalSprint.energy || 0) > 0) {
+        const healthy = E.finalSprintHealthy();
+        if (!healthy.length) break;
+        const highStress = healthy.some(x => (x.stress || 0) >= 78);
+        const before = s().finalSprint.energy;
+        const ok = highStress ? act('sport', '力学', healthy[0].id) : act('self', C.CAMP_ALL_MODULE, healthy[0].id);
+        if (!ok || s().finalSprint.energy >= before) break;
+        actions++;
+      }
+      record('决赛冲刺', `第${info.turn}/2 回合结束 · 行动 ${actions} 次 · 剩余体力 ${(s().finalSprint && s().finalSprint.energy) || 0}`);
+      if (s().finalSprint.turn < 2) E.finalSprintNextTurn();
+      else { E.finishFinalSprintAndAdvance(false); break; }
+    }
+    collectContests();
+    return true;
+  }
+
+  const totalWeeks = simYears * 32;
   currentAwards = emptyAwards();
   const weeks = [];
-  for (let i = 0; i < totalWeeks; i++) {
-    if (s().ended) break;
+  for (let i = 0; i < totalWeeks + simYears * 2 && !s().ended; i++) {
+    if (s().week > simYears * 32) break;
+    if (E.finalSprintInfo && E.finalSprintInfo() && E.finalSprintInfo().phase === 'active') {
+      handleFinalSprint();
+      const stS = s();
+      if ((stS.week - 1) % 32 === 0) {
+        const y = (stS.week - 1) / 32;
+        snapshotSeason(`第${y}学年`, stS.week - 1);
+        if (y < simYears) currentAwards = emptyAwards();
+      }
+      continue;
+    }
     manageUpgrades();
     manageTextbooks();
     handlePending();
@@ -751,17 +794,17 @@ export function runBot(seed, options = {}) {
     G.advance();
     recordCoachProgress();
     collectContests();
-    // 学年末：state.week 变为 24k+1
+    // 学年末：state.week 变为 32k+1
     const st = s();
-    if ((st.week - 1) % 24 === 0) {
-      const y = (st.week - 1) / 24;
+    if ((st.week - 1) % 32 === 0) {
+      const y = (st.week - 1) / 32;
       snapshotSeason(`第${y}学年`, st.week - 1);
       if (y < simYears) currentAwards = emptyAwards();
     }
     if (st.ended) break;
   }
   // 最后不足整年的情况（一般不会发生，因为 years 为整年）
-  if (!seasons.length || seasons[seasons.length - 1].label !== `第${Math.min(simYears, Math.floor((s().week - 1 + 23) / 24))}学年`) snapshotSeason('期末', s().week - 1);
+  if (!seasons.length || seasons[seasons.length - 1].label !== `第${Math.min(simYears, Math.floor((s().week - 1 + 31) / 32))}学年`) snapshotSeason('期末', s().week - 1);
   const stEnd = s();
   // 汇总指标
   const final = {
@@ -829,7 +872,7 @@ function printSeedResult(r, det) {
       ['首次教辅研习', firstWeek(r.events, '教辅研习')],
       ['首次教辅灵感', firstWeek(r.events, '教辅灵感')],
       ['首次竞赛级研习', firstWeek(r.events, '教辅研习', e => /mastery/.test(e.detail))]
-    ].map(([k, w]) => `${k}=${w == null ? '未发生' : 'W' + w + ' (Y' + Math.ceil(w / 24) + ')'}`).join(' · '));
+    ].map(([k, w]) => `${k}=${w == null ? '未发生' : 'W' + w + ' (Y' + Math.ceil(w / 32) + ')'}`).join(' · '));
     if (r.weeks && det >= 2) {
       console.log('逐周状态（周:经费/关系/均压）：');
       for (const w of r.weeks) console.log(`  W${w.week} ${fmtMoney(w.money)} / ${w.rep} / ${w.stress}`);
@@ -911,7 +954,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const rows = [];
   for (let i = 0; i < seedCount; i++) {
     const seed = (seedStart + i) >>> 0;
-    const r = runBot(seed, { years, maxGroups, camp: useCamp, textbook: useTextbook });
+    const r = runBot(seed, { years, maxGroups, camp: useCamp, textbook: useTextbook, sprint: useSprint });
     rows.push(r);
     if (!quiet && detail >= 1) printSeedResult(r, detail);
     else if (!quiet) console.log(`seed ${seed}: ${r.final.ratingName} · 经费${fmtMoney(r.final.money)} · 省一${r.final.awards.省一} 省队${r.final.awards.省队} 金${r.final.awards.金牌} 集${r.final.awards.集训队}`);
@@ -925,7 +968,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     }
     console.log('\n关键升级里程碑（首次；周 / 学年）：');
     for (const [k, v] of Object.entries(agg.firsts)) {
-      console.log(`  ${k.padEnd(8)} ${v.n}/${rows.length} 次 · 中位 ${v.medianWeek == null ? '未发生' : 'W' + v.medianWeek + ' (Y' + Math.ceil(v.medianWeek / 24) + ')'} · 范围 ${v.minWeek == null ? '—' : 'W' + v.minWeek + '~W' + v.maxWeek}`);
+      console.log(`  ${k.padEnd(8)} ${v.n}/${rows.length} 次 · 中位 ${v.medianWeek == null ? '未发生' : 'W' + v.medianWeek + ' (Y' + Math.ceil(v.medianWeek / 32) + ')'} · 范围 ${v.minWeek == null ? '—' : 'W' + v.minWeek + '~W' + v.maxWeek}`);
     }
     console.log('\n期末汇总（均值 / 中位）：');
     console.log('  经费', fmtMoney(agg.final.money.mean), '/', fmtMoney(agg.final.money.median), '· 关系点', agg.final.reputation.mean, '/', agg.final.reputation.median, '· 名声', agg.final.fame.mean, '· 学生', agg.final.students.mean, '· 组', agg.final.groups.mean);

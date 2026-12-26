@@ -45,7 +45,7 @@ const strong = st => st.students.forEach(s => {
 {
   reset();
   const st = G.getState();
-  st.week = 4;                                  // 偶数周 → 下个月初为第 5 周
+  st.week = 4;                                  // 7月最后回合 → 下个月初为第 5 周
   const money0 = st.money;
   const plan = API.payBonus(1000, '测试奖金', { source: 'test' });
   check(st.money === money0 + 400, 'payBonus 应立即到账 40%：' + st.money);
@@ -55,14 +55,14 @@ const strong = st => st.students.forEach(s => {
   check(it.startWeek === 5 && it.left === 12 && it.per === 50 && it.remainder === 0, '分期计划字段不对：' + JSON.stringify(it));
 
   // 非月初（偶数周）不发；月初（奇数周）发；同一周重复调用不重复发
-  st.week = 6; check(API.payBonusInstallments() === 0, '偶数周不应发分期');
+  st.week = 6; check(API.payBonusInstallments() === 0, '非每月第1回合不应发分期');
   st.week = 5;
   const m1 = st.money;
   check(API.payBonusInstallments() === 50 && st.money === m1 + 50, '第 1 期应发 50');
   check(API.payBonusInstallments() === 0, '同一周重复调用不应重复发');
   check(it.left === 11 && API.bonusPending() === 600 - 50, '第 1 期后剩余不对');
   // 后面 11 期各 50
-  const weeks = [7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27];
+  const weeks = [9, 13, 15, 17, 19, 21, 25, 27, 29, 31, 33];
   let sum = 50;
   for (const w of weeks) {
     st.week = w;
@@ -75,12 +75,12 @@ const strong = st => st.students.forEach(s => {
   check(API.bonusPending() === 0 && st.bonusQueue.length === 0, '发完后待发奖金/队列应清空');
   check(st.money === money0 + 1000, '累计到账应等于奖金总额 1000：' + st.money);
 
-  // 奇数周发放：startWeek = 当前周 + 2（下个月初）
+  // 每月第1回合发放：startWeek = 下个月初
   reset();
   const s2 = G.getState();
   s2.week = 5;
-  API.payBonus(500, '奇数周奖金', {});
-  check(s2.bonusQueue[0].startWeek === 7, '奇数周发奖应从下下个奇数周（+2）开始：' + s2.bonusQueue[0].startWeek);
+  API.payBonus(500, '月初奖金', {});
+  check(s2.bonusQueue[0].startWeek === 9, '8月第1回合发奖应从下个月初（第9回合）开始：' + s2.bonusQueue[0].startWeek);
 }
 
 /* ========== 3. 省复赛奖金：40% 立即到账、60% 入队；自动月初到账；待发奖金 UI ========== */
@@ -88,7 +88,7 @@ const strong = st => st.students.forEach(s => {
   reset();
   const st = G.getState();
   strong(st);
-  st.week = 6;                                  // 省复赛周
+  st.week = 11;                                 // 省复赛周（9月第3回合）
   st.money = 50000;
   st.contests['1:city'] = { done: true, passedIds: st.students.map(s => s.id) };   // 已过市预赛
   API.runContest('prov');
@@ -102,7 +102,7 @@ const strong = st => st.students.forEach(s => {
   check(st.money === 50000 + b.immediate, '结算当期只应到账 40%：' + st.money);
   check(API.bonusPending() === b.pool, '待发奖金应等于 60%：' + API.bonusPending());
   check(st.bonusQueue.length === 1 && /省复赛奖金/.test(st.bonusQueue[0].label), '分期队列没有省复赛奖金');
-  check(st.bonusQueue[0].startWeek === 7, '省复赛（第 6 周）首期应在第 7 周：' + st.bonusQueue[0].startWeek);
+  check(st.bonusQueue[0].startWeek === 13, '省复赛（第 11 回合）首期应在下个月初第 13 回合：' + st.bonusQueue[0].startWeek);
   const logs = st.log.map(l => l.text).join('\n');
   check(/奖金发放/.test(logs) && /即发 40%/.test(logs), '奖金发放日志缺失');
   check(/奖金分期/.test(logs) === false, '尚未到月初不应有分期日志');
@@ -114,19 +114,19 @@ const strong = st => st.students.forEach(s => {
   check(html.includes('待发奖金') && html.includes('月发约'), '顶部信息条没有显示待发奖金/月发');
   check(html.includes(b.pool.toLocaleString('zh-CN')), '信息条待发金额不对');
 
-  // 自动发放：第 7 周（月初）发第 1 期；第 8 周不发；第 9 周再发
+  // 自动发放：第 13 回合（10月第1回合）发第 1 期；第 14 回合不发；第 15 回合（11月第1回合）再发
   const qItem = st.bonusQueue[0];
-  st.week = 7;
+  st.week = 13;
   const before = st.money;
   G.advance();
-  check(st.bonusQueue[0] && st.bonusQueue[0].left === 11, '第 7 周推进后应发第 1 期：' + JSON.stringify(st.bonusQueue[0] && st.bonusQueue[0].left));
-  check(st.money > before, '第 7 周推进后现金应增加（补贴/拨款/奖金分期）');
+  check(st.bonusQueue[0] && st.bonusQueue[0].left === 11, '第 13 回合推进后应发第 1 期：' + JSON.stringify(st.bonusQueue[0] && st.bonusQueue[0].left));
+  check(st.money > before, '第 13 回合推进后现金应增加（补贴/拨款/奖金分期）');
   const left7 = st.bonusQueue[0].left;
-  G.advance();                                  // 执行第 8 周
-  check(st.bonusQueue[0] && st.bonusQueue[0].left === left7, '第 8 周（非月初）不应发分期');
-  G.advance();                                  // 执行第 9 周：发第 2 期 + 全国决赛（若有）
+  G.advance();                                  // 执行第 14 回合
+  check(st.bonusQueue[0] && st.bonusQueue[0].left === left7, '第 14 回合（非月初）不应发分期');
+  G.advance();                                  // 执行第 15 回合：发第 2 期 + 全国决赛
   const q1 = st.bonusQueue.find(x => x.id === qItem.id);
-  check(q1 && q1.left === 10, '第 9 周应发第 2 期：' + (q1 && q1.left));
+  check(q1 && q1.left === 10, '第 15 回合应发第 2 期：' + (q1 && q1.left));
   check(st.log.some(l => /奖金分期/.test(l.text) && /省复赛奖金/.test(l.text)), '分期到账日志缺失');
 }
 
@@ -135,7 +135,7 @@ const strong = st => st.students.forEach(s => {
   reset();
   const st = G.getState();
   strong(st);
-  st.week = 14;
+  st.week = 20;
   st.students.forEach(s => { s.stress = 0; s.sick = false; s.leave = false; });
   st.stamina = C.MAX_STAMINA;
   // 参赛前卡片写明发放方式
@@ -151,7 +151,7 @@ const strong = st => st.students.forEach(s => {
   check(st.log.some(l => /邀请赛|金牌联盟/.test(l.text) && /即发 40%/.test(l.text)), '邀请赛日志没有说明 40/60');
   // 结果卡（lastInvite）在下一周弹出，显示即发/月发
   st.ui.tab = 'coach';
-  st.week = 15;
+  st.week = 21;
   html = render();
   check(html.includes('result-overlay') && html.includes('即发 ¥' + e.bonus.immediate) && html.includes('月发 ¥' + e.bonus.per), '邀请赛结果卡没有显示即发/月发');
 }
@@ -162,14 +162,14 @@ const strong = st => st.students.forEach(s => {
   reset();
   const st = G.getState();
   strong(st);
-  st.week = 6;
+  st.week = 11;
   st.money = 50000;
   st.contests['1:city'] = { done: true, passedIds: st.students.map(s => s.id) };
   API.runContest('prov');
   const per = st.lastContest.bonus.per;
   st.money = 0;
-  st.week = 7;
-  check(API.bonusDueThisWeek() === per, '第 7 周应发分期应为 ' + per + '，实际 ' + API.bonusDueThisWeek());
+  st.week = 13;
+  check(API.bonusDueThisWeek() === per, '第 13 回合应发分期应为 ' + per + '，实际 ' + API.bonusDueThisWeek());
   // 做高周支出：1 名 Lv3 教练 + 题库 Lv3；并砍掉本周补贴，使“无奖金分期”时预计为负、“有分期”时为正
   st.coachList = [{ id: 'c1', name: '教练', level: 3, groupId: null, training: null, degraded: false }];
   st.facilities.bank = 3;

@@ -117,7 +117,7 @@ function setupContest(id) {
   st.students.forEach(s => { s.joinWeek = 1; });
   if (id !== 'city') st.contests['1:city'] = { done: true, passedIds: ids };
   if (id === 'nation') st.contests['1:prov'] = { done: true, qualifiedIds: ids };
-  st.week = id === 'city' ? 5 : id === 'prov' ? 6 : 9;
+  st.week = id === 'city' ? 9 : id === 'prov' ? 11 : 15;
   G.advance();
   return G.getState().lastContest;
 }

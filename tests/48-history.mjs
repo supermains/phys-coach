@@ -39,7 +39,7 @@ check(G.recordYearReport(1)===false,'同一学年重复记录');
 check(st.yearly.length===1,'重复记录没有去重');
 
 // 第 2 学年：只有省复赛，奖项口径仍应正确
-st.contestHistory.push({ week:31, id:'prov', results:[], awards:{ 一等:['s1'], 二等:[] }, qualifiedIds:['s1'], teamIds:[] });
+st.contestHistory.push({ week:43, id:'prov', results:[], awards:{ 一等:['s1'], 二等:[] }, qualifiedIds:['s1'], teamIds:[] });
 check(G.recordYearReport(2)===true,'第 2 学年记录失败');
 check(st.yearly.length===2,'第 2 学年没有写入');
 check(st.yearly[1].awards.省一===1&&st.yearly[1].awards.省二===0&&st.yearly[1].awards.省队===1,'第 2 学年奖项汇总不对：'+JSON.stringify(st.yearly[1].awards));

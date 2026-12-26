@@ -2392,3 +2392,20 @@ body.auto-running .acts .act { pointer-events: none; }
   .self-paper-actions{align-self:flex-start}
   .self-coach-grid{grid-template-columns:1fr}
 }
+
+/* ============================== v13 决赛冲刺回合 ============================== */
+.sprint-card.active{border-color:#f0b44a;box-shadow:0 0 0 1px rgba(240,180,74,.18)}
+.sprint-strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:2px 0 8px;padding:7px 9px;border-radius:9px;background:#fffaf0;border:1px solid #f3dfb8}
+.sprint-chip{display:inline-flex;align-items:baseline;gap:4px;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid #efd59f;font-weight:700;font-size:12px}
+.sprint-chip small{font-weight:400;font-size:10px;color:var(--muted)}
+.sprint-chip.off{opacity:.45;text-decoration:line-through}
+.sprint-strip .note{flex-basis:100%;margin-top:1px}
+.sprint-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.sprint-actions .btn-ghost{font-size:11.5px;padding:6px 10px}
+.sprint-card .act-tabs{margin-bottom:4px}
+.dock-sprint-note{font-size:11px;color:#9a5b12;background:#fff4e5;border:1px solid #f4d9b0;border-radius:999px;padding:2px 8px}
+@media(max-width:640px){
+  .sprint-strip{gap:4px;padding:6px}
+  .sprint-chip{font-size:11px}
+  .sprint-actions .btn-ghost{flex:1 1 auto}
+}

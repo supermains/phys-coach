@@ -51,16 +51,15 @@ check(typeof st.playerStrength === 'number', '玩家实力未初始化');
   check(graduated, '连续 3 年应有 ace 毕业换代');
 }
 
-/* 拨款：奇数周（第 3 周起）发放 */
+/* 拨款：每月第1回合发放（8月第1回合=第5回合；7月第1回合除外） */
 {
   G.reset();
   const s2 = G.getState();
   s2.money = 5000;
-  G.advance();   // 第 1 周结算：不发
-  G.advance();   // 第 2 周：不发
+  for (let i = 0; i < 4; i++) G.advance();   // 到第 5 回合（8月第1回合）
   const moneyBefore = G.getState().money;
-  G.advance();   // 第 3 周：发
-  check(G.getState().funding.last > 0, '第 3 周应有拨款');
+  G.advance();   // 结算第 5 回合：发8月拨款
+  check(G.getState().funding.last > 0, '第 5 回合应有拨款');
   check(G.getState().money > moneyBefore, '拨款没有入账');
   check((G.getState().funding.parts || []).some(p => p.name === '县局'), '缺少县局拨款');
 }
@@ -70,12 +69,13 @@ check(typeof st.playerStrength === 'number', '玩家实力未初始化');
   G.reset();
   const s3 = G.getState();
   s3.students.forEach(x => { x.xp = Object.fromEntries(G.constants.MODULES.map(m => [m, 1500])); x.grade = 1; });
-  s3.week = 5;
+  s3.week = 10;   // 市预赛后、省复赛前
   s3.money = 50000;
-  G.advance();   // 结算第 5 周（市预赛）
-  G.advance();   // 结算第 6 周（省复赛）
+  s3.contests['1:city'] = { done: true, passedIds: s3.students.map(x => x.id), results: [] };
+  G.advance();   // 结算第 10 周
+  G.advance();   // 结算第 11 周（省复赛，9月第3回合）
   const lc = G.getState().lastContest;
-  check(lc && lc.id === 'prov', '第 6 周应触发省复赛');
+  check(lc && lc.id === 'prov', '第 11 周应触发省复赛');
   check(Array.isArray(lc.aces) && lc.aces.length > 0, '省复赛没有 ace');
   check(lc.aces.every(a => a.rank >= 1 && a.score > 0 && a.school), 'ace 排名/分数异常');
 }

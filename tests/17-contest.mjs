@@ -9,6 +9,7 @@ const store = new Map();
 const sb = { document, localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}, confirm:()=>true, console };
 sb.window=sb; sb.globalThis=sb; vm.createContext(sb); vm.runInContext(code, sb);
 const G = sb.window.PhysCoach;
+const API = sb.window.GameEngine.api;
 const C = G.constants;
 const STYLES = C.STYLE_DEFS;
 const MODS = C.MODULES;
@@ -19,6 +20,8 @@ C.CONTEST_FIELDS.nation.mean = 87;
 C.CONTEST_FIELDS.nation.sd = 17.7;
 const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = false; });
+// 本测试只验证比赛晋级链路；若10月触发决赛冲刺，直接放弃冲刺进入11月
+const step = () => { calm(); G.advance(); if (G.getState().finalSprint && G.getState().finalSprint.phase === 'active') API.finishFinalSprintAndAdvance(true); };
 
 G.reset({ neutral: true });
 G.getState().money = 50000;
@@ -30,14 +33,14 @@ G.getState().students.forEach(s => {
   s.stress = 0;
 });
 
-for (let i = 0; i < 18; i++) { calm(); G.advance(); }
+for (let i = 0; i < 18; i++) step();
 const y1 = G.getState();
 check(y1.contests['1:city'] && y1.contests['1:city'].done, '第一学年市预赛没举行');
 check(y1.contests['1:prov'] && y1.contests['1:prov'].done, '第一学年省复赛没举行');
 check(y1.contests['1:nation'] && y1.contests['1:nation'].done, '第一学年全国决赛没举行');
 check(y1.students.length === startN, '高一阶段出现了退役：' + y1.students.length + '/' + startN);
 
-for (let i = 18; i < 40; i++) { calm(); G.advance(); }
+for (let i = 18; i < 44; i++) step();
 const st = G.getState();
 
 check(st.contests['2:city'] && st.contests['2:city'].done, '第二学年市预赛没举行');
@@ -75,7 +78,7 @@ check(st.money > 50000, '比赛奖励没有到账：' + st.money);
   s2.money = 50000; s2.coach.xp = 0;
   s2.students.forEach(x => { x.xp = Object.fromEntries(MODS.map(m => [m, 2050])); x.stress = 0; x.sick = false; });
   s2.contests['1:city'] = { done: true, passedIds: s2.students.map(x => x.id), results: [] };
-  s2.week = 6;   // 省复赛在本回合结算
+  s2.week = 11;   // 省复赛在9月第3回合结算
   const xp0 = s2.coach.xp;
   G.advance();
   C.CONTEST_FIELDS.prov = orig;
@@ -101,7 +104,7 @@ check(st.money > 50000, '比赛奖励没有到账：' + st.money);
   s3.money = 50000; s3.coach.xp = 0;
   s3.students.forEach(x => { x.xp = Object.fromEntries(MODS.map(m => [m, 2050])); x.stress = 0; x.sick = false; });
   s3.contests['1:prov'] = { done: true, qualifiedIds: s3.students.map(x => x.id), results: [] };
-  s3.week = 9;   // 全国决赛在本回合结算
+  s3.week = 15;   // 全国决赛在11月第1回合结算
   const xp0 = s3.coach.xp;
   G.advance();
   C.CONTEST_FIELDS.nation = orig;
@@ -126,7 +129,7 @@ check(st.money > 50000, '比赛奖励没有到账：' + st.money);
   const sick = s5.students[0], away = s5.students[1];
   sick.sick = true; away.leave = 2;
   s5.contests['1:city'] = { done: true, passedIds: s5.students.map(x => x.id), results: [] };
-  s5.week = 6;
+  s5.week = 11;
   G.advance();
   const prov = s5.contests['1:prov'];
   const provIds = (prov.results || []).map(r => r.sid);
@@ -142,7 +145,7 @@ check(st.money > 50000, '比赛奖励没有到账：' + st.money);
   const sick2 = s6.students[0], away2 = s6.students[1];
   sick2.sick = true; away2.leave = 2;
   s6.contests['1:prov'] = { done: true, qualifiedIds: s6.students.map(x => x.id), results: [] };
-  s6.week = 9;
+  s6.week = 15;
   G.advance();
   const nat2 = s6.contests['1:nation'];
   const natIds = (nat2.results || []).map(r => r.sid);
@@ -155,7 +158,7 @@ check(st.money > 50000, '比赛奖励没有到账：' + st.money);
 {
   G.reset({ neutral: true });
   const s4 = G.getState();
-  s4.week = 57;   // 第 3 学年全国决赛（第 57 回合），全员高三
+  s4.week = 79;   // 第 3 学年全国决赛（第 79 回合，11月第1回合），全员高三
   s4.money = 80000;
   s4.students.forEach(x => {
     x.joinWeek = 1;
@@ -167,7 +170,7 @@ check(st.money > 50000, '比赛奖励没有到账：' + st.money);
   s4.contests['3:prov'] = { done: true, qualifiedIds: [loser.id], results: [] };
   G.advance();
   const nat = s4.lastContest;
-  check(nat && nat.id === 'nation', '第 57 回合全国决赛没有举行：' + (nat && nat.id));
+  check(nat && nat.id === 'nation', '第 79 回合全国决赛没有举行：' + (nat && nat.id));
   const row = (nat.results || []).find(r => r.sid === loser.id);
   check(row && row.award === '铜牌', '低分高三生没有拿到决赛铜牌：' + (row && row.award));
   check(!(nat.teamIds || []).includes(loser.id), '低分高三生不该进集训队');

@@ -102,7 +102,7 @@ const noPause = (extra = {}) => Object.assign({ contest: false, academic: false,
   reset();
   st().ideaCount = { 1: 99 }; st().eventsEnabled = false; st().lastSchoolEventWeek = 9999;
   st().clock.pauseSettings = noPause({ academic: true });
-  const r2 = API.advanceAuto(12);
+  const r2 = API.advanceAuto(20);
   check(r2.pause && r2.pause.key === 'academic', '课内考试结束没有暂停：' + JSON.stringify(r2));
 }
 

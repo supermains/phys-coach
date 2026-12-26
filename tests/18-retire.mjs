@@ -18,7 +18,7 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   G.reset({ neutral: true });
   const n0 = G.getState().students.length;
   G.getState().students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, 0])); s.disposition = 1; });
-  for (let i = 0; i < 6; i++) { calm(); G.advance(); }   // 第 5 回合市预赛已结算
+  for (let i = 0; i < 9; i++) { calm(); G.advance(); }   // 第 9 回合市预赛已结算
   check(G.getState().contests['1:city'].done, '第一学年市预赛没举行');
   check(!G.getState().retire, '高一学生不该进入退役判定');
   check(G.getState().students.length === n0, '高一学生不该退役');
@@ -28,16 +28,16 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
 {
   G.reset({ neutral: true });
   G.getState().students.forEach(s => { s.xp = Object.fromEntries(MODS.map(m => [m, 0])); s.disposition = 1; });
-  G.getState().week = 28;
+  G.getState().week = 40;
   calm();
-  G.advance();            // 第 29 回合：第二学年市预赛
+  G.advance();            // 第 41 回合：第二学年市预赛
   calm();
-  G.advance();            // 结算 57 周
+  G.advance();            // 结算第 41 回合市预赛
   const st = G.getState();
   check(st.contests['2:city'] && st.contests['2:city'].done, '第二学年市预赛没举行');
   const list = st.retire;
   check(list && list.list.length > 0, '第二学年落榜没有进入退役判定');
-  check(list.list.every(x => x.due === 32), `判定周不是落榜后第 3 周：` + list.list.map(x => x.due).join(','));
+  check(list.list.every(x => x.due === 44), `判定周不是落榜后第 3 周：` + list.list.map(x => x.due).join(','));
 
   const item = list.list[0];
   const before = item.chance;
@@ -56,8 +56,8 @@ const calm = () => G.getState().students.forEach(s => { s.stress = 0; s.sick = f
   check(!talkHtml.includes('退役谈话 true'), '界面仍出现“退役谈话 true”');
 
   // 推进到判定周，强制全部退役
-  const pendingIds = G.getState().retire.list.filter(x => x.due === 32).map(x => x.sid);
-  G.getState().retire.list.forEach(x => { if (x.due === 32) x.chance = 1; });
+  const pendingIds = G.getState().retire.list.filter(x => x.due === 44).map(x => x.sid);
+  G.getState().retire.list.forEach(x => { if (x.due === 44) x.chance = 1; });
   for (let i = 0; i < 4; i++) { calm(); G.advance(); }
   const st2 = G.getState();
   const left = pendingIds.filter(id => st2.students.some(s => s.id === id));

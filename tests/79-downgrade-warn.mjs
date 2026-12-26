@@ -181,7 +181,7 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
 {
   reset();
   const st = G.getState();
-  st.week = 24; st.money = 50000; st.yearEval.deficits = 8;
+  st.week = 32; st.money = 50000; st.yearEval.deficits = 8;
   G.advance();
   check(!st.ended && !!st.deficitWarn, '首次一学年赤字 8 周应黄牌而非撤并');
   check(st.deficitWarn && st.deficitWarn.season === 1, '黄牌没有记录学年：' + JSON.stringify(st.deficitWarn));
@@ -191,16 +191,16 @@ const render = () => { sb.GameUI.render(); return els.get('app').innerHTML; };
   check(html.includes('is-warn'), '黄牌提示缺少样式');
 
   // 整改年 <8 周 → 解除黄牌
-  st.week = 48; st.yearEval.deficits = 3;
+  st.week = 64; st.yearEval.deficits = 3;
   G.advance();
   check(!st.ended && !st.deficitWarn, '整改年赤字 <8 周应解除黄牌');
   check((st.log || []).some(l => /黄牌解除/.test(l.text)), '黄牌解除没有写日志');
 
   // 连续两学年 8 周 → 撤并（整改期内再犯）
-  st.week = 72; st.yearEval.deficits = 8;
+  st.week = 128; st.yearEval.deficits = 8;
   G.advance();
   check(!st.ended && !!st.deficitWarn, '第一次 8 周应重新黄牌');
-  st.week = 96; st.yearEval.deficits = 8;
+  st.week = 128; st.yearEval.deficits = 8;
   G.advance();
   check(!!st.ended && /整改/.test(st.ended.reason || '') && /8 周/.test(st.ended.reason || ''), '整改期内再犯应撤并且原因写明整改/8 周：' + (st.ended && st.ended.reason));
   html = render();

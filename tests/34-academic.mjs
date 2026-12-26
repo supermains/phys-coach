@@ -33,7 +33,7 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
   Object.assign(strong, { dil: 1.2, disposition: 0.3, stress: 0, sick: false });
   Object.assign(weak, { dil: 0.5, disposition: 1.9, stress: 90, sick: false });
   const wb = { stress: weak.stress, disp: weak.disposition };
-  st.week = 9;   // 11 月上半月
+  st.week = 15;  // 11 月第1回合
   G.advance();
   const ac = G.getState().lastAcademic;
   check(ac, '第 9 回合没有进行课内考试');
@@ -59,7 +59,7 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
     MODS.forEach(m => { s.apt[m] = 1.5; });
     Object.assign(s, { dil: 1.2, disposition: 0.3, stress: 0, sick: false });
   });
-  st.week = 9;
+  st.week = 15;
   G.advance();
   const ac = G.getState().lastAcademic;
   check(ac.fund > 0, '年级达标却没有拨款');
@@ -71,7 +71,7 @@ const fail = []; const check = (ok,msg)=>{ if(!ok) fail.push(msg); };
 {
   G.reset({ neutral: true });
   const st = G.getState();
-  st.week = 9;
+  st.week = 15;
   const finalist = st.students[0];
   st.contests['1:prov'] = { done: true, qualifiedIds: [finalist.id], teamIds: [], passedIds: [] };
   G.advance();

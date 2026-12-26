@@ -28,23 +28,23 @@ const fundingOf = st => (st.log || []).filter(l => /教育局拨款/.test(l.text
 {
   // 固定学校池与实力（避免随机生成学校导致拨款额差异），比较“拨款次数/周次/金额”
   const fundKey = st => fundingOf(st).map(l => l.w + ':' + (l.text.replace(/<[^>]+>/g, '').match(/¥(\d+)/) || [])[1]).join('|');
-  const prepFund = () => { const s = reset(); API.ensureSchools(); s.schools.list.forEach((x, i) => { x.strength = 30 + i * 3; }); s.playerStrength = 48; return s; };
+  const prepFund = () => { const s = reset(); API.ensureSchools(); s.schools.list.forEach((x, i) => { x.strength = 30 + i * 3; }); s.playerStrength = 48; s.ideaCount = { 1: 999, 2: 999, 3: 999, 4: 999, 5: 999 }; s.lastSchoolEventWeek = 99999; return s; };
   const st = prepFund();
-  for (let i = 0; i < 6; i++) G.advance();
+  for (let i = 0; i < 10; i++) G.advance();
   const mKey = fundKey(st);
-  check(fundingOf(st).map(l => l.w).join(',') === '3,5', '手动 6 周内应在第 3、5 周各发一次拨款，实际：' + fundingOf(st).map(l => l.w).join(','));
+  check(fundingOf(st).map(l => l.w).join(',') === '5,9', '手动 10 回合内应在第 5、9 回合各发一次拨款，实际：' + fundingOf(st).map(l => l.w).join(','));
 
   const st2 = prepFund();
   st2.clock.pauseSettings = noPause();
-  const r = API.advanceAuto(6);
-  check(r.weeks === 6, '自动 6 周没有走完：' + JSON.stringify(r));
-  check(fundingOf(st2).length === 2, '自动 6 周应只发 2 次拨款，实际：' + fundingOf(st2).length);
+  const r = API.advanceAuto(10);
+  check(r.weeks === 10, '自动 10 回合没有走完：' + JSON.stringify(r));
+  check(fundingOf(st2).length === 2, '自动 10 回合应只发 2 次拨款，实际：' + fundingOf(st2).length);
   check(fundKey(st2) === mKey, `自动与手动拨款不一致：自动 ${fundKey(st2)} / 手动 ${mKey}`);
 
   // 逐周自动推进同样不能多拨
   const st3 = prepFund();
   st3.clock.pauseSettings = noPause();
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 10; i++) {
     const rr = API.advanceAuto(1);
     check(rr.weeks === 1, '逐周自动推进失败：' + JSON.stringify(rr));
   }
@@ -56,7 +56,7 @@ const fundingOf = st => (st.log || []).filter(l => /教育局拨款/.test(l.text
   reset();
   API.ensureSchools();
   const st = G.getState();
-  st.week = 3;                     // 奇数周（本月拨款周）
+  st.week = 5;                     // 本月第1回合（拨款周）
   st.money = 5000;
   const snap = { money: st.money, lastFm: st.lastFundingMonth || 0, log: st.log.length, fund: st.funding ? st.funding.last : 0 };
   const p0 = API.autoBlockReason();
@@ -112,7 +112,7 @@ const fundingOf = st => (st.log || []).filter(l => /教育局拨款/.test(l.text
   // 黄牌整改：首次一学年赤字 8 周 → 学年末黄牌警告（不撤并）；整改期内再犯 → 撤并
   reset();
   const st2 = G.getState();
-  st2.week = 24;                // 推进第 24 周后进入学年末结算
+  st2.week = 32;                // 推进第 32 回合后进入学年末结算
   st2.money = 50000;
   st2.yearEval.deficits = 8;
   G.advance();
@@ -122,16 +122,16 @@ const fundingOf = st => (st.log || []).filter(l => /教育局拨款/.test(l.text
   html = render();
   check(html.includes('黄牌整改'), '顶部信息条/页面没有显示黄牌整改');
   // 整改年回到 <8 周 → 解除黄牌
-  st2.week = 48;
+  st2.week = 64;
   st2.yearEval.deficits = 3;
   G.advance();
   check(!st2.ended && !st2.deficitWarn, '整改年赤字 <8 周应解除黄牌');
   // 再次达 8 周（无黄牌在身）→ 仍是首次黄牌；再连续一年 8 周 → 撤并
-  st2.week = 72;
+  st2.week = 96;
   st2.yearEval.deficits = 8;
   G.advance();
   check(!st2.ended && !!st2.deficitWarn, '再次出现首犯应重新黄牌而非撤并');
-  st2.week = 96;
+  st2.week = 128;
   st2.yearEval.deficits = 8;
   G.advance();
   check(!!st2.ended, '整改期内再次一学年赤字 8 周后学年末没有撤并');

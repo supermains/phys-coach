@@ -19,9 +19,28 @@
   }
 
 
-  function seasonOf(week) { return Math.floor((week - 1) / SEASON_WEEKS) + 1; }
-  function contestWeek(c) { return (seasonOf(state.week) - 1) * SEASON_WEEKS + c.offset; }
+  function seasonOf(week) { return calSeasonOf(state, week); }
+  function seasonStartWeekOf(season) { return calSeasonStartWeek(state, season); }
+  function seasonEndWeekOf(season) { return calSeasonEndWeek(state, season); }
+  function contestWeekInSeason(season, id) {
+    const c = CONTESTS.find(x => x.id === id);
+    if (!c) return calSeasonStartWeek(state, season);
+    return calAnchorWeek(state, season, c.month, c.turn);
+  }
+  function contestWeek(c) { return contestWeekInSeason(seasonOf(state.week), c.id); }
   function contestKey(c) { return seasonOf(state.week) + ':' + c.id; }
+  function nextSeasonStartWeek(week) { return calSeasonStartWeek(state, calSeasonOf(state, week || state.week) + 1); }
+  function nextMonthlyReviewWeek(week) {
+    const w = typeof week === 'number' ? week : state.week;
+    const mi = calMonthInfo(state, w);
+    if (mi.isLastTurn) return w;
+    return mi.monthStartWeek + mi.turnsInMonth - 1;
+  }
+  function calendarTurnsForSeason(season) { return calMonthTurnsFor(state, season).slice(); }
+  function high3Locked(stu, week) {
+    const w = typeof week === 'number' ? week : state.week;
+    return gradeLabel(stu, w) === '高三' && w > contestWeekInSeason(seasonOf(w), 'nation');
+  }
 
   function facLevel(id) {
     return (state.facilities && state.facilities[id]) || 0;
@@ -156,7 +175,7 @@
       return false;
     }
     state.money -= ct.annualFee;
-    state.contract = { id, dueWeek: state.week + 24, lastSwitchWeek: state.week, graceLeft: 0 };
+    state.contract = { id, dueWeek: nextSeasonStartWeek(state.week), lastSwitchWeek: state.week, graceLeft: 0 };
     syncGiftCoach();
     pushLog(`[[b:竞赛机构]]：签约 [[b:${ct.name}]]，年费 ¥${ct.annualFee}，下次续费第 ${state.contract.dueWeek} 回合。`);
     setMsg(`已签约 ${ct.name}。`, 'ok');
@@ -176,7 +195,7 @@
       if (state.money >= fee) {
         state.money -= fee;
         c.graceLeft = 0;
-        c.dueWeek = state.week + 24;
+        c.dueWeek = nextSeasonStartWeek(state.week);
         pushLog(`[[b:竞赛机构]]：补缴 ${ct.name} 年费 ¥${fee}，恢复正常。`);
       } else {
         c.graceLeft -= 1;
@@ -188,7 +207,7 @@
     if (state.week >= c.dueWeek) {
       if (state.money >= fee) {
         state.money -= fee;
-        c.dueWeek = state.week + 24;
+        c.dueWeek = nextSeasonStartWeek(state.week);
         pushLog(`[[b:竞赛机构]]：续费 ${ct.name} ¥${fee}，下次第 ${c.dueWeek} 回合。`);
       } else {
         c.graceLeft = CONTRACT_GRACE_WEEKS;
@@ -298,7 +317,7 @@
   }
 
   function routeLocked(stu) {
-    return gradeLabel(stu) === '高三' && ((state.week - 1) % SEASON_WEEKS) >= 9;
+    return high3Locked(stu);
   }
 
   function flavorRandom(n) {
@@ -499,18 +518,7 @@
   }
 
   function weekInfo(w) {
-    const idx = Math.floor((w - 1) / TURNS_PER_MONTH);
-    const m0 = idx + 6;                     // 第 1 回合从 7 月开始
-    const year = Math.floor(m0 / 12) + 1;
-    const month = (m0 % 12) + 1;
-    const half = ((w - 1) % TURNS_PER_MONTH) + 1;
-    return {
-      year, month,
-      weekInMonth: half,
-      halfName: half === 1 ? '上半月' : '下半月',
-      label: `第 ${year} 年 ${month} 月`,
-      short: `${year}年${month}月`
-    };
+    return calWeekInfo(state, w);
   }
 
   // 三档试卷：题目难度、基础收益、基础压力
@@ -564,19 +572,26 @@
   }
   /* ===== v8 切片 C/D：考纲改革 / 内容代际 / 训练门槛 ===== */
   function reformInfo() {
-    const w = state.week || 1;
+    const sn = seasonOf(state.week || 1);
     let gen = 1, announced = 1;
     for (let g = 2; g <= 4; g++) {
-      const eff = REFORM.firstEffective + (g - 2) * REFORM.cycle;
-      if (w >= eff - REFORM.announceLead) announced = g;
-      if (w >= eff) gen = g;
+      const effSeason = REFORM.firstEffectiveSeason + (g - 2) * REFORM.cycleSeasons;
+      const annSeason = effSeason - REFORM.announceLeadSeasons;
+      if (sn >= annSeason) announced = g;
+      if (sn >= effSeason) gen = g;
     }
     return { gen, announced, trainGen: Math.max(gen, announced) };
   }
-  function effectiveWeekOfGen(gen) { return gen <= 1 ? 1 : REFORM.firstEffective + (gen - 2) * REFORM.cycle; }
-  function contentAgeMul(gen) {
-    if (gen <= 1) return 1;
-    const since = (state.week || 1) - effectiveWeekOfGen(gen);
+  function effectiveSeasonOfGen(gen) { return gen <= 1 ? 1 : REFORM.firstEffectiveSeason + (gen - 2) * REFORM.cycleSeasons; }
+  function effectiveWeekOfGen(gen) { return seasonStartWeekOf(effectiveSeasonOfGen(gen)); }
+  function announceWeekOfGen(gen) {
+    const es = effectiveSeasonOfGen(gen);
+    return seasonStartWeekOf(Math.max(1, es - REFORM.announceLeadSeasons));
+  }
+  function contentAgeMul(gen, week) {
+    if (!gen || gen <= 1) return 1;
+    const w = typeof week === 'number' ? week : state.week;
+    const since = (w || 1) - effectiveWeekOfGen(gen);
     return since >= 0 && since < REFORM.contentAgeWindow ? REFORM.contentExamMul : 1;
   }
   function contentGainMul(gen) { return REFORM.gainMul[gen] || 1; }
@@ -1214,9 +1229,9 @@
       return n + Math.min(Math.max(0, it.remaining || 0), due);
     }, 0);
   }
-  /** 本周（奇数周）应发的奖金分期合计（纯预测；用于经费暂停/预检，不发放） */
+  /** 本回合（每月第1回合）应发的奖金分期合计（纯预测；用于经费暂停/预检，不发放） */
   function bonusDueThisWeek() {
-    if (state.week % 2 === 0) return 0;
+    if (!calFirstTurnOfMonth(state, state.week)) return 0;
     let n = 0;
     (state.bonusQueue || []).forEach(it => {
       if (it.left <= 0 || state.week < (it.startWeek || 0) || it.lastPaidWeek === state.week) return;
@@ -1264,7 +1279,7 @@
     state.money += plan.immediate;
     if (plan.pool > 0) {
       state.bonusQueue = state.bonusQueue || [];
-      const startWeek = state.week + (state.week % 2 === 1 ? 2 : 1);   // 下一次月初（奇数周）
+      const startWeek = calNextMonthFirstTurn(state, state.week);   // 下个月第1回合（月初）
       state.bonusQueue.push(Object.assign({
         id: 'bonus-' + state.week + '-' + (state.bonusQueue.length + 1),
         label: label || '奖金',
@@ -1275,14 +1290,14 @@
     }
     return plan;
   }
-  /** 月初（奇数周）结算分期：每笔奖金每月发 1 期，末期补尾差 */
+  /** 月初（每月第1回合）结算分期：每笔奖金每月发 1 期，末期补尾差 */
   function payBonusInstallments() {
     if (!state.bonusQueue || !state.bonusQueue.length) return 0;
-    if (state.week % 2 === 0) return 0;   // 只在月初（奇数周）发放
+    if (!calFirstTurnOfMonth(state, state.week)) return 0;   // 只在每月第1回合发放
     let total = 0; const paid = [];
     state.bonusQueue.forEach(it => {
       if (it.left <= 0 || state.week < (it.startWeek || 0)) return;
-      if (it.lastPaidWeek === state.week) return;   // 同一月（同一奇数周）只发一次，防重复调用
+      if (it.lastPaidWeek === state.week) return;   // 同一月（同一第1回合）只发一次，防重复调用
       it.lastPaidWeek = state.week;
       const last = it.left === 1;
       const due = (it.per || 0) + (last ? (it.remainder || 0) : 0);
@@ -1478,9 +1493,11 @@
 
   /** 当前周数的曲线倍率（按学生个人入学周算，不是全局周） */
   function curveFactor(stu, week) {
-    const weekNo = week - ((stu && stu.joinWeek) || 1) + 1;   // 入学第 1 回合 = 1
-    if (stu.curve === 'early') return weekNo <= CURVE_SPLIT_WEEK ? 1.25 : 0.9;
-    if (stu.curve === 'late') return weekNo <= CURVE_SPLIT_WEEK ? 0.85 : 1.25;
+    const joinW = (stu && stu.joinWeek) || 1;
+    const monthsSince = calMonthOrdinal(state, week) - calMonthOrdinal(state, joinW);
+    const early = monthsSince < CURVE_SPLIT_MONTHS;
+    if (stu.curve === 'early') return early ? 1.25 : 0.9;
+    if (stu.curve === 'late') return early ? 0.85 : 1.25;
     return 1;
   }
 
@@ -1652,7 +1669,7 @@
 
 
   function seasonRange(season) {
-    return { from: (season - 1) * SEASON_WEEKS + 1, to: season * SEASON_WEEKS };
+    return { from: calSeasonStartWeek(state, season), to: calSeasonEndWeek(state, season) };
   }
   /**
    * 统一的比赛奖项计数（唯一口径）：
@@ -2226,6 +2243,9 @@
       examPaperProject: null,
       nextSelfPaperId: 1,
       lastSelfPaperResult: null,
+      // 校历 v13 + 决赛冲刺
+      calendar: { version: 2, legacyThroughWeek: 0 },
+      finalSprint: null,
       heat: {}
     };
     uiState = normalizeUI(null);
@@ -2287,6 +2307,8 @@
   }
 
   function groupMembers(g) {
+    // 决赛冲刺阶段：不传组的“当前行动对象”= 所有决赛入围者（保留各自原组 groupId 以吃原组教练/教材加成）
+    if (!g && finalSprintActive()) return finalSprintFinalists();
     const grp = g || currentGroup();
     return state.students.filter(s => s.groupId === grp.id);
   }
@@ -2967,6 +2989,100 @@
     finishSelfPaperProject(proj, coach);
   }
 
+  /* ============================== v13 决赛冲刺回合 ============================== */
+  const FINAL_SPRINT_ACTS = ['self', 'class', 'drill', 'camp', 'experiment', 'moduleExam', 'fullExam', 'selfExam', 'walk', 'sport', 'meal'];
+
+  function finalSprintActive() {
+    return !!(state.finalSprint && state.finalSprint.phase === 'active');
+  }
+  function finalSprintFinalists() {
+    const fs = state.finalSprint;
+    if (!fs || !Array.isArray(fs.qualified)) return [];
+    const set = new Set(fs.qualified);
+    return state.students.filter(s => set.has(s.id));
+  }
+  function finalSprintHealthy() {
+    return finalSprintFinalists().filter(s => !s.sick && !s.leave);
+  }
+  function finalSprintMaxEnergy() {
+    let mx = MAX_STAMINA;
+    finalSprintFinalists().forEach(s => {
+      const g = state.groups.find(x => x.id === s.groupId);
+      if (g) mx = Math.max(mx, groupStaminaMax(g));
+    });
+    return Math.max(MAX_STAMINA, Math.min(MAX_STAMINA_TOTAL, mx));
+  }
+  function isLastOctoberTurn(week) {
+    const mi = calMonthInfo(state, typeof week === 'number' ? week : state.week);
+    return mi.month === 10 && mi.isLastTurn;
+  }
+  /** 省复赛后按 qualifiedIds 建立/刷新本学年冲刺状态；无入围者则清空 */
+  function ensureFinalSprintForSeason(season) {
+    const sn = Number(season) || seasonOf(state.week);
+    const prov = state.contests[sn + ':prov'];
+    const ids = ((prov && prov.qualifiedIds) || []).filter(id => state.students.some(s => s.id === id));
+    if (!ids.length) {
+      if (state.finalSprint && state.finalSprint.season === sn) state.finalSprint = null;
+      return null;
+    }
+    if (state.finalSprint && state.finalSprint.season === sn) {
+      state.finalSprint.qualified = ids;
+      return state.finalSprint;
+    }
+    state.finalSprint = { season: sn, qualified: ids, cardsLeft: 2, phase: 'pending', turn: 1, maxEnergy: MAX_STAMINA, energy: 0, history: [] };
+    return state.finalSprint;
+  }
+  /** 10 月最后一个正常回合结束后开启 2 个冲刺回合（若未开启） */
+  function maybeActivateFinalSprint() {
+    if (!state.finalSprint && monthNumber(state.week) === 10) ensureFinalSprintForSeason(seasonOf(state.week));
+    const fs = state.finalSprint;
+    if (!fs || fs.phase !== 'pending' || (fs.cardsLeft || 0) <= 0) return false;
+    if (!isLastOctoberTurn(state.week)) return false;
+    const healthy = finalSprintHealthy();
+    if (!healthy.length) return false;
+    fs.phase = 'active';
+    fs.turn = 1;
+    fs.maxEnergy = finalSprintMaxEnergy();
+    fs.energy = fs.maxEnergy;
+    pushLog(`[[b:决赛冲刺]]：${healthy.map(s => s.name).join('、')} 进入 10 月额外冲刺回合（每回合冲刺体力 ${fs.maxEnergy}，仅作用于决赛入围者，不消耗原组体力）。`);
+    setMsg(`决赛冲刺开始：每回合 ${fs.maxEnergy} 点冲刺体力，共 2 回合；只作用于入围者。`, 'ok');
+    return true;
+  }
+  /** 结束当前冲刺回合：第1回合→第2回合（重置体力）；第2回合→标记完成（由 UI 再进入11月） */
+  function finalSprintNextTurn() {
+    const fs = state.finalSprint;
+    if (!fs || fs.phase !== 'active') return false;
+    if (fs.turn < 2) {
+      fs.turn += 1;
+      fs.cardsLeft = Math.max(0, (fs.cardsLeft || 2) - 1);
+      fs.energy = fs.maxEnergy;
+      pushLog(`[[b:决赛冲刺]]：进入第 ${fs.turn}/2 回合（剩余 ${fs.cardsLeft} 回合），冲刺体力重置为 ${fs.maxEnergy}。`);
+      save(); uiRender();
+      return true;
+    }
+    fs.phase = 'done'; fs.cardsLeft = 0; fs.energy = 0;
+    pushLog('[[b:决赛冲刺]]：2 个冲刺回合结束。');
+    save(); uiRender();
+    return true;
+  }
+  /** 结束/放弃冲刺并进入 11 月：清空状态后推进到 11 月第1回合（全国决赛） */
+  function finishFinalSprintAndAdvance(skip) {
+    const fs = state.finalSprint;
+    if (fs) {
+      const had = fs.energy > 0 && fs.phase === 'active';
+      fs.phase = 'done'; fs.cardsLeft = 0; fs.energy = 0;
+      pushLog(skip ? `[[b:决赛冲刺]]：放弃剩余冲刺${had ? '体力' : '机会'}，进入 11 月。` : `[[b:决赛冲刺]]：冲刺结束${had ? '（剩余体力作废）' : ''}，进入 11 月。`);
+    }
+    // 不清空对象：保留 phase='done' 让 advanceWeek 跳过10月再次开启冲刺；推进到11月后由 advanceWeek 清理
+    advanceWeek();
+    save();
+    return true;
+  }
+  function finalSprintInfo() {
+    const fs = state.finalSprint; if (!fs) return null;
+    return { ...fs, finalists: finalSprintFinalists(), healthy: finalSprintHealthy(), active: fs.phase === 'active' };
+  }
+
   /** 考试类行动：全队同考一张卷；收益取决于“难度与水平的匹配度” */
   function doExam(a, mod) {
     const isSelf = a.exam === 'self';
@@ -3104,10 +3220,12 @@
       : isModule ? `模块考试「${mod}」· ${diff.name}` : `综合考试 · ${diff.name}`;
     const avg = Math.round(entries.reduce((n, e) => n + e.total, 0) / (entries.length || 1));
     const cg = currentGroup();
+    const isSprintExam = finalSprintActive();
     const examRec = {
       examId: 'ex' + (state.nextExamId || 1),
       kind: isSelf ? 'self' : a.exam, week: state.week, title, paper, diff: diffId, entries, max: maxScore,
-      groupId: cg ? cg.id : '', groupName: cg ? cg.name : '', selfMeta
+      groupId: isSprintExam ? 'finalSprint' : (cg ? cg.id : ''), groupName: isSprintExam ? '决赛冲刺' : (cg ? cg.name : ''), selfMeta,
+      sprint: isSprintExam
     };
     state.nextExamId = (state.nextExamId || 1) + 1;
     state.lastExam = examRec;
@@ -3576,6 +3694,7 @@
       const sn = Number(k.split(':')[0]);
       if (sn < keepFrom) delete state.contests[k];
     });
+    if (id === 'prov') ensureFinalSprintForSeason(season);
   }
 
 
@@ -3583,9 +3702,9 @@
 
 
 
-  /** 本周是否有季度邀请赛（每月的下半月） */
+  /** 本回合是否有季度邀请赛（每月的最后1回合） */
   function invitationAt(week) {
-    if ((week - 1) % 2 !== 1) return null;
+    if (!calLastTurnOfMonth(state, week)) return null;
     const m = monthNumber(week);
     return INVITATIONS.find(x => x.month === m) || null;
   }
@@ -4926,6 +5045,12 @@
     if (state.ended) return false;
     const a = ACTS[actId];
     if (!a) return false;
+    const sprint = finalSprintActive();
+    if (sprint && !FINAL_SPRINT_ACTS.includes(a.id)) {
+      setMsg('决赛冲刺只能安排学习、考试或放松行动（学生管理/招生不进入冲刺回合）。', 'bad');
+      uiRender();
+      return false;
+    }
     const isSelfExam = a.id === 'selfExam';
     if (isSelfExam && !selectedSelfPaper()) {
       // 旧卷可继续使用；只有“出卷”需要当前机构+外校教练
@@ -4977,8 +5102,11 @@
       uiRender();
       return false;
     }
-    if (state.stamina < a.stamina) {
-      setMsg(`体力不足：需要 ${a.stamina} 点，「${currentGroup().name}」本周只剩 ${state.stamina} 点。`, 'bad');
+    const staminaAvail = sprint ? (state.finalSprint.energy || 0) : state.stamina;
+    if (staminaAvail < a.stamina) {
+      setMsg(sprint
+        ? `冲刺体力不足：需要 ${a.stamina} 点，本回合只剩 ${staminaAvail} 点。`
+        : `体力不足：需要 ${a.stamina} 点，「${currentGroup().name}」本周只剩 ${state.stamina} 点。`, 'bad');
       uiRender();
       return false;
     }
@@ -5012,14 +5140,18 @@
         setMsg(`${t.name} 最近刚谈过，4 回合后再谈。`, 'bad'); uiRender(); return false;
       }
     }
-    state.stamina -= a.stamina;
+    if (sprint) {
+      state.finalSprint.energy = Math.max(0, (state.finalSprint.energy || 0) - a.stamina);
+      state.finalSprint.history = state.finalSprint.history || [];
+      state.finalSprint.history.push({ turn: state.finalSprint.turn, act: a.id, kind: a.kind, week: state.week, module: mod });
+    } else state.stamina -= a.stamina;
     state.money -= cost;
     if (['self', 'class', 'drill', 'camp', 'experiment'].includes(a.id)) {
       const m0 = MODULES.concat(EXTRA_MODULES.map(e => e.id)).includes(mod) ? mod : uiState.mod;
-      const mem0 = state.students.filter(x => x.groupId === currentGroup().id && !x.sick && !x.leave);
+      const mem0 = sprint ? finalSprintHealthy() : state.students.filter(x => x.groupId === currentGroup().id && !x.sick && !x.leave);
       mem0.forEach(x => observeDaily(x, m0));
     }
-    if (a.id === 'class' || a.id === 'camp') {
+    if (!sprint && (a.id === 'class' || a.id === 'camp')) {
       const cg = currentGroup();
       state.trainedThisWeek = state.trainedThisWeek || {};
       state.trainedThisWeek[cg.id] = true;
@@ -5119,7 +5251,7 @@
         : '';
       const titleText = autoSingle ? '单科自动遍历' : autoStyleMode ? '单风格自动遍历' : actualMode.name;
       pushLog(`[[b:习题课]] ${titleText}「${label}${affTag}」：${parts.join('，')}`);
-      setMsg(`已安排习题课（${titleText}）。剩余体力 ${state.stamina} 点。`, 'ok');
+      setMsg(`已安排习题课（${titleText}）。剩余${sprint ? '冲刺' : ''}体力 ${sprint ? state.finalSprint.energy : state.stamina} 点。`, 'ok');
       save(); uiRender();
       return true;
     }
@@ -5191,7 +5323,7 @@
       save(); uiRender(); return true;
     }
 
-    if (state.weekPlan.length < MAX_PLAN_ACTIONS) {
+    if (!sprint && state.weekPlan.length < MAX_PLAN_ACTIONS) {
       state.weekPlan.push({
         act: a.id, mod, gid: uiState.groupId, sid: a.target === 'one' ? sid : null,
         diff: uiState.diff, campDiff: uiState.campDiff,
@@ -5344,7 +5476,7 @@
     const passive = [];
     const passiveMods = (a.kind === 'relax' || mod === CAMP_ALL_MODULE) ? MODULES : [mod];
     const passiveScope = passiveMods.length > 1 ? CAMP_ALL_MODULE : passiveMods[0];
-    if (a.target === 'one' && (a.kind === 'study' || a.kind === 'relax')) {
+    if (!sprint && a.target === 'one' && (a.kind === 'study' || a.kind === 'relax')) {
       healthyStudents()
         .filter(s => !targets.includes(s))
         .forEach(s => {
@@ -5370,7 +5502,7 @@
       ? `；其余人顺带自习「${passiveScope}」 ${passive.join('、')}`
       : '';
     pushLog(`${label} ${parts.join('，')}${passiveText}`);
-    setMsg(`已安排${label}。本周剩余体力 ${state.stamina} 点。` + (passive.length ? ` 其余 ${passive.length} 人顺带自习了「${passiveScope}」。` : ''), 'ok');
+    setMsg(`已安排${label}。${sprint ? '本冲刺回合' : '本周'}剩余${sprint ? '冲刺' : ''}体力 ${sprint ? state.finalSprint.energy : state.stamina} 点。` + (passive.length ? ` 其余 ${passive.length} 人顺带自习了「${passiveScope}」。` : ''), 'ok');
     save();
     uiRender();
     return true;
@@ -5392,12 +5524,10 @@
     return true;
   }
 
-  const ACADEMIC_MONTHS = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
-
-  function monthPos(week) { return Math.floor(((week - 1) % SEASON_WEEKS) / 2); }
-  function monthNumber(week) { return ACADEMIC_MONTHS[monthPos(week)]; }
+  function monthPos(week) { return calMonthInfo(state, week).monthIndex; }
+  function monthNumber(week) { return calMonthInfo(state, week).month; }
   function isAcademicWeek(week) {
-    if ((week - 1) % 2 !== 0) return false;
+    if (!calFirstTurnOfMonth(state, week)) return false;
     return ACADEMIC.months.includes(monthNumber(week));
   }
 
@@ -5570,11 +5700,11 @@
   }
   function pauseMoney() {
     // 纯预测：不动钱、不发拨款、不改 lastFundingMonth（发放只在 advanceWeek 里做一次）。
-    // 奇数周（>1）会把本周将到账的教育局拨款 + 本周奖金分期算进预计余额；
+    // 每月第1回合（>1）会把本回合将到账的教育局拨款 + 本回合奖金分期算进预计余额；
     // 若「赤字时自动提前兑现待发奖金」开启，还会把待发奖金池（扣除本周将发分期）算作可垫付，
     // 只要垫付后不为负就不会拦住自动推进（真正结算时同样会先兑现补齐）。
     const money = Math.round(state.money || 0);
-    const funding = (state.week > 1 && state.week % 2 === 1) ? monthlyFundingQuote().total : 0;
+    const funding = (state.week > 1 && calFirstTurnOfMonth(state, state.week)) ? monthlyFundingQuote().total : 0;
     const bonusDue = bonusDueThisWeek();
     const income = weeklyIncome(state);
     const cost = weeklyCost();
@@ -5688,6 +5818,7 @@
   }
   function autoBlockReason() {
     if (state.ended) return { key: 'ended', text: `学校被撤并：${(state.ended && state.ended.reason) || '本局结束'}`, detail: '本局已结束，可以重开。' };
+    if (finalSprintActive()) return { key: 'finalSprint', text: '决赛冲刺：请先安排入围者的 2 个额外回合（或放弃冲刺）。', detail: '冲刺面板在教练页；只作用于全国决赛入围者。' };
     const ev = pauseEvent();
     if (ev) return ev;
     const rc = pauseRecruit();
@@ -5700,6 +5831,7 @@
   }
   function autoPostPause(executedWeek, before) {
     if (state.ended) return { key: 'ended', text: `学校被撤并：${(state.ended && state.ended.reason) || '本局结束'}`, detail: '本局已结束，可以重开。' };
+    if (finalSprintActive()) return { key: 'finalSprint', text: '决赛冲刺：请先安排入围者的 2 个额外回合（或放弃冲刺）。', detail: '冲刺面板在教练页；只作用于全国决赛入围者。' };
     const ps = clockSettings();
     if (ps.eval && ((state.yearly || []).length > (before.yearly || 0) || (state.lastEval && state.lastEval.season === seasonOf(executedWeek)))) {
       const ev = pauseEval();
@@ -5923,6 +6055,7 @@
   }
   function autoPauseReason(prevWeek) {
     if (state.ended) return { key: 'ended', text: '学校被撤并，本局结束。' };
+    if (finalSprintActive()) return { key: 'finalSprint', text: '决赛冲刺：请先安排入围者的 2 个额外回合（或放弃冲刺）。' };
     if (state.events && state.events.pending) return { key: 'event', text: '有学生事件待处理。' };
     if (state.schoolEvent) return { key: 'schoolEvent', text: '有学校事件待处理。' };
     if (state.recruitPending) return { key: 'recruit', text: '招生季：需要先完成今年招生。' };
@@ -5941,7 +6074,7 @@
     let reason = null;
     for (let i = 0; i < limit; i++) {
       const pre = autoPauseReason(0);
-      if (pre && ['ended', 'event', 'schoolEvent', 'idea', 'recruit', 'stress', 'retire'].includes(pre.key)) { reason = pre; break; }
+      if (pre && ['ended', 'event', 'schoolEvent', 'idea', 'recruit', 'stress', 'retire', 'finalSprint'].includes(pre.key)) { reason = pre; break; }
       const executedWeek = state.week;
       runScheduledWeek();
       advanceWeek();
@@ -5960,6 +6093,12 @@
 
   function advanceWeek() {
     if (state.ended) return;
+    if (finalSprintActive()) {
+      setMsg('决赛冲刺进行中：请先完成或放弃 2 个冲刺回合。', 'bad');
+      return;
+    }
+    // 读档/直接落在10月最后回合时：先开启冲刺阶段而不是直接进入11月
+    if (maybeActivateFinalSprint()) { save(); uiRender(); return; }
     state.weekPlan = [];
     state.students.forEach(s => {
       const decay = 8 * (0.8 + 0.4 * (1 - competitionRoute(s)));
@@ -5988,9 +6127,9 @@
       if (v > 0.05) state.heat[k] = Math.round(v * 100) / 100; else delete state.heat[k];
     });
 
-    // 每月初（奇数周，第 1 周除外）发一次教育局拨款
-    if (state.week > 1 && state.week % 2 === 1) {
-      state.lastFundingMonth = Math.ceil(state.week / 2);
+    // 每月第1回合（第1学年7月第1回合除外）发一次教育局拨款
+    if (state.week > 1 && calFirstTurnOfMonth(state, state.week)) {
+      state.lastFundingMonth = (seasonOf(state.week) - 1) * 12 + monthPos(state.week) + 1;
       payMonthlyFunding();
       payBonusInstallments();
     }
@@ -6027,7 +6166,7 @@
     gainCoachXp(4);
 
     // 每 4 周一次模拟考（在本周结束时按当前水平出分）
-    if (state.week % MOCK_INTERVAL === 0) {
+    if (calLastTurnOfMonth(state, state.week)) {
       runMonthlyReview();
     }
 
@@ -6037,7 +6176,7 @@
     if (isAcademicWeek(state.week)) runAcademicExam();
 
     // 高三赛季结束（全国决赛之后）立即毕业离队，不再等到次年 7 月
-    if ((state.week - 1) % SEASON_WEEKS === 8) {
+    if (contestToday && contestToday.id === 'nation') {
       const grads = state.students.filter(x => gradeLabel(x) === '高三');
       if (grads.length) {
         grads.forEach(x => {
@@ -6100,7 +6239,7 @@
         EXTRA_MODULES.filter(x => x.gen === g).forEach(x => parts.push(`模块「${x.id}」（仅决赛）`));
         if (g === 2) parts.push('实验操作（复赛/决赛固定 80 分）');
         const gate = REFORM.coachGate[g] ? (REFORM.coachGate[g] === 1 ? '需要至少 1 名外校教练' : '需要外校教练 Lv.2') : '无额外门槛（实验需外培或实验室）';
-        pushLog(`[[b:考纲改革预告]] 第 ${g - 1} 次改革将新增：${parts.join('、')}。预告期即可训练（${gate}）；第 ${effectiveWeekOfGen(g)} 回合起考试生效，新内容前 2 学年考察权重 ×${REFORM.contentExamMul}。`);
+        pushLog(`[[b:考纲改革预告]] 第 ${g - 1} 次改革将新增：${parts.join('、')}。预告期即可训练（${gate}）；第 ${effectiveSeasonOfGen(g)} 学年 7 月第1回合（总第 ${effectiveWeekOfGen(g)} 回合）起考试生效，新内容前 2 学年考察权重 ×${REFORM.contentExamMul}。`);
         state.reform.announced = g;
       }
       if (ri.gen > prevAnnounced && ri.gen > ((state.reform && state.reform.generation) || 1)) {
@@ -6192,8 +6331,8 @@
       if (healthy) uiState.sid = healthy.id;
     }
 
-    // 每年 7 月上半月：先记录上一学年，再进入招生季
-    if ((state.week - 1) % SEASON_WEEKS === 0 && state.week > 1) {
+    // 每年 7 月第1回合：先记录上一学年，再进入招生季
+    if (calSeasonStart(state, state.week) && state.week > 1) {
       const sn = seasonOf(state.week - 1);
       recordYearReport(sn);
       updateSchoolsYearly();
@@ -6227,7 +6366,7 @@
     }
 
     const nw = weekInfo(state.week);
-    pushLog(`进入${nw.label}（${nw.halfName}），各组体力恢复至上限（尖子组更多）。`);
+    pushLog(`进入${nw.label}（${nw.turnName}），各组体力恢复至上限（尖子组更多）。`);
     state.students.forEach(stu => {
       if (stu.stress > 85 && Math.random() < 0.1) {
         const pool = ['night_owl', 'daiyu', 'mental_math', 'stage_fright'].filter(id => !hasTalent(stu, id));
@@ -6264,6 +6403,8 @@
     checkMilestones();
     updateStanding();
     maybeTriggerIdea();
+    // 离开10月后清理过期冲刺状态（正常应由 finish 清理）
+    if (state.finalSprint && state.finalSprint.phase !== 'active' && !isLastOctoberTurn(state.week)) state.finalSprint = null;
     save();
     uiRender();
   }
@@ -6274,10 +6415,17 @@
   const GRADE_LABELS = ['初三', '高一', '高二', '高三'];
 
   function gradeLabel(stu, week) {
-    const w = (typeof week === 'number' ? week : state.week) - ((stu && stu.joinWeek) || 1);
-    if (w < 4) return '初三';
-    if (w < 28) return '高一';
-    if (w < 52) return '高二';
+    const w = typeof week === 'number' ? week : state.week;
+    const joinW = (stu && stu.joinWeek) || 1;
+    const joinSeason = seasonOf(joinW);
+    const curSeason = seasonOf(w);
+    const mi = calMonthInfo(state, w);
+    // 升年级锚定 9 月第 1 回合：join 学年 9 月前=初三，9 月起=高一；之后每过一个 9 月升一级。
+    const afterSep = mi.monthIndex >= 2;
+    const stage = (curSeason - joinSeason) + (afterSep ? 1 : 0);
+    if (stage <= 0) return '初三';
+    if (stage === 1) return '高一';
+    if (stage === 2) return '高二';
     return '高三';
   }
 
@@ -6951,6 +7099,15 @@
       obj.log.push({ w: obj.week, text: '存档已升级：加入时间自动推进（可在设置里切回回合制）。' });
       obj.v = 9;
     }
+    // v13 校历 + 决赛冲刺：旧档保留已过旧学年的 24 回合解释，下一学年起切到 32 回合新校历
+    if (!obj.calendar || typeof obj.calendar !== 'object') {
+      const w0 = Math.max(1, Number(obj.week) || 1);
+      const leg = w0 <= 1 ? 0 : (((w0 - 1) % 24 === 0) ? w0 - 1 : Math.ceil(w0 / 24) * 24);
+      obj.calendar = { version: 2, legacyThroughWeek: leg };
+    }
+    if (typeof obj.calendar.legacyThroughWeek !== 'number' || !Number.isFinite(obj.calendar.legacyThroughWeek)) obj.calendar.legacyThroughWeek = 0;
+    obj.calendar.legacyThroughWeek = Math.max(0, Math.round(obj.calendar.legacyThroughWeek / 24) * 24);
+    if (obj.finalSprint === undefined) obj.finalSprint = null;
     return obj;
   }
 
@@ -6992,6 +7149,18 @@
         if (m0) obj.ui.sid = m0.id;
       }
       if (!obj.contests) obj.contests = {};
+      // v13 校历：旧存档已过的旧学年按 24 回合解释；下一学年起使用 32 回合新校历
+      if (!obj.calendar || typeof obj.calendar !== 'object') {
+        const w0 = Math.max(1, Number(obj.week) || 1);
+        const leg = w0 <= 1 ? 0 : (((w0 - 1) % 24 === 0) ? w0 - 1 : Math.ceil(w0 / 24) * 24);
+        obj.calendar = { version: 2, legacyThroughWeek: leg };
+      }
+      if (typeof obj.calendar.legacyThroughWeek !== 'number' || !Number.isFinite(obj.calendar.legacyThroughWeek)) obj.calendar.legacyThroughWeek = 0;
+      obj.calendar.legacyThroughWeek = Math.max(0, Math.round(obj.calendar.legacyThroughWeek / 24) * 24);
+      if (obj.calendar.legacyThroughWeek > 0 && obj.contract && typeof obj.contract.dueWeek === 'number' && obj.contract.dueWeek > obj.calendar.legacyThroughWeek) {
+        obj.contract.dueWeek = obj.calendar.legacyThroughWeek + 1;
+      }
+      if (obj.finalSprint === undefined) obj.finalSprint = null;
       if (!obj.nextSid) obj.nextSid = obj.students.length + 1;
       if (typeof obj.capacity !== 'number') obj.capacity = GROUP_CAP_BASE;
       if (typeof obj.reputation !== 'number') obj.reputation = 0;
@@ -7587,7 +7756,7 @@
   window.GameEngine = {
     init: initEngine,
     api: {
-    initEngine, seasonOf, contestWeek, contestKey, facLevel, facValues,
+    initEngine, seasonOf, seasonStartWeekOf, seasonEndWeekOf, contestWeek, contestWeekInSeason, contestKey, high3Locked, nextMonthlyReviewWeek, calendarTurnsForSeason, facLevel, facValues,
     facLevelOf, facValue, cohortOf, coachGradeOf, coachOfGroup, contractorById,
     currentContractor, contractorCampMul, contractorCoachGrowth, contractorCoachCostMul, contractorCampCostMul, contractorDailyMul,
     giftCoachOf, makeGiftCoach, syncGiftCoach, unlockCamp, terminateContract, signContractor,
@@ -7602,7 +7771,8 @@
     knowledgeRate, tierInfo, profOf, styleProfOf, unlockedStyles, affinityOf, memLevelOf, questionRate,
     ATTENTION, SCOUT, IDEA, INVITATIONS, TEXTBOOK, TEXTBOOK_DIFF, FUNDING, SCHOOL_LEVEL_LABEL, REP_GROWTH, scheduleSignature, groupSchedule, setGroupSchedule, runScheduledWeek, runGroupSchedule, advanceToNextStop, autoPauseReason,
     advanceAuto, autoBlockReason, autoPostPause, clockSettings, setRenderSilent,
-    reformInfo, effectiveWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
+    finalSprintActive, finalSprintFinalists, finalSprintHealthy, finalSprintMaxEnergy, maybeActivateFinalSprint, finalSprintNextTurn, finishFinalSprintAndAdvance, finalSprintInfo, isLastOctoberTurn,
+    reformInfo, effectiveWeekOfGen, effectiveSeasonOfGen, announceWeekOfGen, styleTrainable, moduleTrainable, availableModules, examStyles, experimentUnlocked, experimentAvailable,
     labLevel, labDef, upgradeLab, downgradeLab, downgradeFacilityLevel, facilityUpgradeQuote, labUpgradeQuote, facilityRestoreQuote, labRestoreQuote, facilityMaintAt, labMaintAt, classStaminaBonus, MAX_STAMINA_TOTAL, contentAgeMul, moduleGainMul, styleGainMul, paperTierPoolForModule, bestDrillStyle,
     affinityPracticeOf, affinityKnown, affinityKey, rotatingStyleFor, rotatingModuleFor,
     makeNamePool, academicMul, learnMul, selectionQuantile, selectionFloorCeil, applySelectionFloor,

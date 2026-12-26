@@ -18,15 +18,15 @@ check(G.grade('s1') === '初三', '第 1 回合不是初三：' + G.grade('s1'))
 check(els.get('app').innerHTML.includes('class="grade"'), '名单里没有渲染年级标签');
 
 killContests();
-for (let i = 0; i < 4; i++) { calm(); G.advance(); }          // 到第 5 回合（9 月上半月）
-check(G.getState().week === 5, '推进 4 回合后不是第 5 回合：' + G.getState().week);
-check(G.grade('s1') === '高一', '第 5 回合不是高一：' + G.grade('s1'));
+for (let i = 0; i < 8; i++) { calm(); G.advance(); }          // 到第 9 回合（9 月第1回合）
+check(G.getState().week === 9, '推进 8 回合后不是第 9 回合：' + G.getState().week);
+check(G.grade('s1') === '高一', '第 9 回合不是高一：' + G.grade('s1'));
 
-for (let i = 5; i < 29; i++) { calm(); G.advance(); }          // 到第 29 回合（第二学年 9 月）
-check(G.grade('s1') === '高二', '第 29 回合不是高二：' + G.grade('s1'));
+for (let i = 9; i < 41; i++) { calm(); G.advance(); }          // 到第 41 回合（第二学年 9 月第1回合）
+check(G.grade('s1') === '高二', '第 41 回合不是高二：' + G.grade('s1'));
 
-for (let i = 29; i < 53; i++) { calm(); G.advance(); }         // 到第 53 回合（第三学年 9 月）
-check(G.grade('s1') === '高三', '第 53 回合不是高三：' + G.grade('s1'));
+for (let i = 41; i < 73; i++) { calm(); G.advance(); }         // 到第 73 回合（第三学年 9 月第1回合）
+check(G.grade('s1') === '高三', '第 73 回合不是高三：' + G.grade('s1'));
 
 if (fail.length) { console.error('FAIL:\n' + fail.join('\n')); process.exit(1); }
 console.log('PASS: 年级（初三 / 高一 / 高二）');

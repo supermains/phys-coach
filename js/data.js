@@ -30,6 +30,100 @@ const TIER_XP = [0, 240, 600, 1250, 2050];
 const MAX_XP = TIER_XP[TIER_XP.length - 1] + 600;   // v9.41 S 之后仍可成长：S 2050→S+ 2650（+600 XP，知识得分率0.90→0.96）
 const POST_S_CEIL_FACTOR = 0.25;   // S 上限学生越过2050后，普通训练保留25%成长（仍慢于未满S）
 
+/* ============================== v13 校历（固定 32 回合/学年） ============================== */
+// 旧存档：已过去的旧学年仍按 24 回合/年（每月 2 回合）解释；从下一学年起使用新校历。
+const CALENDAR = {
+  legacySeasonWeeks: 24,
+  legacyTurns: [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+  seasonWeeks: 32,
+  months: [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6],
+  // 7/8/9/2 月 4 回合；其余月份 2 回合（10 月也固定 2 回合；决赛选手靠个人冲刺回合多 2 回合）
+  turns: [4, 4, 4, 2, 2, 2, 2, 4, 2, 2, 2, 2],
+  anchors: {
+    recruit: { month: 7, turn: 1 },
+    city: { month: 9, turn: 1 },
+    prov: { month: 9, turn: 3 },
+    nation: { month: 11, turn: 1 },
+    academicMonths: [8, 11, 2, 5],     // 这些月的第1回合课内考试
+    invitationMonths: [8, 1, 4]        // 这些月的最后1回合邀请赛
+  }
+};
+const ACADEMIC_MONTHS = CALENDAR.months.slice();
+
+function calLegacyThrough(s) {
+  return Math.max(0, Math.floor(Number(s && s.calendar && s.calendar.legacyThroughWeek) || 0));
+}
+function calLegacySeasonCount(s) { return Math.floor(calLegacyThrough(s) / CALENDAR.legacySeasonWeeks); }
+function calSeasonOf(s, week) {
+  const w = Math.max(1, Math.floor(Number(week) || 1));
+  const lt = calLegacyThrough(s);
+  if (lt > 0 && w <= lt) return Math.floor((w - 1) / CALENDAR.legacySeasonWeeks) + 1;
+  const nw = w - lt;
+  return calLegacySeasonCount(s) + Math.floor((nw - 1) / CALENDAR.seasonWeeks) + 1;
+}
+function calSeasonLength(s, season) {
+  return season <= calLegacySeasonCount(s) ? CALENDAR.legacySeasonWeeks : CALENDAR.seasonWeeks;
+}
+function calSeasonStartWeek(s, season) {
+  const lc = calLegacySeasonCount(s);
+  if (season <= lc) return (season - 1) * CALENDAR.legacySeasonWeeks + 1;
+  return calLegacyThrough(s) + (season - lc - 1) * CALENDAR.seasonWeeks + 1;
+}
+function calSeasonEndWeek(s, season) { return calSeasonStartWeek(s, season) + calSeasonLength(s, season) - 1; }
+function calWeekInSeason(s, week) { return week - calSeasonStartWeek(s, calSeasonOf(s, week)) + 1; }
+function calMonthTurnsFor(s, season) { return season <= calLegacySeasonCount(s) ? CALENDAR.legacyTurns : CALENDAR.turns; }
+function calMonthInfo(s, week) {
+  const w = Math.max(1, Math.floor(Number(week) || 1));
+  const season = calSeasonOf(s, w);
+  const wis = w - calSeasonStartWeek(s, season) + 1;
+  const turns = calMonthTurnsFor(s, season);
+  let offset = wis - 1;
+  let idx = 0;
+  for (; idx < 12; idx++) { if (offset < turns[idx]) break; offset -= turns[idx]; }
+  if (idx >= 12) idx = 11;
+  const turnInMonth = Math.max(1, Math.min(turns[idx], offset + 1));
+  const month = CALENDAR.months[idx];
+  const monthStartWeek = w - (turnInMonth - 1);
+  return {
+    season, month, monthIndex: idx, turnInMonth, turnsInMonth: turns[idx],
+    weekInMonth: turnInMonth, weekInSeason: wis, seasonLength: calSeasonLength(s, season),
+    monthStartWeek, isFirstTurn: turnInMonth === 1, isLastTurn: turnInMonth === turns[idx],
+    legacy: season <= calLegacySeasonCount(s)
+  };
+}
+function calWeekInfo(s, week) {
+  const mi = calMonthInfo(s, week);
+  return {
+    year: mi.season, month: mi.month,
+    weekInMonth: mi.turnInMonth, turnInMonth: mi.turnInMonth, turnsInMonth: mi.turnsInMonth,
+    halfName: `第${mi.turnInMonth}/${mi.turnsInMonth}回合`,
+    turnName: `第${mi.turnInMonth}/${mi.turnsInMonth}回合`,
+    label: `第 ${mi.season} 年 ${mi.month} 月`, short: `${mi.season}年${mi.month}月`,
+    weekInSeason: mi.weekInSeason, seasonLength: mi.seasonLength, monthIndex: mi.monthIndex,
+    isFirstTurn: mi.isFirstTurn, isLastTurn: mi.isLastTurn
+  };
+}
+function calMonthOrdinal(s, week) {
+  const mi = calMonthInfo(s, week);
+  return (mi.season - 1) * 12 + mi.monthIndex;
+}
+function calAnchorWeek(s, season, month, turn) {
+  const start = calSeasonStartWeek(s, season);
+  const turns = calMonthTurnsFor(s, season);
+  const idx = CALENDAR.months.indexOf(month);
+  if (idx < 0) return start;
+  let off = 0;
+  for (let i = 0; i < idx; i++) off += turns[i];
+  return start + off + Math.max(0, Math.min(turns[idx] - 1, (Number(turn) || 1) - 1));
+}
+function calSeasonStart(s, week) { const sn = calSeasonOf(s, week); return calSeasonStartWeek(s, sn) === week; }
+function calFirstTurnOfMonth(s, week) { return calMonthInfo(s, week).isFirstTurn; }
+function calLastTurnOfMonth(s, week) { return calMonthInfo(s, week).isLastTurn; }
+function calNextMonthFirstTurn(s, week) {
+  const mi = calMonthInfo(s, week);
+  return mi.monthStartWeek + mi.turnsInMonth;
+}
+
 const GROUP_CAP_BASE = 8;      // 每组初始最多容纳的学生数
 const GROUP_CAP_STEP = 2;      // 每次扩建提升 2 个名额
 const GROUP_CAP_MAX = 12;      // 上限
@@ -71,8 +165,8 @@ const ACHIEVEMENTS = [
     check: s => (s.stats && s.stats.camp || 0) >= 1 },
   { id: 'slam', name: '大满贯', desc: '同一学年集齐省一/省队/金牌/集训队', cat: '赛场', tier: 'gold',
     check: s => {
-      const sn = Math.floor((s.week - 1) / 24) + 1;
-      const hs = (s.contestHistory || []).filter(h => Math.floor((h.week - 1) / 24) + 1 === sn);
+      const sn = calSeasonOf(s, s.week);
+      const hs = (s.contestHistory || []).filter(h => calSeasonOf(s, h.week) === sn);
       const hasAward = k => hs.some(h => ((h.awards && h.awards[k]) || []).length > 0);
       return hasAward('一等') && hasAward('金牌') && hs.some(h => (h.qualifiedIds || []).length > 0) && hs.some(h => (h.teamIds || []).length > 0);
     } },
@@ -129,7 +223,7 @@ const FLAVOR_EVENTS = [
   { id: 'rocket', cond: s => (s.students || []).length > 2,
     text: () => '几个学生在实验室偷偷做水火箭，被教导主任抓个正着。' },
   { id: 'plant', text: () => '办公室那盆绿萝开花了，老师们都说是个好兆头。' },
-  { id: 'guard', cond: s => (s.week % 24) === 1,
+  { id: 'guard', cond: s => calSeasonStart(s, s.week),
     text: () => '门卫大爷说，今年来咨询的家长比往年多。' },
   { id: 'rain', text: () => '操场积了水，体育课改成在走廊里做拉伸。' },
   { id: 'diary', cond: s => (s.students || []).some(x => (x.bond || 50) >= 70),
@@ -318,7 +412,7 @@ const TALENT_CAP = 4;          // 每人最多几条天赋
 const BLANK_CHANCE = 0.06;     // 心算惯犯：每道题直接判零的概率
 const MOCK_SWING_MIN = 16;     // 模拟考“超常/失常”的最小判定带宽
 
-const CURVE_SPLIT_WEEK = 16;        // 前 16 周算“前期”
+const CURVE_SPLIT_MONTHS = 8;       // 前 8 个月算“前期”（7月~2月）；旧版16回合=8个月
 const CURVES = { early: 0.3, normal: 0.4, late: 0.3 };
 
 const CEIL_SOFT = 0.01;    // 到达潜力上限后仍保留 1% 的象征性慢速增长；接近上限前按四次方平滑递减
@@ -336,14 +430,14 @@ const THEORY_MAX = 320;     // 理论卷满分
 const EXPERIMENT_MAX = 80; // 实验卷满分
 const FULL_MAX = 400;      // 实验解锁后的综合卷满分
 const EXAM_MAX = THEORY_MAX; // 兼容纯理论训练类考试
-const TURNS_PER_MONTH = 2;   // 1 个月 = 上半月 + 下半月，各 1 回合
-const MOCK_INTERVAL = 2;     // 每月（2 个半月回合）一次模拟考
+const TURNS_PER_MONTH = 2;   // 旧版兼容（新校历每月回合数见 CALENDAR.turns）
+const MOCK_INTERVAL = 2;     // 旧版兼容（月度评审改为每月最后1回合）
 
-const SEASON_WEEKS = 24;      // 一个赛季 = 一个学年（24 个半月回合）
+const SEASON_WEEKS = 32;      // 新校历：一个学年固定 32 回合（旧存档历史学年仍按 24 回合解释）
 const CONTESTS = [
-  { id: 'city',   offset: 5, name: '市预赛',   diff: 'prelim', line: 96 },
-  { id: 'prov',   offset: 6, name: '省复赛',   diff: 'semi' },
-  { id: 'nation', offset: 9, name: '全国决赛', diff: 'final' }
+  { id: 'city',   month: 9,  turn: 1, name: '市预赛',   diff: 'prelim', line: 96 },
+  { id: 'prov',   month: 9,  turn: 3, name: '省复赛',   diff: 'semi' },
+  { id: 'nation', month: 11, turn: 1, name: '全国决赛', diff: 'final' }
 ];
 // 设施：外校教练 0~3 级，提升全部学习收益
 // 外校教练：可以招募、培训、分配到组
@@ -1009,9 +1103,12 @@ const EXTRA_MODULES = [
 
 // 考纲改革：4 学年一次；提前 1 学年预告；新内容前 2 学年考察权重 ×0.6；越晚加入成长越慢
 const REFORM = {
-  cycle: 96, announceLead: 24,
-  firstEffective: 97,
-  contentExamMul: 0.6, contentAgeWindow: 48,
+  // v13：校历变长后，考纲改革锚定到“学年”：每 4 学年一轮，第 5 学年生效 gen2，提前 1 学年预告。
+  cycleSeasons: 4, announceLeadSeasons: 1, firstEffectiveSeason: 5,
+  // 兼容旧 API/测试的“周”口径（新校历 1 学年 32 回合）
+  cycle: 128, announceLead: 32, firstEffective: 129, contentAgeWindow: 64,
+  contentAgeWindowSeasons: 2,
+  contentExamMul: 0.6,
   gainMul: { 1: 1.0, 2: 0.85, 3: 0.80, 4: 0.70 },   // v11：gen3/gen4 成长速率提升
   // 各代内容门槛：gen2 无教练要求（实验需外培/实验室）；gen3 需外校教练；gen4 需外校教练 Lv2
   coachGate: { 2: 0, 3: 1, 4: 2 }

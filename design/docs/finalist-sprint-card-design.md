@@ -1,6 +1,6 @@
 # 全国决赛 · 个人冲刺回合设计稿 v0.3
 
-> 状态：**设计稿，未实现**（2026-12-26）。
+> 状态：**已实现（v13.0，2026-12-26）**。规则测试 `tests/33-calendar.mjs` + `tests/42-final-sprint.mjs`；全量 99/99。
 > 已确认：① 冲刺体力按入围者所在组的最高体力；② 外培/考试/吃饭/散步也纳入；③ 多名入围者共享冲刺体力池；④ 冲刺回合放在 10 月正常 2 回合之后、11 月全国决赛之前，非决赛选手直接跳过。
 > 前置：校历固定 **32 回合/学年**（7/8/9/2 月各 4 回合，其余月份 2 回合；10 月固定 2 回合）。
 
@@ -339,7 +339,19 @@ state.finalSprint = {
 - 多名入围者共享冲刺体力池；
 - 冲刺阶段放在 10 月正常 2 回合之后、11 月全国决赛之前，非决赛选手直接跳过。
 
-待实现时拍板的小点：
-1. 正式比赛/邀请赛、学生管理（谈心/劝退/退役谈话）仍不进入冲刺回合——是否保持？
-2. 冲刺体力若后期觉得过强，是否接受封顶5或降到2点/回合作为调参旋钮？
-3. 冲刺内考试写入正常 `lastExam`/热度记录，是否接受（便于回放/观测，但会占成绩卡位置）？
+实现拍板结果：
+1. 正式比赛/邀请赛、招生、学生管理（谈心/劝退/退役谈话等）**不进入**冲刺回合；冲刺行动白名单为 `self/class/drill/camp/experiment/moduleExam/fullExam/selfExam/walk/sport/meal`。
+2. 冲刺体力**不封顶 5**：严格取入围者所在组最高周上限（基础3+班制+尖子组，3~7）；如果后续过强，优先作为调参旋钮评估。
+3. 冲刺内考试写入正常 `lastExam`/`weekExams`（`sprint:true`、`groupName:'决赛冲刺'`、`groupId:'finalSprint'`），外购考试正常热度、自命题不计热度；不发正式奖项/奖金/关系点。
+
+---
+
+## 9. 实现记录（v13.0）
+
+- **校历**：`js/data.js` 顶部 `CALENDAR` + 纯函数 `calSeasonOf/calMonthInfo/calWeekInfo/calAnchorWeek/calMonthOrdinal` 等；`js/engine.js` 的 `seasonOf/contestWeek/weekInfo/isAcademicWeek/invitationAt/monthPos/gradeLabel/curveFactor/reformInfo/contentAgeMul/advanceWeek` 及月拨款、月评审、奖金分期、合同年费、高三毕业、改革、招生、考核全部改锚点；旧档 `calendar.legacyThroughWeek` 保留已过旧学年的 24 回合解释，下一学年切 32 回合新校历。
+- **冲刺生命周期**：`ensureFinalSprintForSeason`（省复赛后按 `prov.qualifiedIds` 建立，pending，cardsLeft=2）→ `maybeActivateFinalSprint`（10月最后正常回合在 `advanceWeek` 点击推进时开启，`maxEnergy=finalSprintMaxEnergy()`，energy回满）→ `finalSprintNextTurn`（进入第2回合，cardsLeft−1、体力重置）→ `finishFinalSprintAndAdvance`（phase done→推进 W14→W15，清空状态）。没有入围者时10月只走正常2回合。
+- **行动复用**：冲刺激活时 `groupMembers()`/`healthyStudents()`/`findStudent()` 的“当前行动对象”改为健康入围者；`applyAction` 用冲刺体力扣费、跳过原组 weekPlan/trainedThisWeek/被动自习，保留原组 coach/textbook 加成；`doExam` 目标为入围者并写 `sprint` 元数据；费用/热度/自命题作者经验按实际人数。
+- **UI**：周卡 pending 提示、省复赛结果卡冲刺预告；冲刺面板复用行动选择器（仅学习/考试/放松 tab，隐藏管理/课表/方案/邀请赛/点子卡）；入围者 chips+共享体力；结束回合/放弃冲刺按钮；自动暂停 `finalSprint`；时间条/年级/历史/改革/帮助全部改 32 回合与第 k/N 回合。
+- **测试**：`tests/33-calendar.mjs` 覆盖 32 回合映射、锚点、拨款/评审、招生/年级、毕业、改革/合同、旧档迁移；`tests/42-final-sprint.mjs` 覆盖真实省复赛入围、10月开启、共享最高组体力(6)、仅入围者、原组体力/周数不变、学习五项、三项考试与成绩标记、散步/体育/吃饭、放弃/进入11月、无入围跳过、自动暂停、第4学年实验课/实验外培、UI 面板；全量 **99/99**。
+- **Bot（seeds 1~5 × 5年，同策略）**：v12.1 省一36.6/省二11.6/省队5.8/金1.0/银4.8/集训0；v13.0 省一29.0/省二9.2/省队7.2/金3.4/银3.8/集训0.2。校历延长后5年总回合 120→160，决赛前训练更多，金/省队上升；省一/省二均值下降来自 bot 策略/节奏变化（动作分布与压力管理也变化），不是冲刺给非决赛选手加时间；tests/42 验证非入围者 XP/压力/原组体力不受冲刺影响。
+- **Bot A/B（仅开启 vs 放弃冲刺，校历不变）**：开启 省一29.0/省二9.2/省队7.2/金3.4/银3.8/集训0.2；放弃 省一27.4/省二9.0/省队6.2/金3.4/银2.8/集训0。冲刺发生的当季省一/省二/省队 5/5 seeds 完全一致；当季全国决赛奖牌发生变化；总表差异来自 seed1/2 低年级入围者把额外训练带入后续学年。复现：`node tools/bot.mjs --seeds 5 --years 5 --quiet` 与追加 `--no-sprint`。

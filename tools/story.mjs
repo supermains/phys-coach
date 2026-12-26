@@ -141,13 +141,18 @@ const contests = [];
 const events = [];
 const seen = new Set();
 const yearRows = new Map();
-const yearOf = w => Math.ceil(w / 24);
+const yearOf = w => Math.ceil(w / 32);
 const row = y => {
   if (!yearRows.has(y)) yearRows.set(y, { year: y, 省一: 0, 省二: 0, 省队: 0, 金: 0, 银: 0, 铜: 0, 集训队: 0, students: 0, money: 0 });
   return yearRows.get(y);
 };
 
 for (let i = 0; i < weeks; i++) {
+  // 决赛冲刺：旧故事模拟器不安排冲刺，直接跳过（不阻塞后续周）
+  if (st().finalSprint && st().finalSprint.phase === 'active') {
+    st().finalSprint.phase = 'done'; st().finalSprint.cardsLeft = 0; st().finalSprint.energy = 0;
+    G.advance(); continue;
+  }
   manage();
   for (const g of st().groups.slice()) {
     if (!st().groups.some(x => x.id === g.id)) continue;
@@ -185,7 +190,7 @@ for (let i = 0; i < weeks; i++) {
     });
   }
   const s2 = st();
-  if ((s2.week - 1) % 24 === 0) {
+  if ((s2.week - 1) % 32 === 0) {
     const d = row(yearOf(s2.week));
     d.students = s2.students.length;
     d.money = s2.money;

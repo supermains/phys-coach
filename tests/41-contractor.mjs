@@ -42,7 +42,7 @@ const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
   st.money = 100000; st.fame = 200;
   check(G.signContractor('tianli') === true, '天立签约失败');
   check(st.money === 91000, '签约没有扣年费：' + st.money);
-  check(st.contract && st.contract.id === 'tianli' && st.contract.dueWeek === 25, '合同字段不对');
+  check(st.contract && st.contract.id === 'tianli' && st.contract.dueWeek === 33, '合同字段不对');
   check(G.constants.contractorCampMul('D') === 1.35, '天立 D 倍率不对');
   check(G.signContractor('aipeiyou') === false, '换约冷却没有生效');
   st.week = 5;

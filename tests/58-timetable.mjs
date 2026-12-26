@@ -78,7 +78,8 @@ const st = () => G.getState();
   reset();
   const r1 = G.advanceToNextStop(8);
   check(r1.weeks === 4 && r1.reason.key === 'stage', '第一次推进应在 4 周复盘处停：' + JSON.stringify(r1.reason));
-  const r2 = G.advanceToNextStop(8);
+  let r2 = G.advanceToNextStop(8);
+  for (let k = 0; k < 4 && r2.reason.key !== 'contest'; k++) r2 = G.advanceToNextStop(8);
   check(r2.reason.key === 'contest', '比赛周结束后应暂停：' + JSON.stringify(r2.reason));
   check(st().contests['1:city'] && st().contests['1:city'].done, '市预赛没有执行');
 }

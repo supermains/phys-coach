@@ -1,9 +1,9 @@
 (function (Engine) {
   // UI 对 engine 的依赖全部从 GameEngine.api 解构，不再直接读全局函数
   const {
-    contestWeek, contestKey, facValues, coachOfGroup, currentContractor, contractorCampMul,
+    contestWeek, contestWeekInSeason, contestKey, seasonOf, seasonStartWeekOf, seasonEndWeekOf, high3Locked, nextMonthlyReviewWeek, calendarTurnsForSeason, facValues, coachOfGroup, currentContractor, contractorCampMul,
     contractorCoachCostMul, unlockCamp, terminateContract, signContractor, fameTitle, repCostOf,
-    weekInfo, fitCurve, heatRule, learnMul, selectionQuantile, schoolTier,
+    weekInfo, fitCurve, heatRule, learnMul, selectionQuantile, schoolTier, announceWeekOfGen, effectiveSeasonOfGen,
     scoutStep, scoutUnlocked, scoutQuota, calcScoutPayment, upgradeScout, closeArt,
     eventTargets, eventChoiceLock, resolveEvent, eventText, eventMoneyCost, examMul, groupStaminaMax,
     clampXP, tierIndex, tierProgress, studentPoints, totalPoints, newbieSubsidy,
@@ -26,6 +26,7 @@
     selfQualityForRaw, selfCoachQualityRange, selfCoaches, selfPaperPool, selfPaperScopeText, selfPaperTitle,
     selectedSelfPaper, selfPaperProjectInfo, selfPaperProjectActive, startSelfPaperProject,
     advanceWeek, advanceAuto, gradeLabel, randomNameUnique, groupSpace, smallestGroupId, classroomCost,
+    finalSprintActive, finalSprintFinalists, finalSprintHealthy, finalSprintMaxEnergy, finalSprintNextTurn, finishFinalSprintAndAdvance, finalSprintInfo,
     groupSchedule, setGroupSchedule, runGroupSchedule, advanceToNextStop,
     buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents, skipRecruitSeason,
     investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach, upgradeFacilityLevel,
@@ -193,7 +194,7 @@
     recruit: '招生季', contest: '比赛结束', academic: '课内考试', eval: '学年评估',
     money: '经费不足', stress: '学生压力', retire: '退役判定', reform: '考纲改革',
     summary: '阶段小结', ended: '本局结束', legacy: '回合制',
-    schoolEvent: '学校事件', idea: '学生灵感'
+    schoolEvent: '学校事件', idea: '学生灵感', finalSprint: '决赛冲刺'
   };
   function renderPauseActions(lp) {
     const btn = (attr, label) => `<button class="btn-ghost" type="button" ${attr}>${label}</button>`;
@@ -203,6 +204,7 @@
       case 'money': return btn('data-tab="admin" data-admin-tab="facility"', '去降级/解雇止损');
       case 'recruit': return btn('data-tab="admin"', '去招生');
       case 'summary': return btn('data-auto-summary-open="1"', '查看小结');
+      case 'finalSprint': return btn('data-tab="coach"', '去安排冲刺');
       case 'contest':
       case 'academic': return btn('data-tab="coach"', '查看记录');
       default: return '';
@@ -825,7 +827,7 @@
     return `
       <div class="card recruit-panel">
         <div class="card-head">
-          <span class="card-title">招生季 · 第 ${Math.ceil(state.week / SEASON_WEEKS)} 年 7 月</span>
+          <span class="card-title">招生季 · 第 ${seasonOf(state.week)} 年 7 月</span>
           <span class="card-note">教室空位 ${space} · 候选人按教练初步评估排序</span>
         </div>
         <div class="rc-wrap">${tierBlocks || '<div class="roster-empty">还没有解锁任何生源档位。</div>'}</div>
@@ -950,7 +952,7 @@
         </div>
         ${cur}
         <div class="contract-list">${rows}</div>
-        <div class="fac-note">年费每年（24 回合）自动续费；经费不足进入 ${CONTRACT_GRACE_WEEKS} 回合宽限，仍未缴费则解约（赠教练离队，已聘教练保留）。换约后 ${CONTRACT_SWITCH_CD} 回合内不能再换。</div>
+        <div class="fac-note">年费每学年（32 回合）自动续费；经费不足进入 ${CONTRACT_GRACE_WEEKS} 回合宽限，仍未缴费则解约（赠教练离队，已聘教练保留）。换约后 ${CONTRACT_SWITCH_CD} 回合内不能再换。</div>
       </div>`;
   }
 
@@ -1236,7 +1238,7 @@
     const s = uiState.routeSid ? state.students.find(x => x.id === uiState.routeSid) : null;
     if (!s) return '';
     const cur = routeOf(s);
-    const locked = gradeLabel(s) === '高三' && ((state.week - 1) % SEASON_WEEKS) >= 9;
+    const locked = high3Locked(s);
     const open = routeWindowOpen();
     return `<div class="route-overlay">
       <div class="route-panel">
@@ -2051,15 +2053,20 @@
     return tab ? tab.id : 'train';
   }
   function renderActs() {
+    const sprint = finalSprintActive();
+    const sprintActs = ['self', 'class', 'drill', 'camp', 'experiment', 'moduleExam', 'fullExam', 'selfExam', 'walk', 'sport', 'meal'];
+    if (sprint && !sprintActs.includes(uiState.act)) uiState.act = 'class';
+    const tabsAll = sprint ? ACT_TABS.filter(t => t.id !== 'manage') : ACT_TABS;
     const curTab = actTabOf(uiState.act);
-    const tabDef = ACT_TABS.find(t => t.id === curTab) || ACT_TABS[0];
-    const tabsHtml = ACT_TABS.map(t =>
+    const tabDef = tabsAll.find(t => t.id === curTab) || tabsAll[0];
+    const tabsHtml = tabsAll.map(t =>
       `<button class="act-tab${t.id === curTab ? ' on' : ''}" type="button" data-act-tab="${t.id}" aria-pressed="${t.id === curTab}">${t.name}</button>`).join('');
     const groups = ACT_GROUPS
       .filter(g => tabDef.groups.includes(g.title) && (!g.onlyWhenRetire || (state.retire && state.retire.list.length)))
+      .filter(g => !sprint || ['学习安排', '考核安排', '放松安排'].includes(g.title))
       .map(g => ({ ...g, ids: g.ids.filter(id => id !== 'selfExam' || selfExamActionVisible()) }))
       .filter(g => g.ids.length);
-    const assistBar = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px">
+    const assistBar = sprint ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px">
       <button class="btn-ghost" type="button" data-assistant-toggle="1">教练助手：${state.assistant ? '开' : '关'}</button>
       ${state.assistant ? '<button class="btn-ghost" type="button" data-assistant-recommend="1">推荐本组课表</button>' : ''}
       ${(state.retire && state.retire.list && state.retire.list.length >= 2) ? '<button class="btn-ghost" type="button" data-retire-batch-open="1">批量退役谈话</button>' : ''}
@@ -2095,7 +2102,7 @@
               <span class="act-desc" style="display:block">${a.desc}</span>
             </span>
             <span class="act-cost">
-              <span class="cost">体力 ${a.stamina}</span>
+              <span class="cost">${sprint ? '冲刺' : ''}体力 ${a.stamina}</span>
               ${need > 0 ? `<span class="cost money">¥${need}</span>` : ''}
               ${extraChip}
               ${stressChip}
@@ -2294,7 +2301,7 @@
         if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
       } else if (a.id === 'camp' && campKind === 'exp') {
         if (experimentUnlocked()) {
-          const takers = state.students.filter(t => !t.sick);
+          const takers = finalSprintActive() ? healthyStudents() : state.students.filter(t => !t.sick);
           if (takers.length) {
             const tiers = takers.map(t => dispTierIdx(t, EXPERIMENT.module));
             const lo = CAMP_EXP_GAIN[Math.min(...tiers)];
@@ -2305,7 +2312,7 @@
         }
         if (skipped.length) lines.push(`病假不参加：${skipped.map(s => esc(s.name)).join('、')}`);
       } else if (all) {
-        const per = state.students.filter(t => !t.sick).map(t => estimateStudyGain(a, t, mod));
+        const per = (finalSprintActive() ? healthyStudents() : state.students.filter(t => !t.sick)).map(t => estimateStudyGain(a, t, mod));
         const lo = Math.min(...per), hi = Math.max(...per);
         const span = lo === hi ? `+${lo}` : `${lo}–${hi}`;
         if (a.levelGain) {
@@ -2834,7 +2841,7 @@
             <button class="btn-ghost" type="button" data-auto-summary-close="1">关闭</button>
           </div>
           <div class="auto-summary-body">
-            <div class="auto-summary-line">当前：<b>${wi.label} · ${wi.halfName}</b>（第 ${state.week} 回合）</div>
+            <div class="auto-summary-line">当前：<b>${wi.label} · ${wi.turnName}</b>（第 ${state.week} 回合）</div>
             <div class="auto-summary-reason">暂停原因：${esc(reason)}</div>
             <div class="auto-summary-stats">注意力 ⚡ ${att.val}/${att.cap} · ${esc(currentGroup().name)}体力 ${state.stamina}/${groupStaminaMax()} · 经费 ¥${state.money}</div>
             ${items ? `<div class="auto-summary-log"><div class="auto-summary-label">最近摘要</div><ul>${items}</ul></div>` : '<div class="auto-summary-label">本次没有产生新日志。</div>'}
@@ -2888,6 +2895,14 @@
   }
 
   function renderActionCard() {
+    const sprint = finalSprintActive();
+    const fs = sprint ? state.finalSprint : null;
+    if (sprint) {
+      const allowed = ['self', 'class', 'drill', 'camp', 'experiment', 'moduleExam', 'fullExam', 'selfExam', 'walk', 'sport', 'meal'];
+      if (!allowed.includes(uiState.act)) uiState.act = 'class';
+      const fsH = finalSprintHealthy();
+      if (fsH.length && !fsH.some(x => x.id === uiState.sid)) uiState.sid = fsH[0].id;
+    }
     if (uiState.act === 'selfExam' && !selfExamActionVisible()) uiState.act = 'fullExam';
     const a = ACTS[uiState.act];
     const campKind = a.id === 'camp' ? campTypeNow() : null;
@@ -2895,19 +2910,34 @@
     const showModulePick = (a.kind === 'study' && !(a.id === 'camp' && (campKind === 'exp' || campKind === 'mixed'))) || a.exam === 'module' || (a.kind === 'drill' && drillModeNow !== 'style' && drillModeNow !== 'mixed');
     const sel = findStudent(uiState.sid);
     const needMoney = actMoneyNow(a);
-    const ok = state.stamina >= a.stamina && state.money >= needMoney &&
+    const staminaNow = sprint ? (fs.energy || 0) : state.stamina;
+    const ok = staminaNow >= a.stamina && state.money >= needMoney &&
       (a.id !== 'camp' || state.campUnlocked) &&
       (a.id !== 'camp' || campKind !== 'exp' || experimentUnlocked()) &&
       (a.kind !== 'experiment' || (experimentUnlocked() && labLevel() >= 1)) &&
       (a.id !== 'selfExam' || !!selectedSelfPaper()) &&
       (a.target === 'all' ? healthyStudents().length > 0 : !!sel && !sel.sick);
+    const head = sprint ? `
+        <div class="card-head">
+          <span class="card-title">决赛冲刺 · 第 ${fs.turn}/2 回合</span>
+          <span class="card-note">冲刺体力 ${fs.energy} / ${fs.maxEnergy}</span>
+        </div>
+        <div class="sprint-strip">
+          ${finalSprintFinalists().map(s => `<span class="sprint-chip${s.sick || s.leave ? ' off' : ''}">${esc(s.name)}<small>${esc((state.groups.find(g => g.id === s.groupId) || {}).name || '—')} · ${s.sick ? '病假' : s.leave ? '请假' : '压力 ' + Math.round(s.stress || 0)}</small></span>`).join('')}
+          <span class="note">仅作用于全国决赛入围者；不消耗原组体力 · ${esc(weekInfo(state.week).label)} ${esc(weekInfo(state.week).turnName)}</span>
+        </div>` : `
+        <div class="card-head">
+          <span class="card-title">${esc(weekInfo(state.week).label)} ${esc(weekInfo(state.week).turnName)} · 本周安排 · ${esc(currentGroup().name)}</span>
+          <span class="card-note">体力 ${state.stamina} / ${groupStaminaMax()}</span>
+        </div>`;
+    const foot = sprint ? `<div class="sprint-actions">
+        <button class="btn-ghost" type="button" data-sprint-next="1">${fs.turn < 2 ? (fs.energy > 0 ? '结束本回合 → 第 2 回合' : '进入第 2 冲刺回合') : '结束冲刺 → 进入 11 月'}</button>
+        <button class="btn-ghost" type="button" data-sprint-skip="1">放弃剩余冲刺</button>
+      </div>` : '';
 
     return `
-      <div class="card">
-        <div class="card-head">
-          <span class="card-title">本周安排 · ${esc(currentGroup().name)}</span>
-          <span class="card-note">体力 ${state.stamina} / ${groupStaminaMax()}</span>
-        </div>
+      <div class="card sprint-card${sprint ? ' active' : ''}">
+        ${head}
         <div class="acts">${renderActs()}</div>
         ${a.kind === 'drill' ? renderDrillModePanel() : ''}
         ${a.id === 'camp' ? renderCampPanel() : ''}
@@ -2916,7 +2946,7 @@
           <div class="field-label"><span>实验操作</span><span>无风格 · 只能外培或实验室训练</span></div>
         </div>` : showModulePick ? `
         <div class="field">
-          <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : (a.id === 'camp' ? '外培模块' : '知识模块')}</span><span>${a.kind === 'drill' && drillModeNow === 'mixed' ? '综合卷会再自动覆盖 2 科' : (a.target === 'all' ? '作用于全体学生' : '作用于所选学生')}</span></div>
+          <div class="field-label"><span>${a.kind === 'drill' ? '习题模块' : a.exam === 'module' ? '考试模块' : (a.id === 'camp' ? '外培模块' : '知识模块')}</span><span>${a.kind === 'drill' && drillModeNow === 'mixed' ? '综合卷会再自动覆盖 2 科' : (a.target === 'all' ? (sprint ? '作用于全体健康决赛入围者' : '作用于全体学生') : '作用于所选学生')}</span></div>
           <div class="picks">
             ${trainableModules().map(m => `<button class="pick" type="button" data-mod="${esc(m)}" aria-pressed="${uiState.mod === m}">${esc(m)}</button>`).join('')}
             ${(a.id === 'camp' || a.id === 'self') ? `<button class="pick" type="button" data-mod="${CAMP_ALL_MODULE}" aria-pressed="${uiState.mod === CAMP_ALL_MODULE}">${a.id === 'self' ? '全科复习' : CAMP_ALL_MODULE}</button>` : ''}
@@ -2950,33 +2980,51 @@
           </div>
         </div>` : ''}
         ${renderPreview()}
-        <button class="btn-primary" type="button" data-exec="1" ${ok ? '' : 'disabled'}>执行安排</button>
+        <button class="btn-primary" type="button" data-exec="1" ${ok ? '' : 'disabled'}>${sprint ? '执行冲刺行动' : '执行安排'}</button>
+        ${foot}
         <div class="msg ${uiMsg.tone}" aria-live="polite">${uiMsg.text}</div>
       </div>
     `;
   }
 
   function renderWeekCard() {
+    if (finalSprintActive()) {
+      const fs = state.finalSprint;
+      return `
+      <div class="card week-card" id="weekCard">
+        <div class="week-line">
+          <span class="k">${weekInfo(state.week).label} · 决赛冲刺 ${fs.turn}/2 回合</span>
+          <span class="v tabnum">${fs.energy} 点</span>
+        </div>
+        <div class="week-note">
+          冲刺体力仅作用于全国决赛入围者，不消耗原组体力。<br>
+          剩余冲刺回合 ${Math.max(0, 3 - fs.turn)}；进入 11 月后未用体力作废。<br>
+          本阶段不触发周薪、维护、月度评审或知识衰减。
+        </div>
+      </div>`;
+    }
     const left = state.stamina;
     const critical = state.students.filter(s => !s.sick && s.stress > STRESS_MAX);
-    // 自动模拟考已移除（v8.5）；周卡显示实际存在的月度成长评审
-    const nextReview = Math.ceil(state.week / MOCK_INTERVAL) * MOCK_INTERVAL;
+    // 月度成长评审：每月最后 1 回合结算
+    const nextReview = nextMonthlyReviewWeek(state.week);
     const rwInfo = weekInfo(nextReview);
     const reviewWhen = nextReview === state.week
       ? '本回合结算后进行月度成长评审'
-      : `下次月度成长评审：${rwInfo.label} ${rwInfo.halfName}（还有 ${nextReview - state.week} 回合）`;
+      : `下次月度成长评审：${rwInfo.label} ${rwInfo.turnName}（还有 ${nextReview - state.week} 回合）`;
     const mockHint = `${reviewWhen} · 按全队本月等级提升发关系点`;
     const subLeft = Math.max(0, (typeof SUBSIDY !== 'undefined' ? SUBSIDY.early.weeks : 72) - state.week + 1);
     const subLine = subLeft > 0 ? `<br>教育局补贴期：剩 ${subLeft} 回合 · 本周 +¥${newbieSubsidy(state)}` : '';
+    const pendingSprint = state.finalSprint && state.finalSprint.phase === 'pending' && state.finalSprint.qualified && state.finalSprint.qualified.length;
+    const sprintPendingLine = pendingSprint ? `<br><b style="color:#9a5b12">决赛冲刺预告：${state.finalSprint.qualified.length} 名全国决赛入围者；完成 10 月最后 1 个正常回合后，将开启 2 个额外冲刺回合（仅入围者）。</b>` : '';
     return `
       <div class="card week-card" id="weekCard">
         <div class="week-line">
-          <span class="k">${weekInfo(state.week).label} · 第 ${weekInfo(state.week).weekInMonth} 周 · ${esc(currentGroup().name)}</span>
+          <span class="k">${weekInfo(state.week).label} · ${weekInfo(state.week).turnName} · ${esc(currentGroup().name)}</span>
           <span class="v tabnum">${left} 点</span>
         </div>
         <div class="week-note">
           ${left > 0 ? `推进后剩余 ${left} 点体力将作废。` : '本周体力已用尽。'}<br>
-          ${mockHint}${subLine}
+          ${mockHint}${subLine}${sprintPendingLine}
           ${critical.length ? `<br><b style="color:#b42318">${critical.map(s => esc(s.name)).join('、')} 压力已超 100，本周结算会病倒。</b>` : ''}
         </div>
       </div>
@@ -2990,7 +3038,7 @@
     if (viewing != null && hist[viewing]) e = hist[viewing];
     else if (state.lastContest && state.lastContest.week === state.week - 1) e = state.lastContest;
     if (!e) return '';
-    const year = Math.ceil(e.week / 24);
+    const year = seasonOf(e.week);
     const rows = (e.results || []).map(r => `
       <tr>
         <td class="exam-name">${esc(r.name)}</td>
@@ -3012,7 +3060,7 @@
     if (e.id === 'city') {
       summary = `参赛 <b>${(e.results || []).length}</b> 人 · 达标 <b>${passSet.size}</b> 人`;
     } else if (e.id === 'prov') {
-      summary = `省一 <b>${counts['一等'] || 0}</b> · 省二 <b>${counts['二等'] || 0}</b> · 晋级全国决赛 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>${e.bonus ? `（即发 ¥${e.bonus.immediate} · 月发 ¥${e.bonus.per}×${e.bonus.months}）` : ''} · 全省 ${e.fieldSize || '—'} 人`;
+      summary = `省一 <b>${counts['一等'] || 0}</b> · 省二 <b>${counts['二等'] || 0}</b> · 晋级全国决赛 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>${e.bonus ? `（即发 ¥${e.bonus.immediate} · 月发 ¥${e.bonus.per}×${e.bonus.months}）` : ''} · 全省 ${e.fieldSize || '—'} 人` + (adv > 0 ? `<br><b style="color:#9a5b12">决赛冲刺：${adv} 名入围者将在 10 月正常 2 回合后，额外获得 2 个共享体力的冲刺回合（仅作用于入围者，不消耗原组体力）。</b>` : '');
     } else {
       summary = `金牌 <b>${counts['金牌'] || 0}</b> · 银牌 <b>${counts['银牌'] || 0}</b> · 铜牌 <b>${counts['铜牌'] || 0}</b> · 集训队 <b>${adv}</b> 人 · 奖金 <b class="up">¥${e.reward || 0}</b>${e.bonus ? `（即发 ¥${e.bonus.immediate} · 月发 ¥${e.bonus.per}×${e.bonus.months}）` : ''}`;
     }
@@ -3089,7 +3137,7 @@
     return `<div class="card contest-result">
       <div class="card-head">
         <span class="card-title">${esc(e.name)} <span class="kind-badge mock">邀请赛</span></span>
-        <span class="card-note">第 ${Math.ceil(e.week / 24)} 年 · 第 ${e.week} 回合</span>
+        <span class="card-note">第 ${seasonOf(e.week)} 年 · 第 ${e.week} 回合</span>
       </div>
       <div class="rel">
         <div class="rel-big">${tierTxt}</div>
@@ -3122,7 +3170,7 @@
     const hist = state.contestHistory || [];
     if (!hist.length) return '';
     const rows = hist.map((h, idx) => {
-      const year = Math.ceil(h.week / 24);
+      const year = seasonOf(h.week);
       let summary = '弃赛';
       if (!h.empty) {
         if (h.id === 'city') summary = `达标 ${(h.passedIds || []).length} 人`;
@@ -3198,7 +3246,7 @@
         : '';
       const award = l.award ? `<span class="award-tag">${l.award}</span>` : (l.id === 'city' ? (l.passed ? '<span class="award-tag ok">达标</span>' : '<span class="award-tag bad">未达标</span>') : '');
       return `<div class="archive-row" data-archive-row="${key}">
-          <span class="ar-when">第 ${Math.ceil(l.week / 24)} 年 · 第 ${l.week} 回合</span>
+          <span class="ar-when">第 ${seasonOf(l.week)} 年 · 第 ${l.week} 回合</span>
           <span class="ar-name">${esc(l.name)}</span>
           <span class="ar-score"><b>${l.total}</b>${l.rank ? `<small>#${l.rank}</small>` : ''}</span>
           <span class="ar-award">${award}</span>
@@ -3237,7 +3285,7 @@
 
   function renderAcademic() {
     const ac = state.lastAcademic;
-    const nextW = (() => { for (let w = state.week + 1; w <= state.week + 24; w++) if (isAcademicWeek(w)) return w; return null; })();
+    const nextW = (() => { for (let w = state.week + 1; w <= state.week + 64; w++) if (isAcademicWeek(w)) return w; return null; })();
     const rows = ac ? ac.entries.map(e => {
       const stu = state.students.find(x => x.id === e.sid);
       const trend = stu && Array.isArray(stu.academicLog) ? stu.academicLog.slice(-3).map(l => l.score) : [];
@@ -3259,7 +3307,7 @@
           <div class="card">
             <div class="card-head">
               <span class="card-title">课内考试 <button class="help-dot" data-help-section="academic" type="button" title="查看课内帮助">?</button></span>
-              <span class="card-note">每学年 4 次 · 下次：${nextW ? monthNumber(nextW) + ' 月上半月 · 第 ' + nextW + ' 回合' : '—'}</span>
+              <span class="card-note">每学年 4 次 · 下次：${nextW ? weekInfo(nextW).label + ' ' + weekInfo(nextW).turnName + ' · 第 ' + nextW + ' 回合' : '—'}</span>
             </div>
             <div class="acad-tools">
               <span>课内准备度：${Math.round(state.students.reduce((n, s) => n + (s.academicReady || 50), 0) / Math.max(1, state.students.length))}</span>
@@ -3274,7 +3322,7 @@
           <div class="card">
             <div class="card-head"><span class="card-title">说明</span></div>
             <div class="fac-note">
-              课内考试每学年 <b>4 次</b>（8、11、2、5 月上半月），750 分制（600 + 150q），按<b>年级目标线</b>评估：高一 660 / 高二 670 / 高三 680。<br>
+              课内考试每学年 <b>4 次</b>（8、11、2、5 月第 1 回合），750 分制（600 + 150q），按<b>年级目标线</b>评估：高一 660 / 高二 670 / 高三 680。<br>
               年级平均达标：该年级每名学生获得 <b>¥25 拨款</b>；进入全国决赛的学生 11 月免考。<br>
               个人低于目标 20 分：压力 +3、退役倾向 +0.02；低于 40 分：压力 +6、退役倾向 +0.04。<br>
               高于目标 30 分：压力 -3、退役倾向 -0.01。<b>不再影响学习效率。</b>
@@ -3346,32 +3394,50 @@
     </div>`;
   }
 
-  /* ===== 底部时间条：学年 12 个月进度（当前月按上/下半月填充） ===== */
+  /* ===== 底部时间条：学年 12 个月，月份宽度按回合数；当前月按第 k/N 回合填充 ===== */
   function renderTimeBar() {
     const bar = document.getElementById('timeBar');
     if (!bar) return;
     const wi = weekInfo(state.week);
-    const weekInYear = ((state.week - 1) % 24) + 1;
-    const monthIdx = Math.floor((weekInYear - 1) / 2);       // 0..11
-    const half = ((weekInYear - 1) % 2) + 1;                 // 1 上半月 / 2 下半月
-    const pct = Math.round((weekInYear / 24) * 100);
-    // 学年从 7 月开始：7,8,9,10,11,12,1..6
+    const season = wi.year;
+    const turns = calendarTurnsForSeason(season);
+    const monthIdx = wi.monthIndex;
+    const turnInMonth = wi.turnInMonth;
+    const turnsInMonth = wi.turnsInMonth;
+    const weekInSeason = wi.weekInSeason;
+    const seasonLen = wi.seasonLength || 32;
+    const pct = Math.round((weekInSeason / seasonLen) * 100);
     const months = [7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
     const segs = months.map((m, i) => {
       const stateCls = i < monthIdx ? 'done' : (i === monthIdx ? 'cur' : '');
-      const fill = i < monthIdx ? 100 : (i === monthIdx ? (half === 1 ? 50 : 100) : 0);
-      return `<span class="mseg ${stateCls}" title="${m} 月${i === monthIdx ? `（${wi.halfName}）` : ''}"><i style="width:${fill}%"></i><b>${m}</b></span>`;
+      const fill = i < monthIdx ? 100 : (i === monthIdx ? Math.round((turnInMonth / Math.max(1, turnsInMonth)) * 100) : 0);
+      const ttitle = `${m} 月 · ${turns[i]}回合${i === monthIdx ? `（当前第${turnInMonth}/${turnsInMonth}回合）` : ''}`;
+      return `<span class="mseg ${stateCls}" style="flex:${turns[i]}" title="${ttitle}"><i style="width:${fill}%"></i><b>${m}</b></span>`;
     }).join('');
     bar.innerHTML = `<div class="timebar-inner">
-      <div class="timebar-label"><span id="weekBadge">${wi.short} · ${wi.halfName}</span><span class="timebar-sub">学年 ${weekInYear}/24 周 · ${pct}%</span></div>
-      <div class="timebar-month" title="学年月份进度：当前第 ${monthIdx + 1} 个月（${wi.halfName}）">${segs}</div>
+      <div class="timebar-label"><span id="weekBadge">${wi.short} · ${wi.turnName}</span><span class="timebar-sub">学年 ${weekInSeason}/${seasonLen} 回合 · ${pct}%</span></div>
+      <div class="timebar-month" title="学年月份进度：当前第 ${monthIdx + 1} 个月（第 ${turnInMonth}/${turnsInMonth} 回合）">${segs}</div>
     </div>`;
   }
 
   function renderDock() {
     const g = currentGroup();
-    const cap = groupStaminaMax(g);
     const next = nextContestInfo();
+    if (finalSprintActive()) {
+      const fs = state.finalSprint;
+      const pips = Array.from({ length: fs.maxEnergy }, (_, i) => `<i class="dpip${i < fs.energy ? ' on' : ''}"></i>`).join('');
+      return `<div class="dock">
+        <div class="dock-inner">
+          <span class="dock-group">决赛冲刺</span>
+          <span class="dock-pips">${pips}</span>
+          <span class="dock-info">${fs.energy}/${fs.maxEnergy} 冲刺体力 · ${finalSprintHealthy().length} 名入围者 · 第 ${fs.turn}/2 回合</span>
+          <span class="dock-next">${next ? `下一场 ${esc(next.c.name)} · 冲刺结束后` : '冲刺结束后进入 11 月'}</span>
+          <span class="dock-sprint-note">使用上方冲刺面板；原组行动暂停</span>
+        </div>
+        <div class="timebar" id="timeBar"></div>
+      </div>`;
+    }
+    const cap = groupStaminaMax(g);
     const att = scheduleAttention();
     const pips = Array.from({ length: cap }, (_, i) => `<i class="dpip${i < state.stamina ? ' on' : ''}"></i>`).join('');
     return `<div class="dock">
@@ -3382,9 +3448,9 @@
         <span class="dock-next">${next ? `下一场 ${esc(next.c.name)} · ${next.w - state.week} 回合后` : '本年赛程结束'}</span>
         ${autoMode()
           ? `<button class="btn-primary dock-advance" type="button" data-clock-toggle="1">${autoRunning() ? '暂停' : '继续'}</button>
-             <button class="btn-ghost dock-step" type="button" data-advance="1" title="单步推进一周（不启动自动时钟）">走 1 周</button>`
+             <button class="btn-ghost dock-step" type="button" data-advance="1" title="单步推进一周（不启动自动时钟）">走 1 回合</button>`
           : `<button class="btn-ghost dock-auto" type="button" data-auto-advance="1" title="按当前课表自动推进，遇到事件/比赛/考试/4 周复盘会暂停">推进到下一节点 >></button>
-             <button class="btn-primary dock-advance" type="button" data-advance="1">推进到下一周 ></button>`}
+             <button class="btn-primary dock-advance" type="button" data-advance="1">推进到下一回合 ></button>`}
       </div>
       <div class="timebar" id="timeBar"></div>
     </div>`;
@@ -4374,8 +4440,8 @@
     const hasNext = nextGen <= 4;
     const preview = hasNext && announced >= nextGen;
     const effWeek = hasNext ? effectiveWeekOfGen(nextGen) : 0;
-    const announceWeek = hasNext ? effWeek - REFORM.announceLead : 0;
-    const yearOf = w => Math.floor((Math.max(1, w) - 1) / 24) + 1;
+    const announceWeek = hasNext ? announceWeekOfGen(nextGen) : 0;
+    const yearOf = w => seasonOf(w);
     const left = w => Math.max(0, w - state.week);
 
     let status = '<span class="reform-tag on">已生效</span>';
@@ -4518,10 +4584,10 @@
         </div>
         <div class="col">
           ${renderActionCard()}
-          ${renderScheduleCard()}
-          ${renderIdeaCard()}
-          ${renderInviteCard()}
-          ${renderPresetCard()}
+          ${finalSprintActive() ? '' : renderScheduleCard()}
+          ${finalSprintActive() ? '' : renderIdeaCard()}
+          ${finalSprintActive() ? '' : renderInviteCard()}
+          ${finalSprintActive() ? '' : renderPresetCard()}
           ${renderWeekCard()}
         </div>
       </div>
@@ -4754,7 +4820,7 @@
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-live-bigq],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library],[data-self-author],[data-self-scope],[data-self-module],[data-self-diff],[data-self-style],[data-self-start],[data-self-arrange],[data-self-pick-paper],[data-self-goto-admin]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-live-bigq],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library],[data-self-author],[data-self-scope],[data-self-module],[data-self-diff],[data-self-style],[data-self-start],[data-self-arrange],[data-self-pick-paper],[data-self-goto-admin],[data-sprint-next],[data-sprint-skip]')
       : null;
 
     if (el) {
@@ -5286,6 +5352,13 @@
         runInvitational(el.dataset.invite);
         return;
       }
+      if (el.dataset.sprintNext) {
+        const fs = state.finalSprint;
+        if (fs && fs.phase === 'active' && fs.turn < 2) finalSprintNextTurn();
+        else finishFinalSprintAndAdvance(false);
+        render(); return;
+      }
+      if (el.dataset.sprintSkip) { finishFinalSprintAndAdvance(true); render(); return; }
       if (el.dataset.act) {
         uiState.act = el.dataset.act;
         if (!['camp', 'self'].includes(uiState.act) && uiState.mod === CAMP_ALL_MODULE) uiState.mod = '力学';
