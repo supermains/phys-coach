@@ -3420,7 +3420,7 @@
       }
     } catch (e) { ok = false; }
     saveNotice = ok
-      ? { text: `已导出 ${r.filename}（约 ${Math.max(1, Math.round(r.bytes / 1024))} KB）`, tone: 'ok' }
+      ? { text: `已发起下载：${r.filename}（约 ${Math.max(1, Math.round(r.bytes / 1024))} KB）。如果没有弹出保存文件，请检查浏览器下载权限，或改用“复制存档 JSON”。`, tone: 'ok' }
       : { text: '文件下载失败，请改用“复制存档 JSON”。', tone: 'bad' };
     render();
   }
@@ -3526,7 +3526,7 @@
           <div class="save-actions"><button class="btn-ghost" type="button" data-save-parse="1">读取粘贴的存档</button></div>
           ${candHtml}
         </div>
-        <div class="save-foot">导出 / 导入都在本机完成；导入后页面会自动刷新。<br>旧 http 存档的手动提取步骤见 <code>deploy/TLS.md</code>「旧 HTTP 存档」。</div>
+        <div class="save-foot">存档备份 · v13.3 · 导出 / 导入都在本机完成；导入后页面会自动刷新。<br>旧 http 存档的手动提取步骤见 <code>deploy/TLS.md</code>「旧 HTTP 存档」。</div>
       </div>
     </div>`;
   }

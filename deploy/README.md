@@ -100,6 +100,8 @@ curl -I https://phy-coach.supermains.site/assets/fonts/Cubic_11.woff2  # 200 fon
 
 ## CDN 缓存规则（确认已配）
 
+> ⚠️ **浏览器缓存/发版**：`index.html` 是 no-cache，但 `js/`、`css/` 会被浏览器缓存 1 小时。**每次改 js/css 发版时必须递增 `index.html` 里 `css/js` 引用的 `?v=` 版本号**（当前 `v=13.3`），否则用户会拿到「新按钮 + 旧逻辑」/旧样式。v13.3 就是为此修复。
+
 | 路径 | TTL |
 |---|---|
 | `.html` | 0 秒（不缓存） |

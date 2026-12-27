@@ -4,6 +4,11 @@
 
 **读完这一份就能接着改。**
 
+**v13.3 静态资源防缓存（2026-12-27，已实现）**：
+- **现象**：v13.2 上线后用户看到新的「存档备份」按钮，但点击完全没反应。真实点击（CDP Input 鼠标事件）在无缓存/新 profile 下正常；原因是 `index.html` 为 `Cache-Control: no-cache`，而 `js/*.js`、`css/style.css` 浏览器缓存 1 小时：新 HTML + 旧 `ui.js`/旧 CSS → 按钮出现但没有 `data-save-open` 处理分支/弹窗样式。CDN 自身已返回新文件（已核对哈希）。
+- **修复**：`index.html` 里 `css/style.css` 与全部 `js/*.js` 引用统一加 `?v=13.3`，强制新 URL；弹窗脚注标 `v13.3`；导出提示改为「已发起下载…如果没有弹出保存文件，请检查浏览器下载权限，或改用复制存档 JSON」；`exportSave.gameVersion='v13.3'`。**以后发版凡改 js/css，必须同步递增 `index.html` 的 `?v=`**（否则旧浏览器缓存仍可能拿到旧逻辑；必要时再硬刷新）。
+- 浏览器实测：全新 profile + 真实鼠标点击标题页「导入/导出存档」、游戏菜单「存档备份」均能打开弹窗；导出下载、文件/粘贴导入、坏档报错正常。101/101 测试仍过。
+
 **v13.2 存档导出 / 导入（2026-12-27，已实现）**：
 - **入口**：顶栏菜单「存档备份」；标题页底部「导入/导出存档」；弹窗 `renderSaveModal()`（z-index 2800，Esc/遮罩/× 关闭）。移动端全屏面板。
 - **导出**：`Engine.api.exportSave()` → `{format:'phys-coach-save', formatVersion:1, gameVersion:'v13.2', exportedAt, summary, save}`；`save` 即 compact 存档（与 localStorage 主档同构，不 duplicate contests/lastContest）。UI 提供「导出存档文件（.json）」（Blob+download，文件名 `phys-coach-save-y{年}-w{回合}-seed{种子}-{YYYYMMDD-HHmm}.json`）与「复制存档 JSON」（clipboard，失败回退 execCommand）。不联网、不上传。

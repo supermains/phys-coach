@@ -7579,7 +7579,7 @@
       const pad = n => String(n).padStart(2, '0');
       const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
       const summary = saveSummaryOf(state);
-      const file = { format: SAVE_EXPORT_FORMAT, formatVersion: 1, game: '物理竞赛教练模拟器', gameVersion: 'v13.2', exportedAt: now.toISOString(), summary, save: payload };
+      const file = { format: SAVE_EXPORT_FORMAT, formatVersion: 1, game: '物理竞赛教练模拟器', gameVersion: 'v13.3', exportedAt: now.toISOString(), summary, save: payload };
       const json = JSON.stringify(file);
       const seed = summary.seed == null ? 'na' : summary.seed;
       return { ok: true, json, bytes: json.length, filename: `phys-coach-save-y${summary.season}-w${summary.week}-seed${seed}-${stamp}.json`, summary };
