@@ -33,6 +33,18 @@
     resetGame, save
   } = Engine.api;
 
+  /* 存档备份弹窗的临时 UI 状态（不写入存档；刷新后清空） */
+  let saveModalOpen = false;
+  let saveImportCandidate = null;
+  let saveNotice = null;
+  let savePasteValue = '';
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const n = sessionStorage.getItem('phys-save-notice');
+      if (n) { sessionStorage.removeItem('phys-save-notice'); setMsg(n, 'ok'); }
+    }
+  } catch (e) {}
+
   function esc(s) {
     return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   }
@@ -3372,6 +3384,153 @@
     try { base = String(location.href).split('?')[0].split('#')[0]; } catch (e) {}
     return `${base}?seed=${seed}&fresh=1`;
   }
+  /* ===== 存档备份弹窗：导出文件/复制 JSON；导入文件/粘贴旧档 ===== */
+  function openSaveModal() {
+    if (autoRunning()) { try { clockPauseNow({ key: 'manual', text: '管理存档，自动推进已暂停。' }); } catch (e) {} }
+    saveModalOpen = true;
+    saveImportCandidate = null;
+    saveNotice = null;
+    savePasteValue = '';
+    uiState.seedModalOpen = false;
+    uiState.paletteOpen = false;
+    uiState.helpOpen = false;
+    uiState.clockSettingsOpen = false;
+    render();
+  }
+  function closeSaveModal() {
+    saveModalOpen = false;
+    saveImportCandidate = null;
+    saveNotice = null;
+    savePasteValue = '';
+    render();
+  }
+  function doExportDownload() {
+    const r = Engine.api.exportSave();
+    if (!r || !r.ok) { saveNotice = { text: (r && r.error) || '导出失败。', tone: 'bad' }; render(); return; }
+    let ok = false;
+    try {
+      if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL && document.body && document.createElement) {
+        const blob = new Blob([r.json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = r.filename; a.style.display = 'none';
+        document.body.appendChild(a); a.click();
+        setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch (e) {} }, 2000);
+        ok = true;
+      }
+    } catch (e) { ok = false; }
+    saveNotice = ok
+      ? { text: `已导出 ${r.filename}（约 ${Math.max(1, Math.round(r.bytes / 1024))} KB）`, tone: 'ok' }
+      : { text: '文件下载失败，请改用“复制存档 JSON”。', tone: 'bad' };
+    render();
+  }
+  function copyFallback(txt) {
+    try {
+      if (typeof document === 'undefined' || !document.createElement || !document.body) return false;
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = !!(document.execCommand && document.execCommand('copy'));
+      ta.remove(); return ok;
+    } catch (e) { return false; }
+  }
+  function doCopySaveJson() {
+    const r = Engine.api.exportSave();
+    if (!r || !r.ok) { saveNotice = { text: (r && r.error) || '导出失败。', tone: 'bad' }; render(); return; }
+    const done = ok => {
+      saveNotice = ok
+        ? { text: `已复制存档 JSON（约 ${Math.max(1, Math.round(r.bytes / 1024))} KB）。可粘贴到记事本或聊天窗口备份。`, tone: 'ok' }
+        : { text: '复制失败：请改用“导出存档文件”。', tone: 'bad' };
+      render();
+    };
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(r.json).then(() => done(true), () => done(copyFallback(r.json)));
+        return;
+      }
+    } catch (e) {}
+    done(copyFallback(r.json));
+  }
+  function previewImportText(text, name) {
+    const raw = String(text == null ? '' : text);
+    const r = Engine.api.inspectSave(raw);
+    saveNotice = null;
+    if (!r || !r.ok) saveImportCandidate = { error: (r && r.error) || '读取失败，请检查文件。', name: name || '' };
+    else saveImportCandidate = { text: raw, name: name || '粘贴内容', summary: r.summary, warnings: r.warnings || [] };
+    render();
+  }
+  function confirmImportSave() {
+    const cand = saveImportCandidate;
+    if (!cand || cand.error || !cand.text) return;
+    const r = Engine.api.importSave(cand.text);
+    if (!r || !r.ok) { saveImportCandidate = { error: (r && r.error) || '导入失败。', name: cand.name }; render(); return; }
+    try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem('phys-save-notice', '存档已导入并瘦身：' + ((r.summary && r.summary.label) || '已载入') + '。'); } catch (e) {}
+    saveModalOpen = false; saveImportCandidate = null; saveNotice = null; savePasteValue = '';
+    try { if (typeof location !== 'undefined' && location.reload) { location.reload(); return; } } catch (e) {}
+    render();
+  }
+  function renderSaveModal() {
+    if (!saveModalOpen) return '';
+    let cur = null, curBytes = 0, exErr = '';
+    try { const ex = Engine.api.exportSave(); if (ex && ex.ok) { cur = ex.summary; curBytes = ex.bytes; } else exErr = (ex && ex.error) || '无法读取当前进度'; } catch (e) { exErr = '无法读取当前进度'; }
+    let readKB = 0;
+    try { const raw = localStorage.getItem('phys-coach-sim-v1'); readKB = raw ? Math.round(raw.length / 1024) : 0; } catch (e) {}
+    const cand = saveImportCandidate;
+    const fmtTime = iso => { if (!iso) return ''; try { const d = new Date(iso); return isNaN(d.getTime()) ? String(iso) : d.toLocaleString('zh-CN', { hour12: false }); } catch (e) { return String(iso); } };
+    const num = n => Number(n || 0).toLocaleString('zh-CN');
+    let candHtml = '';
+    if (cand && cand.error) {
+      candHtml = `<div class="save-preview bad"><div class="save-preview-title">读取失败${cand.name ? ' · ' + esc(cand.name) : ''}</div><div class="save-error">${esc(cand.error)}</div><div class="save-actions save-actions-tight"><button class="btn-ghost" type="button" data-save-cancel="1">取消</button></div></div>`;
+    } else if (cand && cand.summary) {
+      const s = cand.summary;
+      const warns = (cand.warnings || []).map(w => `<div class="save-warn">${esc(w)}</div>`).join('');
+      candHtml = `<div class="save-preview good">
+        <div class="save-preview-title">已读取：${esc(cand.name || '存档')}</div>
+        <div class="save-preview-main">${esc(s.label || ('第 ' + s.week + ' 回合'))}</div>
+        <div class="save-preview-row">第 ${s.week} 回合 · 种子 ${s.seed == null ? '—' : s.seed} · ${s.students} 名学生 · 经费 ¥${num(s.money)}</div>
+        <div class="save-preview-row">约 ${Math.max(1, Math.round((s.bytes || 0) / 1024))} KB${s.exportedAt ? ' · 导出于 ' + esc(fmtTime(s.exportedAt)) : ''}${s.oldFormat ? ' · 旧版原始存档' : ''}</div>
+        ${warns}
+        <div class="save-warn">导入会覆盖当前进度（并刷新页面）。建议先导出当前存档；导入前的进度会尽量留作自动备份。</div>
+        <div class="save-actions"><button class="btn-primary" type="button" data-save-import="1">确认导入并刷新</button><button class="btn-ghost" type="button" data-save-cancel="1">取消</button></div>
+      </div>`;
+    }
+    const notice = saveNotice ? `<div class="save-notice ${saveNotice.tone === 'bad' ? 'bad' : 'ok'}" role="status">${esc(saveNotice.text)}</div>` : '';
+    const meta = cur ? `<div class="save-now-main">${esc(cur.label || ('第 ' + cur.week + ' 回合'))}</div>
+        <div class="save-now-row">第 ${cur.week} 回合 · 种子 ${cur.seed == null ? '—' : cur.seed} · ${cur.students} 名学生 · 经费 ¥${num(cur.money)}</div>
+        <div class="save-now-row">当前存档约 ${Math.max(1, Math.round(curBytes / 1024))} KB · localStorage 主档${readKB ? '约 ' + readKB + ' KB' : '尚未写入'}</div>` : `<div class="save-error">${esc(exErr)}</div>`;
+    return `<div class="save-overlay" role="dialog" aria-modal="true" aria-label="存档备份">
+      <div class="save-panel">
+        <div class="save-head">
+          <div><div class="save-title">存档备份</div><div class="save-sub">进度默认只在这台电脑的浏览器里；换设备、换浏览器或清理站点数据前，先导出一份。</div></div>
+          <button class="btn-ghost save-x" type="button" data-save-close="1" aria-label="关闭">×</button>
+        </div>
+        <div class="save-section">
+          <div class="save-section-title">导出当前存档</div>
+          <div class="save-now">${meta}</div>
+          <div class="save-actions">
+            <button class="btn-primary" type="button" data-save-export="1">导出存档文件（.json）</button>
+            <button class="btn-ghost" type="button" data-save-copy="1">复制存档 JSON</button>
+          </div>
+          ${notice}
+          <div class="save-note">导出文件包含当前进度与一份摘要；不包含浏览器里的其他站点数据。文件只在你的电脑上生成，不会上传服务器。</div>
+        </div>
+        <div class="save-section">
+          <div class="save-section-title">导入存档 <span class="save-badge">会覆盖当前进度</span></div>
+          <div class="save-note" style="margin-top:0;margin-bottom:8px">支持新版导出的 .json、旧版原始存档（例如从旧 http 页面 localStorage 复制的 JSON）；导入后会自动迁移并瘦身。</div>
+          <div class="save-file-row">
+            <input class="save-file" type="file" accept=".json,application/json" data-save-file="1" aria-label="选择存档文件" />
+          </div>
+          <div class="save-or">或粘贴存档 JSON</div>
+          <textarea class="save-paste" data-save-paste="1" rows="4" spellcheck="false" placeholder="把导出的 JSON 或旧 localStorage 存档粘到这里…">${esc(savePasteValue)}</textarea>
+          <div class="save-actions"><button class="btn-ghost" type="button" data-save-parse="1">读取粘贴的存档</button></div>
+          ${candHtml}
+        </div>
+        <div class="save-foot">导出 / 导入都在本机完成；导入后页面会自动刷新。<br>旧 http 存档的手动提取步骤见 <code>deploy/TLS.md</code>「旧 HTTP 存档」。</div>
+      </div>
+    </div>`;
+  }
+
   function renderSeedModal() {
     if (!uiState.seedModalOpen) return '';
     const n = Number(state.seed);
@@ -3989,7 +4148,7 @@
             <button class="start-btn ghost" type="button" data-start-help="1">快速开始</button>
           </div>
           <div class="start-palettes">配色 ${PALETTES.map(p => `<button class="pal-dot${p.id === curPal ? ' on' : ''}" type="button" data-palette-set="${p.id}" title="${p.name} · ${p.desc}" aria-label="配色：${p.name}" style="--dot:${p.sw[2]}"></button>`).join('')}</div>
-          <div class="start-foot">进度保存在本机浏览器 · 建议桌面横屏游玩 · 每局约 20~40 分钟<br><button class="link-btn" type="button" data-assistant-toggle="1">教练助手：${state.assistant ? '开' : '关'}</button></div>
+          <div class="start-foot">进度保存在本机浏览器 · 建议桌面横屏游玩 · 每局约 20~40 分钟<br><button class="link-btn" type="button" data-assistant-toggle="1">教练助手：${state.assistant ? '开' : '关'}</button> · <button class="link-btn" type="button" data-save-open="1">导入/导出存档</button></div>
         </div>
       </div>
     </div>`;
@@ -4613,6 +4772,7 @@
       ${renderProfileModal()}
       ${renderStartScreen()}
       ${renderHelp()}
+      ${renderSaveModal()}
     `;
 
     showAchievementToasts();
@@ -4683,6 +4843,18 @@
   }
 
   document.addEventListener('change', function (e) {
+    const saveFile = e.target && e.target.closest ? e.target.closest('[data-save-file]') : null;
+    if (saveFile) {
+      const f = saveFile.files && saveFile.files[0];
+      if (!f) return;
+      if (f.size > 12 * 1024 * 1024) { saveImportCandidate = { error: '文件过大（超过 12MB），已拒绝读取。', name: f.name }; render(); return; }
+      savePasteValue = '';
+      const reader = new FileReader();
+      reader.onload = function () { previewImportText(String(reader.result || ''), f.name); };
+      reader.onerror = function () { saveImportCandidate = { error: '读取文件失败，请重试。', name: f.name }; render(); };
+      reader.readAsText(f);
+      return;
+    }
     const tbf = e.target && e.target.closest ? e.target.closest('[data-tb-field]') : null;
     if (tbf) {
       const d = uiState.textbookDraft;
@@ -4721,6 +4893,8 @@
   });
 
   document.addEventListener('input', function (e) {
+    const sp = e.target && e.target.closest ? e.target.closest('[data-save-paste]') : null;
+    if (sp) { savePasteValue = sp.value; return; }
     const input = e.target && e.target.closest ? e.target.closest('[data-help-search]') : null;
     if (!input) return;
     uiState.helpSearch = input.value;
@@ -4747,6 +4921,7 @@
   }
 
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && saveModalOpen) { closeSaveModal(); return; }
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const row = e.target && e.target.closest ? e.target.closest('.row[data-sid]') : null;
     if (!row) return;
@@ -4819,15 +4994,16 @@
     if (mask && mask.contains('auto-summary-overlay')) { closeAutoSummary(); return; }
     if (mask && mask.contains('clock-settings-overlay')) { uiState.clockSettingsOpen = false; render(); return; }
     if (mask && mask.contains('seed-modal-overlay')) { uiState.seedModalOpen = false; render(); return; }
+    if (mask && mask.contains('save-overlay')) { closeSaveModal(); return; }
     const el = e.target && e.target.closest
-      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-live-bigq],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library],[data-self-author],[data-self-scope],[data-self-module],[data-self-diff],[data-self-style],[data-self-start],[data-self-arrange],[data-self-pick-paper],[data-self-goto-admin],[data-sprint-next],[data-sprint-skip]')
+      ? e.target.closest('[data-act],[data-mod],[data-sid],[data-diff],[data-campdiff],[data-drillmode],[data-drillstyle],[data-drill-single-auto],[data-drill-auto-module],[data-exec],[data-advance],[data-auto-advance],[data-auto-summary-close],[data-auto-summary-open],[data-run-schedule],[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-seed-open],[data-seed-close],[data-seed-copy],[data-seed-challenge],[data-save-open],[data-save-close],[data-save-export],[data-save-copy],[data-save-parse],[data-save-import],[data-save-cancel],[data-schedule-open],[data-schedule-cancel],[data-schedule-save],[data-schedule-act],[data-schedule-mod],[data-schedule-drillmode],[data-schedule-style],[data-schedule-diff],[data-group],[data-recruit],[data-tab],[data-facility],[data-facility-down],[data-lab-down],[data-classroom],[data-method],[data-cq],[data-archive],[data-archive-close],[data-archive-row],[data-preset-run],[data-preset-save],[data-preset-clear],[data-contest-view],[data-contest-back],[data-scout],[data-scroll-week],[data-recauto],[data-recskip],[data-recconfirm],[data-recdec],[data-recpick],[data-recassess],[data-hire-coach],[data-train-coach],[data-fire-coach],[data-train-go],[data-contract],[data-contract-terminate],[data-camp-unlock],[data-camp-type],[data-camp-style],[data-lab-upgrade],[data-admin-tab],[data-coach-skill],[data-coach-respec],[data-school-class],[data-academic-cram],[data-event-choice],[data-art-close],[data-alumni-open],[data-alumni-close],[data-alumni-filter],[data-history-open],[data-history-close],[data-history-year],[data-start-open],[data-start-continue],[data-start-new],[data-start-help],[data-help-open],[data-help-close],[data-reform-toggle],[data-act-tab],[data-palette-open],[data-palette-close],[data-palette-set],[data-live-pause],[data-live-speed],[data-live-skip],[data-live-skipall],[data-live-never],[data-live-close],[data-live-again],[data-live-replay],[data-live-auto],[data-live-focus],[data-live-log-toggle],[data-live-bigq],[data-help-section],[data-help-step],[data-help-finish],[data-help-skip],[data-restart],[data-eval-close],[data-ach-open],[data-ach-close],[data-route-open],[data-route-close],[data-route-set],[data-route-group],[data-invite],[data-idea],[data-assess],[data-profile],[data-profile-close],[data-heart],[data-profile-train],[data-profile-train-mod],[data-profile-train-cancel],[data-recpick],[data-recassess],[data-reclock],[data-result-close],[data-result-open],[data-upgrade-apply],[data-school-event-choice],[data-career-continue],[data-career-open],[data-start-new10],[data-assistant-toggle],[data-assistant-recommend],[data-retire-batch-open],[data-retire-batch-close],[data-retire-batch-talk],[data-tb-open-new],[data-tb-close],[data-tb-submit],[data-tb-author],[data-tb-fuse-idea],[data-tb-revise],[data-tb-study-open],[data-tb-study-close],[data-tb-study],[data-tb-use-library],[data-self-author],[data-self-scope],[data-self-module],[data-self-diff],[data-self-style],[data-self-start],[data-self-arrange],[data-self-pick-paper],[data-self-goto-admin],[data-sprint-next],[data-sprint-skip]')
       : null;
 
     if (el) {
       // 点菜单项后收起顶栏菜单
       if (el.closest && el.closest('.top-menu-list')) { const d = el.closest('details'); if (d) d.open = false; }
       // 自动推进运行中：只允许暂停/速度/设置/导航类操作，避免边跑边改
-      const AUTO_SAFE = '[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-auto-summary-open],[data-auto-summary-close],[data-tab],[data-help-open],[data-help-close],[data-ach-open],[data-ach-close],[data-alumni-open],[data-alumni-close],[data-history-open],[data-history-close],[data-eval-close]';
+      const AUTO_SAFE = '[data-clock-toggle],[data-clock-speed-cycle],[data-clock-speed],[data-clock-auto],[data-clock-settings],[data-clock-settings-close],[data-clock-setting],[data-bonus-cover],[data-auto-summary-open],[data-auto-summary-close],[data-tab],[data-help-open],[data-help-close],[data-ach-open],[data-ach-close],[data-alumni-open],[data-alumni-close],[data-history-open],[data-history-close],[data-eval-close],[data-save-open]';
       if (autoRunning() && !el.closest(AUTO_SAFE)) {
         setMsg('自动推进中：先暂停（或点顶部暂停）再操作。', 'bad');
         render();
@@ -4835,6 +5011,13 @@
       }
       if (el.dataset.seedOpen) { uiState.seedModalOpen = true; render(); return; }
       if (el.dataset.seedClose) { uiState.seedModalOpen = false; render(); return; }
+      if (el.dataset.saveOpen) { openSaveModal(); return; }
+      if (el.dataset.saveClose) { closeSaveModal(); return; }
+      if (el.dataset.saveExport) { doExportDownload(); return; }
+      if (el.dataset.saveCopy) { doCopySaveJson(); return; }
+      if (el.dataset.saveParse) { previewImportText(savePasteValue, '粘贴内容'); return; }
+      if (el.dataset.saveImport) { confirmImportSave(); return; }
+      if (el.dataset.saveCancel) { saveImportCandidate = null; saveNotice = null; render(); return; }
       if (el.dataset.seedCopy) {
         const input = document.getElementById('seedInput');
         const n = Number(input && input.value);

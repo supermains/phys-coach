@@ -4,6 +4,14 @@
 
 **读完这一份就能接着改。**
 
+**v13.2 存档导出 / 导入（2026-12-27，已实现）**：
+- **入口**：顶栏菜单「存档备份」；标题页底部「导入/导出存档」；弹窗 `renderSaveModal()`（z-index 2800，Esc/遮罩/× 关闭）。移动端全屏面板。
+- **导出**：`Engine.api.exportSave()` → `{format:'phys-coach-save', formatVersion:1, gameVersion:'v13.2', exportedAt, summary, save}`；`save` 即 compact 存档（与 localStorage 主档同构，不 duplicate contests/lastContest）。UI 提供「导出存档文件（.json）」（Blob+download，文件名 `phys-coach-save-y{年}-w{回合}-seed{种子}-{YYYYMMDD-HHmm}.json`）与「复制存档 JSON」（clipboard，失败回退 execCommand）。不联网、不上传。
+- **导入**：`inspectSave(text)` 预览（JSON 解析→拆包→`isValidSave`→clone 上跑 migrate/hydrate 取摘要/警告→最多 12MB）；`importSave(text)` 走既有 `loadFromKey` 完整规范链，成功才写主档并重建 `contests/lastContest`；失败恢复原主档/备份并清除 .corrupt；成功把导入前旧主档尽量写入 `.bak`，再以 compact 重写主档、`state=loaded`、`uiRender()`；UI 在 preview 后需二次确认，导入成功用 sessionStorage 传提示并 `location.reload()`。
+- **兼容**：导出包、旧版原始存档（带 contests/lastContest/全量 awards 的 JSON，例如旧 http 页面 `localStorage['phys-coach-sim-v1']`）、直接粘贴的旧档都可导入；自动迁移+瘦身。拒绝：空/坏 JSON/未知包/未来版本/缺字段/数组/超 12MB。
+- **测试**：`tests/101-save-io.mjs`（导出包/预览/覆盖导入/旧原始档/坏档回滚/自动瘦身/UI 入口）；全量 **101/101**。浏览器 E2E（本机 Edge CDP）：标题页弹窗、游戏菜单弹窗、下载 .json、坏 JSON 报错、DataTransfer 文件预览、确认导入覆盖并刷新、提示「存档已导入并瘦身」全部通过。
+- **注意**：旧 http origin 的存档仍不会自动出现在 https；新 UI 让「粘贴导入」变得简单，但提取旧档仍需按 `deploy/TLS.md`「旧 HTTP 存档」临时走一次 http 或 DevTools。
+
 **v13.1 存档瘦身 + 线上 HTTPS（2026-12-27，已实现）**：
 - **线上像挂了的原因**：站点原先只有 HTTP；Edge/Chrome 的 HTTPS-First 自动升级到 HTTPS，而 CDN HTTPS 是 off、443 只挂着腾讯默认证书 `*.cdn.myqcloud.com` → 证书不匹配。HTTP/COS 没挂（200，资源与本地一致）。只开 SSL 还不够：腾讯云 CDN 的 `HttpsBilling.Switch` 必须为 `on`，否则边缘 514。现用 Let's Encrypt（DNS-01 via DNSPod API）签发 `phy-coach.supermains.site`，上传 SSL（CertificateId `dSqRljDo`），CDN 开 `Https=on`、`Http2=on`、`HttpsBilling=on`、`ForceRedirect=https/301`；HTTPS 200，浏览器可进。证书 2027-03-27 到期，续期材料在 `deploy/.tls/`（gitignore），步骤见 `deploy/TLS.md`；HTTPS 请求是腾讯 CDN 收费项（小额）。
 - **旧 HTTP 存档**：协议切换后 origin 变了，旧 `http://` 的 localStorage 不会自动出现在 https；需要救旧档时见 `deploy/TLS.md`「旧 HTTP 存档」。新档统一在 https。

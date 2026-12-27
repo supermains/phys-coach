@@ -7555,6 +7555,108 @@
   }
   function wasBackupLoaded() { return loadedFromBackup; }
 
+  /* ===== 存档导出 / 导入（v13.2）=====
+   * 导出文件是带元信息的 JSON：{ format, formatVersion, game, exportedAt, summary, save }。
+   * save 内部仍是 compact 存档（与 localStorage 主档同构）；也兼容导入旧版原始存档 / 直接从 localStorage 复制的 JSON。
+   * 导入不会做任何 eval；只 JSON.parse + isValidSave + 既有 migrate/normalize 读档链。 */
+  const SAVE_EXPORT_FORMAT = 'phys-coach-save';
+  const SAVE_IMPORT_MAX_CHARS = 12 * 1024 * 1024;
+
+  function saveSummaryOf(st) {
+    const week = Math.max(1, Number(st && st.week) || 1);
+    let label = `第 ${seasonOf(week)} 年 · 第 ${week} 回合`;
+    try { if (typeof weekInfo === 'function') label = weekInfo(week).label || label; } catch (e) {}
+    const seed = Number(st && st.seed);
+    return { week, season: seasonOf(week), label, students: ((st && st.students) || []).length, seed: Number.isFinite(seed) ? seed : null, money: Math.round(Number(st && st.money) || 0) };
+  }
+
+  function exportSave() {
+    if (!state) return { ok: false, error: '当前没有可导出的存档。' };
+    try {
+      if (typeof window !== 'undefined' && window.GameRng) state.rngState = window.GameRng.getState();
+      const payload = compactSavePayload(state);
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+      const summary = saveSummaryOf(state);
+      const file = { format: SAVE_EXPORT_FORMAT, formatVersion: 1, game: '物理竞赛教练模拟器', gameVersion: 'v13.2', exportedAt: now.toISOString(), summary, save: payload };
+      const json = JSON.stringify(file);
+      const seed = summary.seed == null ? 'na' : summary.seed;
+      return { ok: true, json, bytes: json.length, filename: `phys-coach-save-y${summary.season}-w${summary.week}-seed${seed}-${stamp}.json`, summary };
+    } catch (e) {
+      return { ok: false, error: '导出失败：' + String((e && e.message) || e) };
+    }
+  }
+
+  function parseImportText(text) {
+    if (typeof text !== 'string') return { ok: false, error: '没有读取到存档内容。' };
+    let t = text.replace(/^\uFEFF/, '').trim();
+    if (!t) return { ok: false, error: '存档内容为空。' };
+    if (t.length > SAVE_IMPORT_MAX_CHARS) return { ok: false, error: '存档文件过大（超过 12MB），已拒绝读取。' };
+    let obj;
+    try { obj = JSON.parse(t); } catch (e) { return { ok: false, error: '不是有效的 JSON 文件，请确认选择的是导出的存档 .json。' }; }
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, error: '不是《物理竞赛教练模拟器》的存档文件。' };
+    let meta = null;
+    let rawObj = obj;
+    if (obj.format === SAVE_EXPORT_FORMAT) {
+      if (!obj.save || typeof obj.save !== 'object' || Array.isArray(obj.save)) return { ok: false, error: '导出文件缺少存档内容。' };
+      meta = obj; rawObj = obj.save;
+    } else if (obj.format || obj.type || obj.exportedAt) {
+      return { ok: false, error: '无法识别的存档文件格式。' };
+    }
+    if (!isValidSave(rawObj)) return { ok: false, error: '存档版本不兼容，或缺少必要字段（可能来自更新/更旧的版本）。' };
+    let preview = null;
+    try { preview = hydrateCompactSave(migrate(JSON.parse(JSON.stringify(rawObj)))); } catch (e) { return { ok: false, error: '存档内容损坏：' + String((e && e.message) || e) }; }
+    if (!preview || !Array.isArray(preview.students) || !Array.isArray(preview.groups)) return { ok: false, error: '存档内容不完整，已拒绝导入。' };
+    const summary = saveSummaryOf(preview);
+    summary.exportedAt = meta && meta.exportedAt ? String(meta.exportedAt) : null;
+    summary.source = meta ? 'export-file' : 'raw-save';
+    summary.bytes = JSON.stringify(rawObj).length;
+    summary.oldFormat = rawObj._saveFormat !== SAVE_FORMAT_COMPACT;
+    const warnings = [];
+    if (summary.week <= 1) warnings.push('这是开局存档，导入后会回到第 1 年。');
+    if (summary.oldFormat) warnings.push('这是旧版存档，导入后会自动瘦身（最近 3 场保留逐题/回放，更早的只留汇总）。');
+    return { ok: true, raw: JSON.stringify(rawObj), summary, warnings };
+  }
+
+  function inspectSave(text) {
+    const r = parseImportText(text);
+    if (!r.ok) return { ok: false, error: r.error };
+    return { ok: true, summary: r.summary, warnings: r.warnings };
+  }
+
+  function importSave(text) {
+    const parsed = parseImportText(text);
+    if (!parsed.ok) return parsed;
+    if (!STORAGE_OK) return { ok: false, error: '当前浏览器无法写入本地存档（localStorage 不可用）。' };
+    let prevMain = null, prevBak = null;
+    try { prevMain = localStorage.getItem(SAVE_KEY); prevBak = localStorage.getItem(SAVE_BAK_KEY); } catch (e) {}
+    try { localStorage.setItem(SAVE_KEY, parsed.raw); }
+    catch (e) { return { ok: false, error: '写入失败：浏览器本地存储空间不足，或当前为隐私模式。原存档未改动。' }; }
+    let loaded = null;
+    try { loaded = loadFromKey(SAVE_KEY); } catch (e) { loaded = null; }
+    if (!loaded) {
+      // 读入失败：恢复原主档/备份，避免导入坏档把当前进度弄丢
+      try {
+        if (prevMain != null) localStorage.setItem(SAVE_KEY, prevMain); else localStorage.removeItem(SAVE_KEY);
+        if (prevBak != null) localStorage.setItem(SAVE_BAK_KEY, prevBak); else localStorage.removeItem(SAVE_BAK_KEY);
+        localStorage.removeItem(SAVE_KEY + '.corrupt');
+      } catch (e) {}
+      return { ok: false, error: '存档读入失败（内容可能损坏或版本不兼容），已恢复原存档。' };
+    }
+    state = loaded;
+    lastSaveError = null;
+    // 尽量保留导入前的旧档为备份；写不进去也不影响导入结果
+    try {
+      if (prevMain && prevMain !== parsed.raw && prevMain.length <= SAVE_BACKUP_MAX_CHARS) {
+        try { if (isValidSave(JSON.parse(prevMain))) localStorage.setItem(SAVE_BAK_KEY, prevMain); } catch (e) {}
+      }
+      localStorage.setItem(SAVE_KEY, JSON.stringify(compactSavePayload(state)));
+    } catch (e) {}
+    try { if (typeof uiRender === 'function') uiRender(); } catch (e) {}
+    return { ok: true, summary: saveSummaryOf(state) };
+  }
+
 
   /** 5. 赛后个人诊断：只用本场卷面/切线/可见压力，不读取隐藏潜力 */
   function examDiagnosis(rec, sid) {
@@ -7888,6 +7990,6 @@
     runPreset, advanceWeek, gradeLabel, randomNameUnique, groupSpace, smallestGroupId,
     classroomCost, buyClassroom, hireAssistantCoach, moveStudentToGroup, recruitStudents, autoRecruitStudents,
     skipRecruitSeason, investMethodology, hireSchoolCoach, trainSchoolCoach, assignSchoolCoach, dismissSchoolCoach,
-    upgradeFacilityLevel, resetGame, save, isValidSave, migrate, load, wasBackupLoaded
+    upgradeFacilityLevel, resetGame, save, isValidSave, migrate, load, wasBackupLoaded, exportSave, inspectSave, importSave
     }
   };

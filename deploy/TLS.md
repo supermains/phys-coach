@@ -64,13 +64,10 @@ tccli cdn DescribeDomainsConfig --region ap-guangzhou --Limit 10
      copy(localStorage.getItem('phys-coach-sim-v1'))
      ```
      或把 JSON 存成文件；旧档很大时注意别截断。
-  4. 打开 `https://phy-coach.supermains.site/` → 若新版还没有“导入存档”，可把 JSON 粘到 Console：
-     ```js
-     localStorage.setItem('phys-coach-sim-v1', `粘贴旧存档 JSON`); location.reload();
-     ```
-     （新版读档会自动瘦身；最近 3 场保留逐题/回放，旧场只留汇总。）
+  4. 打开 `https://phy-coach.supermains.site/` → 标题页底部「导入/导出存档」或菜单「存档备份」→ 粘到「粘贴存档 JSON」→「读取粘贴的存档」→ 看摘要 →「确认导入并刷新」。
+     （v13.2 起支持预览/确认/自动瘦身/坏档回滚；最近 3 场保留逐题/回放，旧场只留汇总。若导入前页面已有进度，会先把旧主档留作 `.bak`。）
   5. 改回 ForceRedirect=`on`。
-- 新版（v13.1）存档：最近 3 场保留逐题复盘/回看直播，更早的赛事保留总分/名次/奖项/晋级名单；`contests` 与 `lastContest` 读档时由 `contestHistory` 重建。
+- 新版（v13.1+）存档：最近 3 场保留逐题复盘/回看直播，更早的赛事保留总分/名次/奖项/晋级名单；`contests` 与 `lastContest` 读档时由 `contestHistory` 重建。v13.2 新增「存档备份」：菜单/标题页 → 导出 .json 或复制 JSON；导入可粘贴旧档或选文件，先预览再确认。
 
 ## 常用验证
 ```bash

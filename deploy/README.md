@@ -13,6 +13,7 @@
 
 > 现状（2026-12-27 起）：HTTPS 可访问、资源全部 200 且与本地一致；HTTP 会 301 到 HTTPS。
 > ⚠️ 切到 HTTPS 后，旧 `http://` 下的 localStorage 存档属于不同 origin，**不会自动带到 https**（浏览器/旧档都在 http origin）。需要保留旧档时，按 `deploy/TLS.md` 的「旧 HTTP 存档」一节手动导出；新存档都在 https。
+> 日常备份：游戏内菜单「存档备份」/ 标题页「导入/导出存档」→ 导出 .json（或复制 JSON）；换设备/清站点数据前先导出一份。导入支持新版导出包、旧版原始存档、从旧 http 页面复制的 JSON。
 > 腾讯云 CDN 的 HTTPS 是收费项：本次已开 `HttpsBilling`（按 HTTPS 请求数小额计费），关掉会直接返回 514。
 
 项目是纯静态站，只需要上传 `index.html`、`js/`、`css/`、`assets/` 四个部分。
