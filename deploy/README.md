@@ -4,12 +4,16 @@
 
 | 项 | 值 |
 |---|---|
-| 线上地址 | **http://phy-coach.supermains.site/** |
+| 线上地址 | **https://phy-coach.supermains.site/** |
 | COS 桶 | `phy-coach-1310673772`（ap-guangzhou） |
-| 协议 | **HTTP**（暂未启用 HTTPS；启用后刷新地址也要换成 https） |
+| 协议 | **HTTPS**（Let's Encrypt；HTTP 自动 301 到 HTTPS） |
 | 发布命令 | `bash deploy/publish.sh --test` |
+| 证书 | Let's Encrypt `phy-coach.supermains.site`，到期 2027-03-27；续期见 `deploy/TLS.md` |
+| CDN | HTTPS 开关 on / HTTP2 on / HttpsBilling on / ForceRedirect https 301 |
 
-> 现状：HTTP 可访问、资源全部 200 且与本地一致。启用 HTTPS 前注意 localStorage 存档会因协议变化而丢失。
+> 现状（2026-12-27 起）：HTTPS 可访问、资源全部 200 且与本地一致；HTTP 会 301 到 HTTPS。
+> ⚠️ 切到 HTTPS 后，旧 `http://` 下的 localStorage 存档属于不同 origin，**不会自动带到 https**（浏览器/旧档都在 http origin）。需要保留旧档时，按 `deploy/TLS.md` 的「旧 HTTP 存档」一节手动导出；新存档都在 https。
+> 腾讯云 CDN 的 HTTPS 是收费项：本次已开 `HttpsBilling`（按 HTTPS 请求数小额计费），关掉会直接返回 514。
 
 项目是纯静态站，只需要上传 `index.html`、`js/`、`css/`、`assets/` 四个部分。
 `tests/`、`tools/`、`design/`、`backup/`、`.git/` 都不需要上传。
@@ -79,10 +83,10 @@ bash deploy/deploy-cos.sh
 ## 上线验收清单
 
 ```bash
-curl -I https://game.你的域名.com/                     # 200 text/html
-curl -I https://game.你的域名.com/js/engine.js          # 200 application/javascript
-curl -I https://game.你的域名.com/css/style.css         # 200 text/css
-curl -I https://game.你的域名.com/assets/fonts/Cubic_11.woff2  # 200 font/woff2
+curl -I https://phy-coach.supermains.site/              # 200 text/html
+curl -I https://phy-coach.supermains.site/js/engine.js   # 200 application/javascript
+curl -I https://phy-coach.supermains.site/css/style.css  # 200 text/css
+curl -I https://phy-coach.supermains.site/assets/fonts/Cubic_11.woff2  # 200 font/woff2
 ```
 
 浏览器：
@@ -107,7 +111,7 @@ curl -I https://game.你的域名.com/assets/fonts/Cubic_11.woff2  # 200 font/wo
 
 ## 注意
 
-- **存档绑定域名**：`localStorage` 按域名隔离，http→https 或换域名会丢存档；上线前定好最终域名。
+- **存档绑定 origin**：`localStorage` 按「协议+域名」隔离，http→https 或换域名会丢旧档；2026-12-27 已切 https，旧 http 档按 `deploy/TLS.md` 手动导出。
 - 私有桶 + CDN 回源鉴权已配置时，直接上传即可，无需改 COS 权限（coscli 用密钥上传不受 ACL 影响）。
 - 如果 Web 字体不加载，检查响应头 `Content-Type` 是否为 `font/woff2`。
 

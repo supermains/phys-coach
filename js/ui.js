@@ -3188,7 +3188,7 @@
       <div class="card">
         <div class="card-head">
           <span class="card-title"><img class="card-px" src="assets/icons/contest.png" width="16" height="16" alt="" draggable="false">赛事回顾</span>
-          <span class="card-note">最近 ${hist.length} 场</span>
+          <span class="card-note">最近 ${hist.length} 场 · 逐题复盘/回看直播保留最近 3 场</span>
         </div>
         <div class="hist-list">${rows}</div>
       </div>`;

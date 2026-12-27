@@ -3,8 +3,8 @@
 
 用法：
   export TENCENT_SECRET_ID=... TENCENT_SECRET_KEY=...
-  python3 deploy/refresh-cdn.py https://game.example.com/
-  python3 deploy/refresh-cdn.py --dir https://game.example.com/js/
+  python3 deploy/refresh-cdn.py https://phy-coach.supermains.site/
+  python3 deploy/refresh-cdn.py --dir https://phy-coach.supermains.site/js/
 
 依赖：仅 Python 3 标准库。
 """

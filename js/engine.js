@@ -3565,7 +3565,8 @@
         r.award = field && field.medal ? awardByCuts(rank / total, field.medal) : (field ? pick(rank) : null);
         if (r.award) {
           buckets[r.award] = buckets[r.award] || [];
-          buckets[r.award].push(r);
+          // 只留摘要（sid/姓名/总分/名次/奖项）；逐题 qs 在 results 里已有一份，避免 awards 再重复一份
+          buckets[r.award].push({ sid: r.sid, name: r.name, total: r.total, rank: r.rank, totalN: r.totalN, award: r.award });
           reward += CONTEST_REWARD[r.award];
         }
       });
@@ -6960,13 +6961,95 @@
   let suppressSave = false;
   let lastSaveError = null;
   const SAVE_BACKUP_MAX_CHARS = 1000000;   // 主档+整份备份过大时不再保留备份，优先保证主档写入
+
+  /* ===== 存档瘦身（v13.1）：成绩只存一份，逐题复盘只留最近几场 =====
+   * 旧结构把同一场比赛存了 3 份（contests / lastContest / contestHistory），
+   * 且 awards 里每个奖项又复制了一份带 qs 的完整 result；20 年局能到 ~2.9MB。
+   * 新结构：contestHistory 是成绩的唯一来源；contests 与 lastContest 读档时重建；
+   * 最近 HISTORY_DETAIL_KEEP 场保留逐题数据/直播回放，更早的只留分数、名次、奖项与晋级名单。 */
+  const SAVE_FORMAT_COMPACT = 2;
+  const HISTORY_DETAIL_KEEP = 3;
+
+  function slimAwardBuckets(awards) {
+    if (!awards || typeof awards !== 'object') return awards || {};
+    const out = {};
+    Object.keys(awards).forEach(k => {
+      const list = awards[k];
+      if (!Array.isArray(list)) { out[k] = list; return; }
+      out[k] = list.map(x => (x && typeof x === 'object')
+        ? { sid: x.sid, name: x.name, total: x.total, rank: x.rank, totalN: x.totalN, award: x.award || k }
+        : x);
+    });
+    return out;
+  }
+
+  function slimResultSummary(r) {
+    if (!r || typeof r !== 'object') return r;
+    return { sid: r.sid, name: r.name, total: r.total, rank: r.rank, totalN: r.totalN, award: r.award || null };
+  }
+
+  function compactContestEntry(h, trimDetail, awardsAlreadySlim) {
+    if (!h || typeof h !== 'object') return h;
+    const e = Object.assign({}, h);
+    if (!awardsAlreadySlim && e.awards) e.awards = slimAwardBuckets(e.awards);
+    if (trimDetail) {
+      e.results = (e.results || []).map(slimResultSummary);
+      delete e.paper;
+      delete e.aces;
+      delete e.peerAces;
+      e.detailTrimmed = true;
+    }
+    return e;
+  }
+
+  function compactSavePayload(st) {
+    const out = Object.assign({}, st);
+    const hist = Array.isArray(st.contestHistory) ? st.contestHistory.slice() : [];
+    // 极端兜底：lastContest 还没进 history 时补进去（正常流程两者同引用、已在 history）
+    if (st.lastContest && !hist.some(h => h && h.week === st.lastContest.week && h.id === st.lastContest.id)) hist.push(st.lastContest);
+    const cut = Math.max(0, hist.length - HISTORY_DETAIL_KEEP);
+    out.contestHistory = hist.map((h, i) => compactContestEntry(h, i < cut, false));
+    // 只保留「不在 history 里」的完赛标记（弃赛/旧档/人工注入），避免丢失赛程状态
+    const covered = new Set(hist.filter(h => h && h.id && Number.isFinite(h.week)).map(h => seasonOf(h.week) + ':' + h.id));
+    const extra = {};
+    Object.keys(st.contests || {}).forEach(k => {
+      const r = st.contests[k];
+      if (covered.has(k) || !r || !r.done) return;
+      extra[k] = { done: true, empty: !!r.empty, results: [], awards: {}, qualifiedIds: r.qualifiedIds || [], teamIds: r.teamIds || [], passedIds: r.passedIds || [], fieldSize: r.fieldSize || 0, reward: r.reward || 0, bonus: r.bonus || null, lines: r.lines || [], max: r.max || 0, aces: [], peerAces: [] };
+    });
+    if (Object.keys(extra).length) out._contestExtra = extra; else delete out._contestExtra;
+    delete out.contests;      // 读档时由 contestHistory 重建
+    delete out.lastContest;   // 读档时取 contestHistory 最后一场
+    out._saveFormat = SAVE_FORMAT_COMPACT;
+    return out;
+  }
+
+  function hydrateCompactSave(obj) {
+    if (!obj || obj._saveFormat !== SAVE_FORMAT_COMPACT) return obj;
+    delete obj._saveFormat;
+    const hist = Array.isArray(obj.contestHistory) ? obj.contestHistory : [];
+    if (!obj.contests || typeof obj.contests !== 'object') obj.contests = {};
+    hist.forEach(h => {
+      if (!h || !h.id || !Number.isFinite(h.week)) return;
+      const key = seasonOf(h.week) + ':' + h.id;
+      if (!obj.contests[key]) obj.contests[key] = Object.assign({ done: true }, h);
+      else if (!obj.contests[key].done) obj.contests[key].done = true;
+    });
+    if (obj._contestExtra && typeof obj._contestExtra === 'object') {
+      Object.keys(obj._contestExtra).forEach(k => { if (!obj.contests[k]) obj.contests[k] = obj._contestExtra[k]; });
+      delete obj._contestExtra;
+    }
+    obj.lastContest = hist.length ? hist[hist.length - 1] : (obj.lastContest || null);
+    return obj;
+  }
+
   function save() {
     if (suppressSave) return;
     if (!STORAGE_OK) return;
     let raw = null;
     try {
       if (typeof window !== 'undefined' && window.GameRng) state.rngState = window.GameRng.getState();
-      raw = JSON.stringify(state);
+      raw = JSON.stringify(compactSavePayload(state));
       const prev = localStorage.getItem(SAVE_KEY);
       const bakSize = (localStorage.getItem(SAVE_BAK_KEY) || '').length;
       // 备份只在“主档+备份”都不会逼近配额时保留；长局/大量考试记录时删掉旧备份，避免主档写不进去
@@ -7122,7 +7205,7 @@
         try { localStorage.setItem(key + '.corrupt', raw); } catch (e2) {}
         return null;
       }
-      obj = migrate(obj);
+      obj = hydrateCompactSave(migrate(obj));
       obj.ui = obj.ui || {};
       if (!ACTS[obj.ui.act]) obj.ui.act = 'self';
       if (!MODULES.includes(obj.ui.mod) && !(obj.ui.act === 'self' && obj.ui.mod === CAMP_ALL_MODULE)) obj.ui.mod = '力学';

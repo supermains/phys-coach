@@ -48,9 +48,9 @@ fi
 
 if [ -n "$SITE_DOMAIN" ]; then
   # 逐文件刷新：目录刷新在 CDN 上偶发不生效，URL 刷新最可靠
-  URLS=("http://$SITE_DOMAIN/index.html" "http://$SITE_DOMAIN/css/style.css" "http://$SITE_DOMAIN/favicon.ico")
+  URLS=("https://$SITE_DOMAIN/index.html" "https://$SITE_DOMAIN/css/style.css" "https://$SITE_DOMAIN/favicon.ico")
   for f in js/*.js; do
-    [ -f "$f" ] && URLS+=("http://$SITE_DOMAIN/$f")
+    [ -f "$f" ] && URLS+=("https://$SITE_DOMAIN/$f")
   done
   REFRESH_OK=0
   if command -v tccli >/dev/null 2>&1; then
@@ -76,7 +76,7 @@ if [ -n "$SITE_DOMAIN" ]; then
   if [ "$REFRESH_OK" = 0 ]; then
     echo "! CDN 缓存未刷新（tccli 不可用且未取到密钥）。可稍后重跑本脚本，或到控制台手动刷新"
   fi
-  echo "== 打开 http://$SITE_DOMAIN/"
+  echo "== 打开 https://$SITE_DOMAIN/"
 fi
 
 echo "== 完成"

@@ -4,14 +4,14 @@
 //   node tests/run-all.mjs                    # 全量
 //   node tests/run-all.mjs 52 eval            # 只跑文件名/内容匹配这些关键字的测试
 //
-// 全量时数量应与 tests/README.md 的表格一致（当前 99 个）；过滤时不校验数量。
+// 全量时数量应与 tests/README.md 的表格一致（当前 100 个）；过滤时不校验数量。
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 
 const dir = new URL('.', import.meta.url);
-const EXPECTED_COUNT = 99;
+const EXPECTED_COUNT = 100;
 const args = process.argv.slice(2).filter(a => !a.startsWith('-'));
-const allFiles = readdirSync(dir).filter(f => /^\d\d-.*\.mjs$/.test(f)).sort();
+const allFiles = readdirSync(dir).filter(f => /^\d{2,3}-.*\.mjs$/.test(f)).sort();
 const filtered = args.length
   ? allFiles.filter(f => args.some(a => f.includes(a)))
   : allFiles;
@@ -25,7 +25,7 @@ const files = filtered;
 let documented = [];
 try {
   const md = readFileSync(new URL('README.md', dir), 'utf8');
-  documented = [...new Set([...md.matchAll(/`(\d\d-[A-Za-z0-9_-]+\.mjs)`/g)].map(m => m[1]))];
+  documented = [...new Set([...md.matchAll(/`(\d{2,3}-[A-Za-z0-9_-]+\.mjs)`/g)].map(m => m[1]))];
 } catch (e) { /* README 缺失时只做数量校验 */ }
 const missing = documented.filter(f => !allFiles.includes(f));
 const undocumented = allFiles.filter(f => !documented.includes(f));

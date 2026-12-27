@@ -4,6 +4,14 @@
 
 **读完这一份就能接着改。**
 
+**v13.1 存档瘦身 + 线上 HTTPS（2026-12-27，已实现）**：
+- **线上像挂了的原因**：站点原先只有 HTTP；Edge/Chrome 的 HTTPS-First 自动升级到 HTTPS，而 CDN HTTPS 是 off、443 只挂着腾讯默认证书 `*.cdn.myqcloud.com` → 证书不匹配。HTTP/COS 没挂（200，资源与本地一致）。只开 SSL 还不够：腾讯云 CDN 的 `HttpsBilling.Switch` 必须为 `on`，否则边缘 514。现用 Let's Encrypt（DNS-01 via DNSPod API）签发 `phy-coach.supermains.site`，上传 SSL（CertificateId `dSqRljDo`），CDN 开 `Https=on`、`Http2=on`、`HttpsBilling=on`、`ForceRedirect=https/301`；HTTPS 200，浏览器可进。证书 2027-03-27 到期，续期材料在 `deploy/.tls/`（gitignore），步骤见 `deploy/TLS.md`；HTTPS 请求是腾讯 CDN 收费项（小额）。
+- **旧 HTTP 存档**：协议切换后 origin 变了，旧 `http://` 的 localStorage 不会自动出现在 https；需要救旧档时见 `deploy/TLS.md`「旧 HTTP 存档」。新档统一在 https。
+- **存档过大根因**：同一场比赛在 `state.contests`、`state.lastContest`、`state.contestHistory` 存了 3 份；`awards` 又把带 `qs` 的完整 result 复制了一份；`contestHistory` 留 12 场。20 年局 JSON 达 ~2.9MB（瘦身 awards 后仍 2.15MB），逼近 localStorage 配额且写入慢。
+- **v13.1 方案**：`contestHistory` 为成绩唯一来源；`save()` 不再持久化 `contests`/`lastContest`，读档时由 history 重建（`hydrateCompactSave`）；`awards` 桶只存 `{sid,name,total,rank,totalN,award}`；最近 3 场保留 `qs`/`paper`（逐题复盘+回看直播），更早的只留 `results` 摘要 + `awards` + 晋级名单，并标 `detailTrimmed`；UI 赛事回顾注明「逐题复盘/回看直播保留最近 3 场」。旧档仍可读，下一次保存自动瘦身。
+- **实测**：3 年旧档 762KB→246KB（−68%）；20 年 2.15MB→720KB（−67%）；读档后 contests keys/history/lastContest/晋级名单/奖项数量全部对得上；100 个 Node 测试全过（新增 `tests/100-save-compact.mjs`；`run-all.mjs` 支持 `\d{2,3}` 编号，EXPECTED_COUNT=100）。
+- **未做/可选**：整档压缩（LZ/gzip，能更小但会让所有直接 `JSON.parse(localStorage)` 的旧测试/备份逻辑要改）、IndexedDB 大档、导出/导入存档 UI。若还要继续瘦：`milestoneQueue`（20年 85KB）、`students`、`recruitPool` 可再收紧；目前 720KB 在 5MB 配额内很安全，备份也能保留（<1M 阈值）。
+
 **v13.0 固定 32 回合校历 + 全国决赛个人冲刺回合（2026-12-26，已实现；设计 `design/docs/finalist-sprint-card-design.md` v0.3）**：
 - **校历**：每学年固定 32 回合，7/8/9/2 月各 4 回合，10/11/12/1/3/4/5/6 月各 2 回合。锚点：7月第1回合招生/学年开始；9月第1回合市预赛、第3回合省复赛；10月正常2回合；11月第1回合全国决赛+课内考试、全国决赛回合后高三毕业；8/11/2/5月第1回合课内考试；8/1/4月最后1回合邀请赛；每月最后1回合月度评审；每月第1回合拨款（第1学年7月首回合除外）；年级在9月第1回合升；改革每4学年（第5/9/13学年，即 W129/257/385 生效，提前1学年 W97/225/353 预告）；机构年费到下一学年开始；成长曲线按入学后前8个月分界；奖金分期按每月第1回合。
 - **旧档兼容**：`state.calendar={version:2, legacyThroughWeek}`；旧档已过的旧学年仍按 24 回合（每月2回合）解释并保留历史周号/记录，下一学年开始切 32 回合新校历；`migrate`/`loadFromKey` 都补默认值，旧档 `finalSprint` 缺省 null；10 月已出线但无 finalSprint 的旧档，推进到10月最后回合时会从 `prov.qualifiedIds` 补发。
@@ -425,19 +433,21 @@ git push origin main && bash deploy/deploy-cos.sh
 发布后至少验证一次：
 
 ```bash
-curl -s http://phy-coach.supermains.site/ | md5 -q
+curl -s https://phy-coach.supermains.site/ | md5 -q
 md5 -q index.html        # 两者应一致
 ```
 
 ## 0.5 部署现状（腾讯云 COS + CDN）
 
-- 线上：**http://phy-coach.supermains.site/**（HTTP，未启用 HTTPS）
+- 线上：**https://phy-coach.supermains.site/**（HTTPS；HTTP 301 到 HTTPS；Let's Encrypt 证书 2027-03-27 到期，续期见 `deploy/TLS.md`）
 - 桶：`phy-coach-1310673772`（ap-guangzhou），CDN 加速
 - 发布：`bash deploy/publish.sh --test`（git push + coscli 上传 + 可选刷 CDN）
 - coscli：`~/.local/bin/coscli` v1.0.9（cnb.cool 镜像安装）
-- 注意：CDN 刷新地址用 `http://`（站点为 HTTP）；存档按域名+协议隔离
+- 注意：CDN 刷新地址用 `https://`；CDN 的 `HttpsBilling.Switch` 必须为 on（否则 514）；存档按 origin 隔离（http 旧档不会自动到 https）
 
 ## 0.5 部署（腾讯云 COS + CDN）
+
+> 2026-12-27 起已启用 HTTPS；`deploy-cos.sh` / `publish.sh` 已改用 `https://` 刷新。`HttpsBilling=off` 时 HTTPS 会 514（排查记录见 `deploy/TLS.md`）。
 
 ```bash
 ./deploy/install-tools.sh              # 下载 coscli 到 .tools/bin（免 Homebrew）

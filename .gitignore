@@ -5,6 +5,9 @@ node_modules/
 video/build/
 deploy/config.env
 
+# TLS 证书 / acme.sh 账户（含私钥与 DNS 凭据，绝不提交）
+deploy/.tls/
+
 # coscli 运行产物
 coscli.log
 coscli_output/

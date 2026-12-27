@@ -2,14 +2,14 @@
 
 > 一句话：这是一个**单页中文网页经营游戏**「物理竞赛教练模拟器」。
 > 你当竞赛教练，带高中学生训练、比赛、招生、经营学校，无限模式。
-> 当前版本：**v13.0**（固定 32 回合校历 + 全国决赛个人冲刺回合）。详细规则见 `NOTES.md`；本文件只写「现在是什么状态、怎么接着干」。
+> 当前版本：**v13.1**（v13.0 固定 32 回合校历 + 全国决赛个人冲刺回合 + 存档瘦身 + 线上 HTTPS）。详细规则见 `NOTES.md`；本文件只写「现在是什么状态、怎么接着干」。
 
 ## 1. 现在怎么跑
 
 ```bash
 cd /Users/mac/Documents/deepseek-harness/default-workspace
 
-# 规则测试（99 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
+# 规则测试（100 个 Node 测试，必须全过；任意 Node 18+ 均可，下面写的是本机 DSH 自带 node）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node" tests/run-all.mjs
 
 # 玩：双击 index.html（Chrome / Edge）
@@ -116,6 +116,7 @@ cd /Users/mac/Documents/deepseek-harness/default-workspace
 | 2024第41届参考标定 | 理论320省赛约120/83/180（省一/二/队）；400省赛约170/143/205；全国赛单峰500人157/64→金约190.6/银117.2/集训239（2024公开线183.5/119/242）；详见 design/docs/exam-reference-lines-2024.md |
 | 全国决赛单峰/决赛系数（v9.37.2） | 国赛不再双峰（理论亦单峰500人126/51）；NATION_FINAL_SCALE=0.90仅决赛卷面；省队→金牌约24% |
 | 公开对手成长（v9.37.3） | 删除隐藏 chase；公开公式（校风基础+ace加成+环境0.2+稳定波动）；实力榜只公布同辖区且实力差≤8学校；只在公开榜单学校有人进省队时具名；20年seed：省队11/金4；20seeds×5年：省队26/金5 |
+| v13.1 存档瘦身 + HTTPS | 线上 https://phy-coach.supermains.site/（Let's Encrypt，2027-03-27 到期；HTTP→HTTPS 301；CDN HttpsBilling 必须 on）；存档：去掉 contests/lastContest 双份持久化（读档由 contestHistory 重建）、awards 只留摘要、最近 3 场留逐题/回放、旧场仅汇总；旧档读入后自动瘦身；3年 save 762→246KB、20年 2.15MB→720KB；tests/100 + run-all 支持三位编号；100/100；详见 NOTES v13.1 / deploy/TLS.md |
 | v13.0 固定校历+决赛冲刺 | 32 回合/学年（7/8/9/2 月各4回合，其余2回合；10月固定2回合）；比赛=9月1/9月3/11月1，课内=8/11/2/5月第1回合，邀请赛=8/1/4月末回合，评审=月末，拨款=月初；冲刺=省队入围者10月正常2回合后额外2回合、共享最高组体力3~7、仅入围者、学习/考试/放松、不推进全局周/不触发周结算；tests/33、42；99/99 |
 | v12.1 低等级平衡 | 复习 levelGain 18/26/28/32/39、熟练+2/科、压力7；习题课 D/C 熟练6/风格4/XP10~12；知识课仍主粮；tests/23；97/97 |
 | v12.0 自命题系统 | 外校教练独立命题能力；主教练/学校倍率；免费出卷3回合/考试2体力0元；旧卷不变；行动面板+命题室+直播/成绩卡+帮助；tests/19；96/96 |

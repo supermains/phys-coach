@@ -63,4 +63,4 @@ if ! bash deploy/deploy-cos.sh; then
 fi
 
 echo
-echo "== 发布完成（GitHub + COS 均已更新）：http://$SITE_DOMAIN/"
+echo "== 发布完成（GitHub + COS 均已更新）：https://$SITE_DOMAIN/"

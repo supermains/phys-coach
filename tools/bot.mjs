@@ -91,6 +91,8 @@ export function runBot(seed, options = {}) {
   const sprintEnabled = options.sprint !== false;
   const { G, E, C, win } = boot(seed);
   const s = () => G.getState();
+  const snapshots = options.snapshots ? {} : null;
+  const snap = (key) => { if (snapshots && !snapshots[key]) snapshots[key] = JSON.parse(JSON.stringify(s())); };
   const MODS = C.MODULES;
   const STYLES = C.STYLE_DEFS;
   const TIER_XP = C.TIER_XP;
@@ -763,9 +765,11 @@ export function runBot(seed, options = {}) {
   const totalWeeks = simYears * 32;
   currentAwards = emptyAwards();
   const weeks = [];
+  if (snapshots) snap('start');
   for (let i = 0; i < totalWeeks + simYears * 2 && !s().ended; i++) {
     if (s().week > simYears * 32) break;
     if (E.finalSprintInfo && E.finalSprintInfo() && E.finalSprintInfo().phase === 'active') {
+      snap('sprint-' + s().week);
       handleFinalSprint();
       const stS = s();
       if ((stS.week - 1) % 32 === 0) {
@@ -775,6 +779,7 @@ export function runBot(seed, options = {}) {
       }
       continue;
     }
+    if (s().recruitPending) snap('recruit-' + s().week);
     manageUpgrades();
     manageTextbooks();
     handlePending();
@@ -796,6 +801,7 @@ export function runBot(seed, options = {}) {
     collectContests();
     // 学年末：state.week 变为 32k+1
     const st = s();
+    if (snapshots) [2, 6, 10, 12, 34, 38, 42, 44, 46, 48, 74, 76, 80, 81].forEach(w => { if (st.week === w) snap('w' + w); });
     if ((st.week - 1) % 32 === 0) {
       const y = (st.week - 1) / 32;
       snapshotSeason(`第${y}学年`, st.week - 1);
@@ -832,7 +838,8 @@ export function runBot(seed, options = {}) {
       style: Object.fromEntries(STYLES.filter(stl => stl.gen <= 2).map(stl => [stl.id, Math.round((x.styleProf && x.styleProf[stl.id]) || 0)]))
     }))
   };
-  return { seed, years: simYears, events, seasons, final, weeks, teamLog };
+  if (snapshots) snap('end');
+  return { seed, years: simYears, events, seasons, final, weeks, teamLog, snapshots };
 }
 
 /* ============================ CLI ============================ */
